@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
+import 'package:campus_buddy_kict/screens/course_detail_screen.dart'; // NEW import for detail screen
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -26,7 +27,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
-  // Step 15: Method to toggle enrolled status
   void toggleEnrolled(int index) {
     setState(() {
       _courses[index] = _courses[index].copyWith(
@@ -51,7 +51,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
       totalCh = totalCh + c.creditHours;
     }
 
-    // Step 16: Calculate enrolled credit hours
     final enrolledCh = _courses
         .where((c) => c.enrolled)
         .fold<int>(0, (sum, c) => sum + c.creditHours);
@@ -77,7 +76,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
             margin: const EdgeInsets.all(12),
             child: Padding(
               padding: const EdgeInsets.all(12),
-              // Step 16: Add the second line to the card text
               child: Text('${_courses.length} courses, $totalCh credit hours\n'
                   'Enrolled: $enrolledCh CH'), 
             ),
@@ -125,7 +123,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             : null,
                         leading: CircleAvatar(
                           backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                          // Step 17: Show green checkmark if enrolled
                           child: Icon(
                             course.enrolled ? Icons.check_circle : course.icon,
                             color: course.enrolled 
@@ -144,8 +141,18 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           ),
                           onPressed: () => toggleFavorite(index),
                         ),
-                        // Step 15: Call toggleEnrolled on tap instead of showing a snackbar
-                        onTap: () => toggleEnrolled(index), 
+                        // Opens the detail screen and handles removal if answered true
+                        onTap: () async {
+                          final removed = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => CourseDetailScreen(course: _courses[index]),
+                            ),
+                          );
+                          if (removed == true) {
+                            setState(() => _courses.removeAt(index));
+                          }
+                        }, 
                       );
                     },
                   ),

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/courses_screen.dart'; // CHANGED
+import 'package:campus_buddy_kict/shell_screen.dart';
+import 'package:campus_buddy_kict/screens/about_screen.dart';
 
-void main() => runApp(const CampusBuddyKictApp());
+void main() {
+  runApp(const CampusBuddyKictApp());
+}
 
 class CampusBuddyKictApp extends StatelessWidget {
   const CampusBuddyKictApp({super.key});
@@ -11,9 +14,12 @@ class CampusBuddyKictApp extends StatelessWidget {
     return MaterialApp(
       title: 'Campus Buddy KICT',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
       ),
-      home: const CoursesScreen(), // CHANGED
+      home: const ShellScreen(),
+      routes: {
+        '/about': (context) => AboutScreen(), // NEW named route
+      },
     );
   }
 }
