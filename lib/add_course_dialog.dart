@@ -35,7 +35,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
       _day,
       Icons.auto_stories,
     );
-    Navigator.pop(context);
+    Navigator.pop(context, course);
   }
 
   @override
