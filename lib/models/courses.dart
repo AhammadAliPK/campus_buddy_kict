@@ -10,16 +10,19 @@ class Course {
   // final String venue;       // ← Added venue
   // final String? instructor;
 
-  final bool isFavourite;
-  final bool isEnrolled;
+  final bool isFavorite;
+  final bool enrolled;
 
   const Course(this.code, this.name, this.creditHours, this.day, this.icon,
-      {this.isFavourite = false, this.isEnrolled = false});
-  
-  Course copyWith ({bool? isFavourite, bool? isEnrolled}) => Course(
-    code, name, creditHours, day, icon,
-    isFavourite: isFavourite ?? this.isFavourite,
-    isEnrolled: isEnrolled ?? this.isEnrolled,
+      {this.isFavorite = false, this.enrolled = false});
+
+  Course copyWith({bool? isFavorite, bool? enrolled}) => Course(
+    code,
+    name,
+    creditHours,
+    day,
+    icon,
+    isFavorite: isFavorite ?? this.isFavorite,
+    enrolled: enrolled ?? this.enrolled,
   );
-  
 }

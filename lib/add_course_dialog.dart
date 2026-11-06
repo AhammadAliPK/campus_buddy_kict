@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/courses.dart';
 
 class AddCourseDialog extends StatefulWidget {
-  const AddCourseDialog({super.key});
+  final List<String> existingCourses;
+
+  const AddCourseDialog({
+    super.key,
+    required this.existingCourses,
+    });
 
   @override
   State<AddCourseDialog> createState() => _AddCourseDialogState();
@@ -58,6 +63,11 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                   if (t.isEmpty) return 'Code is required';
                   if (!RegExp(r'^[A-Z]{4}\s?\d{4}$').hasMatch(t)) {
                     return 'Format: 4 letters + 4 digits';
+                  }
+                  //duplicate check
+                  final formattedCode = t.toUpperCase();
+                  if (widget.existingCourses.contains(formattedCode)) {
+                    return 'Course already exists';
                   }
                   return null;
                 },

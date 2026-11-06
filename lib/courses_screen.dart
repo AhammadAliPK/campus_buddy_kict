@@ -13,32 +13,92 @@ class CoursesScreen extends StatefulWidget {
 class _CoursesScreenState extends State<CoursesScreen> {
   late List<Course> _courses;
 
+  //assignment 3
+  String _selectedDay = 'All';
+  bool _showFavouritesOnly = false;
+  static const List<String> _days = [
+    'All',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+  ];
+
   @override
   void initState() {
     super.initState();
     _courses = List.of(sampleCourses); // Our own copy, safe to change
   }
 
-  void _toggleFavourite(int index) {
+  List<Course> get _filteredCourses {
+    return _courses.where((course) {
+      final matchesDay = _selectedDay == 'All' || course.day == _selectedDay;
+      final matchesFavourite = !_showFavouritesOnly || course.isFavorite;
+      return matchesDay && matchesFavourite;
+    }).toList();
+  }
+
+  void _toggleFavorite(int index) {
+    final targetCourse = _filteredCourses[index];
+    final courseIndex = _courses.indexWhere((c) => c.code == targetCourse.code);
+
+    if (courseIndex == -1) return;
+
     setState(() {
-     _courses[index] = 
-     _courses[index].copyWith(isFavourite: !_courses[index].isFavourite,
+      _courses[courseIndex] = _courses[courseIndex].copyWith(
+        isFavorite: !_courses[courseIndex].isFavorite,
       );
     });
   }
 
   void _toggleEnrolled(int index) {
+    final targetCourse = _filteredCourses[index];
+    final courseIndex = _courses.indexWhere((c) => c.code == targetCourse.code);
+
+    if (courseIndex == -1) return;
+
     setState(() {
-      _courses[index] = _courses[index].copyWith(
-        isEnrolled: !_courses[index].isEnrolled,
+      _courses[courseIndex] = _courses[courseIndex].copyWith(
+        enrolled: !_courses[courseIndex].enrolled,
       );
     });
+  }
+
+  Future<void> _removeCourse(Course course) async {
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Remove Course'),
+          content: Text('Are you sure you want to remove ${course.code}?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Remove'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm == true) {
+      setState(() {
+        _courses.removeWhere((c) => c.code == course.code);
+      });
+    }
   }
 
   Future<void> _addCourse() async { 
     final course = await showDialog<Course>(
       context: context,
-      builder: (_) => const AddCourseDialog(),
+      builder: (_) => AddCourseDialog(
+        existingCourses: _courses.map((c) => c.code).toList(),
+      ),
     );
     if (course == null) return; // the user cancelled, so do nothing
     setState(() => _courses.add(course));
@@ -53,9 +113,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
       totalCh += c.creditHours;
     }
 
-    final enrolledCh = _courses 
-    .where((c) => c.isEnrolled)
-    .fold<int>(0, (sum, c) => sum + c.creditHours);
+    final enrolledCh = _courses
+        .where((c) => c.enrolled)
+        .fold<int>(0, (sum, c) => sum + c.creditHours);
 
 
     return Scaffold(
@@ -86,19 +146,55 @@ class _CoursesScreenState extends State<CoursesScreen> {
               ),
             ),
           ),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12.0),
+            child: Row(
+              children: [
+                DropdownButton<String>(
+                  value: _selectedDay,
+                  items: _days
+                      .map(
+                        (day) => DropdownMenuItem<String>(
+                          value: day,
+                          child: Text(day),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (String? value) {
+                    if (value == null) return;
+                    setState(() {
+                      _selectedDay = value;
+                    });
+                  },
+                ),
+                const SizedBox(width: 12),
+                FilterChip(
+                  label: const Text('★ Favourites'),
+                  selected: _showFavouritesOnly,
+                  onSelected: (bool selected) {
+                    setState(() {
+                      _showFavouritesOnly = selected;
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
+
           Expanded(
             child: _isGrid
                 ? GridView.builder(
                     padding: const EdgeInsets.all(8),
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2, // two cards per row
+                      crossAxisCount: 2,
                       mainAxisSpacing: 8,
                       crossAxisSpacing: 8,
                     ),
-                    itemCount: _courses.length,
+                    itemCount: _filteredCourses.length,
                     itemBuilder: (context, index) {
-                      final course = _courses[index];
+                      final course = _filteredCourses[index];
                       return Card(
                         child: Center(
                           child: Column(
@@ -125,9 +221,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: _courses.length,
+                    itemCount: _filteredCourses.length,
                     itemBuilder: (context, index) {
-                      final course = _courses[index];
+                      final course = _filteredCourses[index];
 
                       return ListTile(
                         tileColor: index.isOdd
@@ -138,30 +234,27 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               .colorScheme
                               .primaryContainer,
                           child: Icon(
-                            course.isEnrolled
+                            course.enrolled
                                 ? Icons.check
                                 : course.icon,
-                            color: course.isEnrolled  
-                                ?Colors.green
-                                : Theme.of(context).colorScheme
-                                    .onPrimaryContainer,  
+                            color: course.enrolled
+                                ? Colors.green
+                                : Theme.of(context).colorScheme.onPrimaryContainer,
                           ),
                         ),
                         title: Text(course.code),
-                        subtitle:
-                            Text('${course.name} . ${course.day}'),
+                        subtitle: Text('${course.name} . ${course.day}'),
                         trailing: IconButton(
                           icon: Icon(
-                            course.isFavourite
+                            course.isFavorite
                                 ? Icons.star
                                 : Icons.star_border,
-                            color: course.isFavourite
-                                ? Colors.amber
-                                : null,
+                            color: course.isFavorite ? Colors.amber : null,
                           ),
-                        onPressed: () => _toggleFavourite (index),
+                          onPressed: () => _toggleFavorite(index),
                         ),
-                      onTap: () => _toggleEnrolled(index),
+                        onTap: () => _toggleEnrolled(index),
+                        onLongPress: () => _removeCourse(course),
                       );
                     },
                   ),
