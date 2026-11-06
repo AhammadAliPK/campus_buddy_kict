@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/courses.dart';
+import 'package:campus_buddy_kict/add_course_dialog.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -26,6 +27,23 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
+  void _toggleEnrolled(int index) {
+    setState(() {
+      _courses[index] = _courses[index].copyWith(
+        isEnrolled: !_courses[index].isEnrolled,
+      );
+    });
+  }
+
+  Future<void> _addCourse() async { 
+    final course = await showDialog<Course>(
+      context: context,
+      builder: (_) => const AddCourseDialog(),
+    );
+    if (course == null) return; // the user cancelled, so do nothing
+    setState(() => _courses.add(course));
+  }
+
   bool _isGrid = false;
 
   @override
@@ -35,10 +53,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
       totalCh += c.creditHours;
     }
 
+    final enrolledCh = _courses 
+    .where((c) => c.isEnrolled)
+    .fold<int>(0, (sum, c) => sum + c.creditHours);
+
+
     return Scaffold(
       appBar: AppBar(
         title: Text('My Courses · $totalCh CH'),
         actions: [
+          IconButton(
+            icon: const Icon (Icons.add),
+            onPressed: _addCourse,
+          ),
+
           IconButton(
             icon: _isGrid ? const Icon(Icons.grid_on) : const Icon(Icons.list),
             tooltip: 'Grid view',
@@ -53,7 +81,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                '${_courses.length} courses  .  $totalCh credit hours',
+                '${_courses.length} courses  .  $totalCh credit hours \n' 
+                'Enrolled: $enrolledCh CH',
               ),
             ),
           ),
@@ -99,9 +128,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     itemCount: _courses.length,
                     itemBuilder: (context, index) {
                       final course = _courses[index];
-                      final dayAbbr = course.day.length >= 3
-                          ? course.day.substring(0, 3)
-                          : course.day;
 
                       return ListTile(
                         tileColor: index.isOdd
@@ -112,10 +138,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               .colorScheme
                               .primaryContainer,
                           child: Icon(
-                            course.icon,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onPrimaryContainer,
+                            course.isEnrolled
+                                ? Icons.check
+                                : course.icon,
+                            color: course.isEnrolled  
+                                ?Colors.green
+                                : Theme.of(context).colorScheme
+                                    .onPrimaryContainer,  
                           ),
                         ),
                         title: Text(course.code),
@@ -132,6 +161,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           ),
                         onPressed: () => _toggleFavourite (index),
                         ),
+                      onTap: () => _toggleEnrolled(index),
                       );
                     },
                   ),
