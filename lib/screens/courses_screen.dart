@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/courses.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
+import 'package:campus_buddy_kict/screens/clear_favourites_confirmation_screen.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -66,6 +67,22 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
+  Future<void> _clearAllFavourites() async {
+    final confirmed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) => const ClearFavouritesConfirmationScreen(),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _courses = _courses
+          .map((course) => course.copyWith(isFavorite: false))
+          .toList();
+    });
+  }
+
   Future<void> _removeCourse(Course course) async {
     final bool? confirm = await showDialog<bool>(
       context: context,
@@ -94,7 +111,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }
   }
 
-  Future<void> _addCourse() async { 
+  Future<void> _addCourse() async {
     final course = await showDialog<Course>(
       context: context,
       builder: (_) => AddCourseDialog(
@@ -118,15 +135,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
         .where((c) => c.enrolled)
         .fold<int>(0, (sum, c) => sum + c.creditHours);
 
-
     return Scaffold(
       appBar: AppBar(
         title: Text('My Courses · $totalCh CH'),
         actions: [
-          IconButton(
-            icon: const Icon (Icons.add),
-            onPressed: _addCourse,
-          ),
+          IconButton(icon: const Icon(Icons.add), onPressed: _addCourse),
 
           IconButton(
             icon: _isGrid ? const Icon(Icons.grid_on) : const Icon(Icons.list),
@@ -142,8 +155,19 @@ class _CoursesScreenState extends State<CoursesScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                '${_courses.length} courses  .  $totalCh credit hours \n' 
+                '${_courses.length} courses  .  $totalCh credit hours \n'
                 'Enrolled: $enrolledCh CH',
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: OutlinedButton.icon(
+                onPressed: _clearAllFavourites,
+                icon: const Icon(Icons.star_border),
+                label: const Text('Clear all favourites'),
               ),
             ),
           ),
@@ -189,10 +213,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     padding: const EdgeInsets.all(8),
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                    ),
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                        ),
                     itemCount: _filteredCourses.length,
                     itemBuilder: (context, index) {
                       final course = _filteredCourses[index];
@@ -206,7 +230,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               Text(
                                 course.code,
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.bold),
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                               Text(
                                 course.name,
@@ -235,36 +260,46 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               .colorScheme
                               .primaryContainer,
                           child: Icon(
-                            course.enrolled
-                                ? Icons.check
-                                : course.icon,
+                            course.enrolled ? Icons.check : course.icon,
                             color: course.enrolled
                                 ? Colors.green
-                                : Theme.of(context).colorScheme.onPrimaryContainer,
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .onPrimaryContainer,
                           ),
                         ),
                         title: Text(course.code),
                         subtitle: Text('${course.name} . ${course.day}'),
                         trailing: IconButton(
                           icon: Icon(
-                            course.isFavorite
-                                ? Icons.star
-                                : Icons.star_border,
+                            course.isFavorite ? Icons.star : Icons.star_border,
                             color: course.isFavorite ? Colors.amber : null,
                           ),
                           onPressed: () => _toggleFavorite(index),
                         ),
                         onTap: () async {
-                          final removed = await Navigator.push<bool>(
+                          final result = await Navigator.push<Object?>(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => CourseDetailScreen(course: course),
+                              builder: (_) =>
+                                  CourseDetailScreen(course: course),
                             ),
                           );
 
-                          if (removed == true && mounted) {
+                          if (result is Course && mounted) {
                             setState(() {
-                              _courses.removeWhere((c) => c.code == course.code);
+                              final courseIndex = _courses.indexWhere(
+                                (item) => item.code == course.code,
+                              );
+                              if (courseIndex != -1) {
+                                _courses[courseIndex] = result;
+                              }
+                            });
+                          } else if (result == true && mounted) {
+                            setState(() {
+                              _courses.removeWhere(
+                                (c) => c.code == course.code,
+                              );
                             });
                           }
                         },
