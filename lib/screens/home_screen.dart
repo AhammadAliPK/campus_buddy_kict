@@ -1,3 +1,4 @@
+import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:flutter/material.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -8,7 +9,7 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Campus Buddy KICT')),
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: const [
+        children: [
           Card(
             child: ListTile(
               leading: Icon(Icons.wb_twilight),
@@ -21,8 +22,14 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: Icon(Icons.link),
               title: Text('Campus links'),
-              subtitle: Text('Arrives in Week 7'),
+              subtitle: Text('Websites, map, call, email, share'),
               trailing: Icon(Icons.chevron_right),
+              onTap: () async {
+                await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => LinksScreen()),
+                );
+              },
             ),
           ),
           Card(
