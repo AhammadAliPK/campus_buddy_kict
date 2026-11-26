@@ -1,13 +1,168 @@
 import 'package:flutter/material.dart';
+import 'package:campus_buddy_kict/models/prayer_times.dart';
+import 'package:campus_buddy_kict/services/prayer_service.dart';
+class PrayerScreen extends StatefulWidget {
+ const PrayerScreen({super.key});
+ @override
+ State<PrayerScreen> createState() => _PrayerScreenState();
+}
+class _PrayerScreenState extends State<PrayerScreen> {
+ final _service = PrayerService();
+ late Future<PrayerTimes> _future;
+ @override
+ void initState() {
+ super.initState();
+ _future = _service.fetchKlTimes(); // in a FIELD — see tip below
+ }
+ void _reload() => setState(() {
+ _future = _service.fetchKlTimes();
+ });
 
-class PrayerScreen extends StatelessWidget {
-  const PrayerScreen({super.key});
+int _getNextPrayerIndex(List<(String, String, IconData)> rows) {
+  final now = DateTime.now();
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Prayer Times')),
-      body: const Center(child: Text('Prayer times coming in Week 8')),
+  for (int i = 0; i < rows.length; i++) {
+    final time = rows[i].$2;
+    final parts = time.split(':');
+
+    final h = int.parse(parts[0]);
+    final m = int.parse(parts[1]);
+
+    final prayerTime = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      h,
+      m,
     );
+
+    if (prayerTime.isAfter(now)) {
+      return i;
+    }
   }
+
+  return -1;
+}
+
+String _getCountdown(List<(String, String, IconData)> rows) {
+  final now = DateTime.now();
+
+  for (final row in rows) {
+    final parts = row.$2.split(':');
+
+    final h = int.parse(parts[0]);
+    final m = int.parse(parts[1]);
+
+    final prayerTime = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      h,
+      m,
+    );
+
+    if (prayerTime.isAfter(now)) {
+      final difference = prayerTime.difference(now);
+
+      final hours = difference.inHours;
+      final minutes = difference.inMinutes % 60;
+
+      return '${row.$1} in ${hours}h ${minutes}m';
+    }
+  }
+
+  return 'No more prayers today';
+}
+
+ @override
+ Widget build(BuildContext context) {
+ return Scaffold(
+ appBar: AppBar(
+ title: const Text('Prayer times · KL'),
+ actions: [
+ IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
+ ],
+ ),
+ body: FutureBuilder<PrayerTimes>(
+ future: _future,
+ builder: (context, snapshot) {
+ if (snapshot.connectionState != ConnectionState.done) {
+ return const Center(child: CircularProgressIndicator());
+ }
+ if (snapshot.hasError) {
+ return Center(
+ child: Column(
+ mainAxisAlignment: MainAxisAlignment.center,
+ children: [
+ const Icon(Icons.wifi_off, size: 56),
+ const SizedBox(height: 12),
+ Text('Could not load times\n${snapshot.error}',
+ textAlign: TextAlign.center),
+ const SizedBox(height: 12),
+ FilledButton.icon(
+ onPressed: _reload,
+ icon: const Icon(Icons.refresh),
+ label: const Text('Retry'),
+ ),
+],
+ ),
+ );
+ }
+ final times = snapshot.data!;
+ final rows = [
+  ('Fajr', times.fajr, Icons.nightlight),
+ ('Sunrise', times.sunrise, Icons.wb_sunny),
+ ('Dhuhr', times.dhuhr, Icons.wb_sunny),
+ ('Asr', times.asr, Icons.wb_cloudy),
+ ('Maghrib', times.maghrib, Icons.brightness_3),
+ ('Isha', times.isha, Icons.dark_mode),
+ ];
+
+final nextPrayerIndex = _getNextPrayerIndex(rows);
+
+ return Column(
+ children: [
+ Padding(
+ padding: const EdgeInsets.all(12),
+ child: Text('${times.gregorianDate} · Malaysia method',
+ style: Theme.of(context).textTheme.titleMedium),
+ ),
+
+Padding(
+  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+  child: Text(
+    _getCountdown(rows),
+    style: Theme.of(context).textTheme.titleSmall,
+  ),
+),
+
+ Expanded(
+ child: ListView(
+ children: [
+ for (int i = 0; i < rows.length; i++)
+  Card(
+    color: i == nextPrayerIndex
+        ? Theme.of(context).colorScheme.primaryContainer
+        : null,
+    child: ListTile(
+      leading: Icon(rows[i].$3),
+      title: Text(rows[i].$1),
+      trailing: Text(
+        rows[i].$2,
+        style: Theme.of(context)
+            .textTheme
+            .titleLarge
+            ?.copyWith(fontWeight: FontWeight.bold),
+      ),
+    ),
+  ),
+ ],
+ ),
+ ),
+ ],
+ );
+ },
+ ),
+ );
+ }
 }
