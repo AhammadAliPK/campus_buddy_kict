@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -11,7 +13,18 @@ class PrayerTimesScreen extends StatefulWidget {
 }
 
 class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
+  static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
+
+  static const _cityKey = 'prayer_times_city';
+
+  static const _prayerNames = {'Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'};
+
   final _service = PrayerService();
+  final _preferences = SharedPreferencesAsync();
+
+  String _selectedCity = 'Kuala Lumpur';
+  bool _restoringCity = true;
+  bool _savingCity = false;
 
   late Future<PrayerTimes> _future;
   Timer? _clockTimer;
@@ -20,16 +33,14 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   void initState() {
     super.initState();
 
-    _future = _service.fetchKlTimes();
-    //Update the highlight and countdown without requesting the API again.
-    _clockTimer = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) {
-        if (mounted) {
-          setState(() {});
-        }
-      },
-    );
+    _future = _restoreCityAndFetchTimes();
+
+    // Update the countdown without making another API request.
+    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   @override
@@ -37,47 +48,104 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     _clockTimer?.cancel();
     super.dispose();
   }
-  void _reload() {
+
+  Future<PrayerTimes> _restoreCityAndFetchTimes() async {
+    var city = 'Kuala Lumpur';
+
+    try {
+      final savedCity = await _preferences.getString(_cityKey);
+
+      if (savedCity != null && _cities.contains(savedCity)) {
+        city = savedCity;
+      }
+    } catch (error) {
+      debugPrint('Could not restore the saved city: $error');
+    }
+
+    if (mounted) {
+      setState(() {
+        _selectedCity = city;
+        _restoringCity = false;
+      });
+    }
+
+    return _service.fetchTimes(city: city);
+  }
+
+  Future<void> _changeCity(String? city) async {
+    if (city == null ||
+        city == _selectedCity ||
+        _restoringCity ||
+        _savingCity) {
+      return;
+    }
+
     setState(() {
-      _future = _service.fetchKlTimes();
+      _selectedCity = city;
+      _savingCity = true;
+      _future = _service.fetchTimes(city: city);
+    });
+
+    try {
+      await _preferences.setString(_cityKey, city);
+    } catch (error) {
+      debugPrint('Could not save the selected city: $error');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('City changed, but could not save it for next time.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _savingCity = false;
+        });
+      }
+    }
+  }
+
+  void _reload() {
+    if (_restoringCity) return;
+
+    setState(() {
+      _future = _service.fetchTimes(city: _selectedCity);
     });
   }
+
   DateTime? _timeToday(String value, DateTime now) {
     final parts = value.split(':');
-    
+
     if (parts.length != 2) {
       return null;
     }
+
     final hour = int.tryParse(parts[0]);
     final minute = int.tryParse(parts[1]);
 
-    if (
-      hour == null ||
-      minute == null ||
-      hour < 0 ||
-      hour > 23 ||
-      minute < 0 ||
-      minute > 59
-    ) {
+    if (hour == null ||
+        minute == null ||
+        hour < 0 ||
+        hour > 23 ||
+        minute < 0 ||
+        minute > 59) {
       return null;
     }
 
-    return DateTime(
-      now.year,
-      now.month,
-      now.day,
-      hour,
-      minute,
-    );
+    return DateTime(now.year, now.month, now.day, hour, minute);
   }
+
   String _countdown(DateTime nextTime, DateTime now) {
     final totalMinutes = (nextTime.difference(now).inSeconds / 60).ceil();
-    final hours = totalMinutes ~/60;
+    final hours = totalMinutes ~/ 60;
     final minutes = totalMinutes % 60;
 
-    if (hours==0){
+    if (hours == 0) {
       return '${minutes}m';
     }
+
     return '${hours}h ${minutes}m';
   }
 
@@ -86,32 +154,42 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     final colours = Theme.of(context).colorScheme;
 
     final rows = <(String, String, IconData)>[
+      ('Imsak', times.imsak, Icons.access_time),
       ('Fajr', times.fajr, Icons.nightlight),
       ('Sunrise', times.sunrise, Icons.wb_sunny),
       ('Dhuhr', times.dhuhr, Icons.wb_sunny),
       ('Asr', times.asr, Icons.wb_cloudy),
+      ('Sunset', times.sunset, Icons.wb_twilight),
       ('Maghrib', times.maghrib, Icons.brightness_3),
       ('Isha', times.isha, Icons.dark_mode),
     ];
+
     String? nextPrayer;
     DateTime? nextTime;
 
     for (final (name, time, _) in rows) {
-      if (name == 'Sunrise'){
+      // Only the five prayers qualify for the next-prayer highlight.
+      if (!_prayerNames.contains(name)) {
         continue;
       }
+
       final prayerTime = _timeToday(time, now);
-      if (prayerTime != null && prayerTime.isAfter(now)){
+
+      if (prayerTime != null && prayerTime.isAfter(now)) {
         nextPrayer = name;
         nextTime = prayerTime;
         break;
       }
     }
-    final countdownText = nextTime != null ? '$nextPrayer in ${_countdown(nextTime, now)}': 'All prayers for today have passed.';
+
+    final countdownText = nextTime != null
+        ? '$nextPrayer in ${_countdown(nextTime, now)}'
+        : 'All prayers for today have passed.';
+
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Column(
             children: [
               Text(
@@ -124,7 +202,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                '${times.gregorianDate} · Kuala Lumpur',
+                '${times.gregorianDate} · $_selectedCity',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
@@ -137,20 +215,21 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
             padding: const EdgeInsets.all(12),
             children: [
               for (final (name, time, icon) in rows)
-              Card(
-                color: name == nextPrayer? colours.primaryContainer: null,
-                child: ListTile(
-                  leading: Icon(icon),
-                  title: Text(name),
-                  subtitle: name == nextPrayer? const Text('Next prayer'): null,
-                  trailing: Text(
-                    time,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
+                Card(
+                  color: name == nextPrayer ? colours.primaryContainer : null,
+                  child: ListTile(
+                    leading: Icon(icon),
+                    title: Text(name),
+                    subtitle: name == nextPrayer
+                        ? const Text('Next prayer')
+                        : null,
+                    trailing: Text(
+                      time,
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -158,62 +237,96 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     );
   }
 
+  Widget _buildError(Object? error) {
+    final message = error is TimeoutException
+        ? 'The request took too long. Please try again.'
+        : error is FormatException
+        ? 'The server returned an unexpected response. Please try again.'
+        : 'Please try again. If it keeps failing, check your connection.';
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.wifi_off, size: 56),
+            const SizedBox(height: 12),
+            Text(
+              'Could not load times for $_selectedCity.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _reload,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context){
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Prayer times · KL'),
+        title: const Text('Prayer times'),
         actions: [
           IconButton(
-            onPressed: _reload,
+            onPressed: _restoringCity ? null : _reload,
             icon: const Icon(Icons.refresh),
-            tooltip: 'refresh prayer times',
+            tooltip: 'Refresh prayer times',
           ),
         ],
       ),
-      body: FutureBuilder<PrayerTimes>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
-          
-          if (snapshot.hasError){
-            return Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.wifi_off,
-                      size: 56,
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Could not load prayer times.',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Details: ${snapshot.error}',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: _reload,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Retry'),
-                    ),
-                  ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const Text('City:'),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: DropdownButton<String>(
+                    value: _selectedCity,
+                    isExpanded: true,
+                    items: [
+                      for (final city in _cities)
+                        DropdownMenuItem<String>(
+                          value: city,
+                          child: Text(city),
+                        ),
+                    ],
+                    onChanged: _restoringCity || _savingCity
+                        ? null
+                        : _changeCity,
+                  ),
                 ),
-              ),
-            );
-          }
-          return _buildTimes(snapshot.data!);
-        },
+              ],
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<PrayerTimes>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (snapshot.hasError) {
+                  return _buildError(snapshot.error);
+                }
+
+                return _buildTimes(snapshot.data!);
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

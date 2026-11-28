@@ -15,7 +15,7 @@ class HomeScreen extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.share),
-            tooltip:'Share Campus Buddy KICT',
+            tooltip: 'Share Campus Buddy KICT',
             onPressed: () async {
               try {
                 await SharePlus.instance.share(
@@ -50,13 +50,11 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.wb_twilight),
               title: const Text('Prayer times'),
-              subtitle: const Text('Today in Kuala Lumpur'),
+              subtitle: const Text('Today’s times · Choose your city'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const PrayerTimesScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const PrayerTimesScreen()),
               ),
             ),
           ),
@@ -68,9 +66,7 @@ class HomeScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const CampusLinksScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const CampusLinksScreen()),
               ),
             ),
           ),
@@ -79,7 +75,7 @@ class HomeScreen extends StatelessWidget {
               leading: const Icon(Icons.info_outline),
               title: const Text('About Campus Buddy KICT'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.pushNamed(context,'/about'),
+              onTap: () => Navigator.pushNamed(context, '/about'),
             ),
           ),
           Card(
@@ -99,15 +95,13 @@ class HomeScreen extends StatelessWidget {
                 if (confirmed == true) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text(
-                        'Open Courses to clear your favourites.',
-                      ),
+                      content: Text('Open Courses to clear your favourites.'),
                     ),
                   );
                 }
-              }
-            )
-          )
+              },
+            ),
+          ),
         ],
       ),
     );
