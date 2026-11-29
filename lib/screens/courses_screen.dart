@@ -110,14 +110,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    int totalCh = 0;
-    for (final c in _courses) {
-      totalCh = totalCh + c.creditHours;
-    }
+    // A course has one entry per class day, so key by code to count it once
+    final chByCode = {for (final c in _courses) c.code: c.creditHours};
+    final totalCh = chByCode.values.fold<int>(0, (sum, ch) => sum + ch);
 
-    final enrolledCh = _courses
-        .where((c) => c.enrolled)
-        .fold<int>(0, (sum, c) => sum + c.creditHours);
+    final enrolledChByCode = {
+      for (final c in _courses)
+        if (c.enrolled) c.code: c.creditHours,
+    };
+    final enrolledCh =
+        enrolledChByCode.values.fold<int>(0, (sum, ch) => sum + ch);
 
     final shown = _courses
         .where((c) => c.day == _selectedDay && (!_favOnly || c.isFavorite))
@@ -155,7 +157,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                '${_courses.length} courses · $totalCh credit hours\n'
+                '${chByCode.length} courses ·$totalCh credit hours\n'
                 'Enrolled: $enrolledCh CH',
               ),
             ),
