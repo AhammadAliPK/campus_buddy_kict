@@ -15,9 +15,7 @@ class CampusBuddyKictApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
       home: const ShellScreen(),
-      routes: {
-        '/about': (context) => const AboutScreen(),
-      },
+      routes: {'/about': (context) => const AboutScreen()},
     );
   }
 }

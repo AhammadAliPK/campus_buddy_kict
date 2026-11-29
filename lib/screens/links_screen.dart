@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:campus_buddy_kict/services/link_opener.dart';
@@ -12,16 +13,36 @@ class LinkItem {
 }
 
 const _links = [
-  LinkItem('IIUM portal', 'Student portal & registration',
-      Icons.school, 'https://my.iium.edu.my'),
-  LinkItem('IIUM website', 'News & announcements',
-      Icons.public, 'https://www.iium.edu.my'),
-  LinkItem('Library', 'Find books & e-resources',
-      Icons.local_library, 'https://division.iium.edu.my/lib'),
-  LinkItem('KICT', 'Kuliyyah of ICT',
-      Icons.computer, 'https://www.iium.edu.my/kict'),
-  LinkItem('CELPAD', 'Languages & pre-university centre',
-      Icons.translate, 'https://centre.iium.edu.my/celpad'),
+  LinkItem(
+    'IIUM portal',
+    'Student portal & registration',
+    Icons.school,
+    'https://my.iium.edu.my',
+  ),
+  LinkItem(
+    'IIUM website',
+    'News & announcements',
+    Icons.public,
+    'https://www.iium.edu.my',
+  ),
+  LinkItem(
+    'Library',
+    'Find books & e-resources',
+    Icons.local_library,
+    'https://division.iium.edu.my/lib',
+  ),
+  LinkItem(
+    'KICT',
+    'Kuliyyah of ICT',
+    Icons.computer,
+    'https://www.iium.edu.my/kict',
+  ),
+  LinkItem(
+    'CELPAD',
+    'Languages & pre-university centre',
+    Icons.translate,
+    'https://centre.iium.edu.my/celpad',
+  ),
 ];
 
 // Assignment 5 — personal advising email.
@@ -37,8 +58,11 @@ class LinksScreen extends StatefulWidget {
 class _LinksScreenState extends State<LinksScreen> {
   bool _inApp = false; // screen state only — nothing saved yet
 
-  Future<void> _open(BuildContext context, String uri,
-      {LaunchMode mode = LaunchMode.externalApplication}) async {
+  Future<void> _open(
+    BuildContext context,
+    String uri, {
+    LaunchMode mode = LaunchMode.externalApplication,
+  }) async {
     final ok = await LinkOpener.open(uri, mode: mode);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -47,31 +71,35 @@ class _LinksScreenState extends State<LinksScreen> {
     }
   }
 
-  void _callHotline(BuildContext context) =>
-      _open(context, 'tel:+60361964000');
+  void _callHotline(BuildContext context) => _open(context, 'tel:+60361964000');
 
   // Websites follow the switch; tel:/mailto:/geo: always use external apps.
-  void _openWebsite(BuildContext context, String uri) => _open(context, uri,
-      mode: _inApp
-          ? LaunchMode.inAppBrowserView
-          : LaunchMode.externalApplication);
+  void _openWebsite(BuildContext context, String uri) => _open(
+    context,
+    uri,
+    mode: _inApp ? LaunchMode.inAppBrowserView : LaunchMode.externalApplication,
+  );
 
   void _emailAdvisor(BuildContext context) {
     // encodeComponent turns spaces into %20, commas into %2C, etc.
     final subject = Uri.encodeComponent('Advising session');
     final body = Uri.encodeComponent(
-        'Assalamualaikum, I am Sara Iman binti Azhar (matric no. $_matricNo). '
-        'I would like to book an advising slot.');
+      'Assalamualaikum, I am Sara Iman binti Azhar (matric no. $_matricNo). '
+      'I would like to book an advising slot.',
+    );
     _open(context, 'mailto:$_advisorEmail?subject=$subject&body=$body');
   }
 
-  void _openMap(BuildContext context,
-          {required String label, required String latLng}) =>
-      _open(
-          context,
-          Platform.isAndroid
-              ? 'geo:$latLng?q=$label'
-              : 'https://maps.apple.com/?q=$label&ll=$latLng');
+  void _openMap(
+    BuildContext context, {
+    required String label,
+    required String latLng,
+  }) => _open(
+    context,
+    Platform.isAndroid
+        ? 'geo:$latLng?q=$label'
+        : 'https://maps.apple.com/?q=$label&ll=$latLng',
+  );
 
   void _share(BuildContext context) => AppShare.share();
 
@@ -85,36 +113,46 @@ class _LinksScreenState extends State<LinksScreen> {
           SwitchListTile(
             secondary: const Icon(Icons.web),
             title: const Text('Open in-app'),
-            subtitle: Text(_inApp
-                ? 'Websites open inside Campus Buddy'
-                : 'Websites open in your browser'),
+            subtitle: Text(
+              _inApp
+                  ? 'Websites open inside Campus Buddy'
+                  : 'Websites open in your browser',
+            ),
             value: _inApp,
             onChanged: (v) => setState(() => _inApp = v),
           ),
           const Divider(),
-          ..._links.map((l) => Card(
-                child: ListTile(
-                  leading: Icon(l.icon),
-                  title: Text(l.title),
-                  subtitle: Text(l.subtitle),
-                  trailing: const Icon(Icons.open_in_new),
-                  onTap: () => _openWebsite(context, l.uri),
-                ),
-              )),
+          ..._links.map(
+            (l) => Card(
+              child: ListTile(
+                leading: Icon(l.icon),
+                title: Text(l.title),
+                subtitle: Text(l.subtitle),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => _openWebsite(context, l.uri),
+              ),
+            ),
+          ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.map),
             title: const Text('Campus map'),
             subtitle: const Text('IIUM Gombak'),
-            onTap: () => _openMap(context,
-                label: 'IIUM+Gombak+Campus', latLng: '3.0717,101.7182'),
+            onTap: () => _openMap(
+              context,
+              label: 'IIUM+Gombak+Campus',
+              latLng: '3.0717,101.7182',
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.map_outlined),
             title: const Text('Kuantan campus map'),
             subtitle: const Text('IIUM Kuantan, Bandar Indera Mahkota'),
-            onTap: () => _openMap(context,
-                label: 'IIUM+Kuantan+Campus', latLng: '3.8462,103.3057'),
+            onTap: () => _openMap(
+              context,
+              label: 'IIUM+Kuantan+Campus',
+              latLng: '3.8462,103.3057',
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.phone),

@@ -39,7 +39,9 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.wb_twilight),
               title: const Text('Prayer times'),
-              subtitle: const Text('Today in Kuala Lumpur'), // ← NEW (Week 8)
+              subtitle: const Text(
+                'Today · pick your city',
+              ), // ← Week 8 + Assignment 6
               trailing: const Icon(Icons.chevron_right),
               onTap: () async {
                 await Navigator.push<bool>(
@@ -96,7 +98,8 @@ class HomeScreen extends StatelessWidget {
               leading: const Icon(Icons.info_outline),
               title: const Text('About Campus Buddy KICT'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.pushNamed(context, '/about'),  // the named route!
+              onTap: () =>
+                  Navigator.pushNamed(context, '/about'), // the named route!
             ),
           ),
         ],

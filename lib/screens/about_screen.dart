@@ -13,10 +13,12 @@ class AboutScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Campus Buddy KICT',
-                style: Theme.of(context).textTheme.headlineSmall),
+            Text(
+              'Campus Buddy KICT',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
             const SizedBox(height: 8),
-            const Text('Developer: Sara Iman'),   // ← your name
+            const Text('Developer: Sara Iman'), // ← your name
             const Text('1.0.0 · Week 6'),
             const SizedBox(height: 16),
             TextButton(

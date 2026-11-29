@@ -16,12 +16,18 @@ class Course {
   final bool enrolled; // true when the user enrolls in it
 
   // time and venue must always be given; instructor may be left out
-  const Course(this.code, this.name, this.creditHours, this.days, this.icon,
-      {required this.time,
-      required this.venue,
-      this.instructor,
-      this.isFavorite = false,
-      this.enrolled = false});
+  const Course(
+    this.code,
+    this.name,
+    this.creditHours,
+    this.days,
+    this.icon, {
+    required this.time,
+    required this.venue,
+    this.instructor,
+    this.isFavorite = false,
+    this.enrolled = false,
+  });
 
   // ['Tuesday', 'Thursday'] -> 'Tue/Thu', used in the row subtitle
   String get shortDays => days.map((d) => d.substring(0, 3)).join('/');

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
 class PlaceholderScreen extends StatelessWidget {
-  const PlaceholderScreen({super.key, required this.title, required this.arrivesWeek});
+  const PlaceholderScreen({
+    super.key,
+    required this.title,
+    required this.arrivesWeek,
+  });
   final String title;
   final int arrivesWeek;
 

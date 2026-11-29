@@ -26,8 +26,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   void _toggleFavorite(int index) {
     setState(() {
-      _courses[index] =
-          _courses[index].copyWith(isFavorite: !_courses[index].isFavorite);
+      _courses[index] = _courses[index].copyWith(
+        isFavorite: !_courses[index].isFavorite,
+      );
     });
   }
 
@@ -42,9 +43,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
   Future<void> _addCourse() async {
     final course = await showDialog<Course>(
       context: context,
-      builder: (_) => AddCourseDialog(
-        existingCodes: _courses.map((c) => c.code).toList(),
-      ),
+      builder: (_) =>
+          AddCourseDialog(existingCodes: _courses.map((c) => c.code).toList()),
     );
     if (course == null) return; // the user cancelled, so do nothing
     setState(() => _courses.add(course));
@@ -80,9 +80,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
     final yes = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => const ConfirmScreen(
-          message: 'Remove the star from every course?',
-        ),
+        builder: (_) =>
+            const ConfirmScreen(message: 'Remove the star from every course?'),
       ),
     );
     if (yes != true) return; // No, or system back (null) = do nothing
@@ -105,32 +104,31 @@ class _CoursesScreenState extends State<CoursesScreen> {
     // A Tue/Thu course shows under both Tue and Thu.
     // Homework 3: when the chip is on, also keep only starred courses.
     // Week 4 homework 3 (optional): sorted by day, then time
-    final shown = sortedByDay(_courses
-        .where((c) => _dayFilter == null || c.days.contains(_dayFilter))
-        .where((c) => !_favOnly || c.isFavorite)
-        .toList());
+    final shown = sortedByDay(
+      _courses
+          .where((c) => _dayFilter == null || c.days.contains(_dayFilter))
+          .where((c) => !_favOnly || c.isFavorite)
+          .toList(),
+    );
     final gridCourses = sortedByDay(_courses);
 
     return Scaffold(
-        appBar: AppBar(
-          title: const Text('My Courses'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.add),
-              onPressed: _addCourse,
-            ),
-            IconButton(
-              icon: const Icon(Icons.star_outline),
-              tooltip: 'Clear all favourites',
-              onPressed: _clearFavourites,
-            ),
-            IconButton(
-              icon: _isGrid ? const Icon(Icons.grid_on) : const Icon(Icons.list),
-              tooltip: 'Grid view',
-              onPressed: () => setState(() => _isGrid = !_isGrid),
-            ),
-          ],
-        ),
+      appBar: AppBar(
+        title: const Text('My Courses'),
+        actions: [
+          IconButton(icon: const Icon(Icons.add), onPressed: _addCourse),
+          IconButton(
+            icon: const Icon(Icons.star_outline),
+            tooltip: 'Clear all favourites',
+            onPressed: _clearFavourites,
+          ),
+          IconButton(
+            icon: _isGrid ? const Icon(Icons.grid_on) : const Icon(Icons.list),
+            tooltip: 'Grid view',
+            onPressed: () => setState(() => _isGrid = !_isGrid),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Card(
@@ -240,8 +238,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             color: course.enrolled
                                 ? Colors.green
                                 : Theme.of(context)
-                                    .colorScheme
-                                    .onPrimaryContainer,
+                                      .colorScheme
+                                      .onPrimaryContainer,
                           ),
                         ),
                         title: Text(course.code),
@@ -261,18 +259,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           onPressed: () => _toggleFavorite(realIndex),
                         ),
                         onTap: () async {
-                          final result = await Navigator.push(      // ← drop the <bool>: could be bool OR Course
+                          final result = await Navigator.push(
+                            // ← drop the <bool>: could be bool OR Course
                             context,
                             MaterialPageRoute(
-                              builder: (_) => CourseDetailScreen(course: course),
+                              builder: (_) =>
+                                  CourseDetailScreen(course: course),
                             ),
                           );
                           if (result == true) {
-                            setState(() => _courses.remove(course));          // removed
+                            setState(() => _courses.remove(course)); // removed
                           } else if (result is Course) {
                             setState(() {
                               final i = _courses.indexOf(course);
-                              _courses[i] = result;                            // edited → swap the row
+                              _courses[i] = result; // edited → swap the row
                             });
                           }
                         },

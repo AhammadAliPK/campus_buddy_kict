@@ -18,7 +18,9 @@ class CourseDetailScreen extends StatelessWidget {
               final navigator = Navigator.of(context);
               final edited = await Navigator.push<Course>(
                 context,
-                MaterialPageRoute(builder: (_) => EditCourseScreen(course: course)),
+                MaterialPageRoute(
+                  builder: (_) => EditCourseScreen(course: course),
+                ),
               );
               if (edited != null) {
                 navigator.pop(edited);
@@ -32,18 +34,27 @@ class CourseDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Icon(course.icon, size: 48,
-                  color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(course.name,
-                    style: Theme.of(context).textTheme.headlineSmall),
-              ),
-            ]),
+            Row(
+              children: [
+                Icon(
+                  course.icon,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    course.name,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
-            Text('${formatCh(course.creditHours)} credit hours · '
-                '${course.days.join(' & ')}'),
+            Text(
+              '${formatCh(course.creditHours)} credit hours · '
+              '${course.days.join(' & ')}',
+            ),
             const SizedBox(height: 8),
             Text('${course.time} · ${course.venue}'),
             const SizedBox(height: 8),

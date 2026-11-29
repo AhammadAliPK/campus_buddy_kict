@@ -84,20 +84,20 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                 validator: (v) =>
                     (v?.trim().isEmpty ?? true) ? 'Name is required' : null,
               ),
-              DaysFormField(
-                initialDays: _days,
-                onChanged: (v) => _days = v,
-              ),
+              DaysFormField(initialDays: _days, onChanged: (v) => _days = v),
               TextFormField(
                 controller: _timeCtrl,
-                decoration:
-                    const InputDecoration(labelText: 'Time (e.g. 09:00–10:30)'),
+                decoration: const InputDecoration(
+                  labelText: 'Time (e.g. 09:00–10:30)',
+                ),
                 validator: (v) =>
                     (v?.trim().isEmpty ?? true) ? 'Time is required' : null,
               ),
               TextFormField(
                 controller: _venueCtrl,
-                decoration: const InputDecoration(labelText: 'Venue (e.g. LT A)'),
+                decoration: const InputDecoration(
+                  labelText: 'Venue (e.g. LT A)',
+                ),
                 validator: (v) =>
                     (v?.trim().isEmpty ?? true) ? 'Venue is required' : null,
               ),
@@ -133,10 +133,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Add'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Add')),
       ],
     );
   }
