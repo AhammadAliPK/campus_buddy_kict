@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:campus_buddy_kict/models/prayer_times.dart';
@@ -5,11 +6,19 @@ import 'package:campus_buddy_kict/models/prayer_times.dart';
 class PrayerService {
   static const _baseUrl = 'https://api.aladhan.com/v1';
 
-  Future<PrayerTimes> fetchKlTimes() async {
+  Future<PrayerTimes> fetchPrayerTimes(String city) async {
+    final uri = Uri.parse('$_baseUrl/timingsByCity').replace(
+      queryParameters: {
+        'city': city,
+        'country': 'Malaysia',
+        'method': '8',
+      },
+    );
+
     final response = await http
-    .get(Uri.parse('$_baseUrl/timingsByCity'
-        '?city=Kuala%20Lumpur&country=Malaysia&method=8'))
-    .timeout(const Duration(seconds: 10));
+        .get(uri)
+        .timeout(const Duration(seconds: 10));
+
     if (response.statusCode != 200) {
       throw Exception('API error: ${response.statusCode}');
     }
