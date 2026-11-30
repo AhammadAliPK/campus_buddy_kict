@@ -4,17 +4,21 @@ import 'package:http/http.dart' as http;
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 
 class PrayerService {
-  static const _baseUrl = 'https://api.aladhan.com/v1';
+  // Homework 1: the cities the dropdown offers (all in Malaysia).
+  static const cities = ['Kuala Lumpur', 'Kuantan', 'George Town'];
 
-  Future<PrayerTimes> fetchKlTimes() async {
-    // Printed so Part C can count the requests in the debug console.
-    debugPrint('PrayerService: GET timingsByCity (Kuala Lumpur)');
+  /// Homework 1: the city is now a parameter.
+  Future<PrayerTimes> fetchTimes(String city) async {
+    debugPrint('PrayerService: GET timingsByCity ($city)');
 
-    // 1. request
-    final response = await http
-        .get(Uri.parse('$_baseUrl/timingsByCity'
-            '?city=Kuala%20Lumpur&country=Malaysia&method=8'))
-        .timeout(const Duration(seconds: 10));
+    // 1. request. Uri.https encodes the space in "Kuala Lumpur" for us.
+    final uri = Uri.https('api.aladhan.com', '/v1/timingsByCity', {
+      'city': city,
+      'country': 'Malaysia',
+      'method': '8',
+    });
+    final response =
+        await http.get(uri).timeout(const Duration(seconds: 10));
 
     // 2. check
     if (response.statusCode != 200) {
@@ -30,4 +34,7 @@ class PrayerService {
     return PrayerTimes.fromJson(
         timings, gregorian['date'] as String? ?? '');
   }
+
+  /// The Part 1 method still works: it is just KL.
+  Future<PrayerTimes> fetchKlTimes() => fetchTimes('Kuala Lumpur');
 }

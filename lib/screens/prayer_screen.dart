@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -10,18 +11,42 @@ class PrayerScreen extends StatefulWidget {
 }
 
 class _PrayerScreenState extends State<PrayerScreen> {
+  static const _cityKey = 'prayer_city'; // Homework 3: the saved key
+
   final _service = PrayerService();
+  final _prefs = SharedPreferencesAsync(); // Homework 3
+  String _city = PrayerService.cities.first; // Homework 1: remembered choice
   late Future<PrayerTimes> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes(); // in a FIELD, not inside build()
+    _future = _loadSavedCityThenFetch(); // still in a FIELD
+  }
+
+  /// Homework 3: read the saved city first, then fetch that city.
+  /// initState cannot await, so this whole thing is the Future.
+  Future<PrayerTimes> _loadSavedCityThenFetch() async {
+    final saved = await _prefs.getString(_cityKey);
+    if (saved != null && PrayerService.cities.contains(saved) && mounted) {
+      setState(() => _city = saved);
+    }
+    return _service.fetchTimes(_city);
   }
 
   void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
+        _future = _service.fetchTimes(_city);
       });
+
+  /// Homework 1 + 3: new choice -> remember it, save it, fetch it.
+  void _pickCity(String? city) {
+    if (city == null || city == _city) return;
+    setState(() {
+      _city = city;
+      _future = _service.fetchTimes(city);
+    });
+    _prefs.setString(_cityKey, city);
+  }
 
   // ---------- Step 7 + 8 helpers ----------
 
@@ -36,10 +61,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
   }
 
   List<(String, String, IconData)> _rowsFor(PrayerTimes times) => [
+        ('Imsak', times.imsak, Icons.bedtime), // Homework 2
         ('Fajr', times.fajr, Icons.nightlight),
         ('Sunrise', times.sunrise, Icons.wb_sunny),
         ('Dhuhr', times.dhuhr, Icons.wb_sunny),
         ('Asr', times.asr, Icons.wb_cloudy),
+        ('Sunset', times.sunset, Icons.wb_twilight), // Homework 2
         ('Maghrib', times.maghrib, Icons.brightness_3),
         ('Isha', times.isha, Icons.dark_mode),
       ];
@@ -71,16 +98,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        // Step 8: a small line under the title. It listens to the SAME
-        // _future as the body, so it does not start a second request.
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Prayer times · KL'),
+            Text('Prayer times · $_city'),
             FutureBuilder<PrayerTimes>(
               future: _future,
               builder: (context, snapshot) {
-                if (!snapshot.hasData) return const SizedBox.shrink();
+                if (snapshot.connectionState != ConnectionState.done ||
+                    !snapshot.hasData) {
+                  return const SizedBox.shrink();
+                }
                 return Text(_countdown(snapshot.data!),
                     style: Theme.of(context).textTheme.bodySmall);
               },
@@ -91,86 +119,115 @@ class _PrayerScreenState extends State<PrayerScreen> {
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
-      body: FutureBuilder<PrayerTimes>(
-        future: _future,
-        builder: (context, snapshot) {
-          // 1. still waiting -> spinner
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          // 2. failed -> icon + message + Retry
-          if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.wifi_off, size: 56),
-                  const SizedBox(height: 12),
-                  Text('Could not load times\n${snapshot.error}',
-                      textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _reload,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
+      body: Column(
+        children: [
+          // Homework 1: the city dropdown, outside the FutureBuilder so it
+          // stays on screen while loading and on the error screen too.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              children: [
+                const Icon(Icons.location_city),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: DropdownButton<String>(
+                    value: _city,
+                    isExpanded: true,
+                    items: [
+                      for (final c in PrayerService.cities)
+                        DropdownMenuItem(value: c, child: Text(c)),
+                    ],
+                    onChanged: _pickCity,
                   ),
-                ],
-              ),
-            );
-          }
-          // 3. success -> the list
-          final times = snapshot.data!;
-          final rows = _rowsFor(times);
-          final next = _nextIndex(rows); // Step 7
-          final scheme = Theme.of(context).colorScheme;
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text('${times.gregorianDate} · Malaysia method',
-                    style: Theme.of(context).textTheme.titleMedium),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final (i, (name, time, icon)) in rows.indexed)
-                      if (i == next)
-                        // Step 7: the next prayer sits in a coloured Card
-                        Card(
-                          color: scheme.primaryContainer,
-                          margin: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          child: ListTile(
-                            leading: Icon(icon,
-                                color: scheme.onPrimaryContainer),
-                            title: Text('$name · next',
-                                style: TextStyle(
-                                    color: scheme.onPrimaryContainer)),
-                            trailing: Text(time,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: scheme.onPrimaryContainer)),
-                          ),
-                        )
-                      else
-                        ListTile(
-                          leading: Icon(icon),
-                          title: Text(name),
-                          trailing: Text(time,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold)),
-                        ),
-                  ],
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<PrayerTimes>(
+              future: _future,
+              builder: (context, snapshot) {
+                // 1. still waiting -> spinner
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                // 2. failed -> icon + message + Retry
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.wifi_off, size: 56),
+                        const SizedBox(height: 12),
+                        Text('Could not load times\n${snapshot.error}',
+                            textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _reload,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                // 3. success -> the list
+                final times = snapshot.data!;
+                final rows = _rowsFor(times);
+                final next = _nextIndex(rows); // Step 7
+                final scheme = Theme.of(context).colorScheme;
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text('${times.gregorianDate} · Malaysia method',
+                          style: Theme.of(context).textTheme.titleMedium),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        children: [
+                          for (final (i, (name, time, icon)) in rows.indexed)
+                            if (i == next)
+                              Card(
+                                color: scheme.primaryContainer,
+                                margin: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                child: ListTile(
+                                  leading: Icon(icon,
+                                      color: scheme.onPrimaryContainer),
+                                  title: Text('$name · next',
+                                      style: TextStyle(
+                                          color: scheme.onPrimaryContainer)),
+                                  trailing: Text(time,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                              color:
+                                                  scheme.onPrimaryContainer)),
+                                ),
+                              )
+                            else
+                              ListTile(
+                                leading: Icon(icon),
+                                title: Text(name),
+                                trailing: Text(time,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(
+                                            fontWeight: FontWeight.bold)),
+                              ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
