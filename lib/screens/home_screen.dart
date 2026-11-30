@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
-import 'package:campus_buddy_kict/screens/prayer_times_screen.dart';
+import 'package:campus_buddy_kict/screens/prayer_screen.dart'; // Week 8 Step 5
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -58,12 +58,14 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.wb_twilight),
               title: const Text('Prayer times'),
-              subtitle: const Text('Arrives in Week 8'),
+              subtitle: const Text('Today in Kuala Lumpur'), // Week 8
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PrayerTimesScreen()),
-              ),
+              onTap: () async { // Week 8 Step 5
+                await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PrayerScreen()),
+                );
+              },
             ),
           ),
           Card(
