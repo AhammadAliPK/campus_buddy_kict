@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/screens/prayer_times_screen.dart';   // ← NEW
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';   // ← CHANGED: the real page   // ← NEW
 import 'package:campus_buddy_kict/screens/links_screen.dart';   // ← CHANGED: the real page
 import 'package:share_plus/share_plus.dart';                    // ← NEW: for the share button  // ← NEW
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';   // ← NEW
@@ -29,10 +29,14 @@ class HomeScreen extends StatelessWidget {
           Card(child: ListTile(
             leading: const Icon(Icons.wb_twilight),
             title: const Text('Prayer times'),
-            subtitle: const Text('Arrives in Week 8'),
+            subtitle: const Text('Today in Kuala Lumpur'),             // ← NEW
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const PrayerTimesScreen())),
+            onTap: () async {                                          // ← NEW
+              await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(builder: (_) => const PrayerScreen()),
+              );
+            },
           )),
           Card(child: ListTile(
             leading: const Icon(Icons.link),
