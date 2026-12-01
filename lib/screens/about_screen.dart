@@ -16,7 +16,7 @@ class AboutScreen extends StatelessWidget {
             const SizedBox(height: 8),
             const Text('CSCI 4311 · Mobile Application Development'),
             const Text('Developer: Nisrina (2314188)'),
-            const Text('1.0.0 · Week 6'),
+            const Text('1.0.0 · Week 7'),
             const SizedBox(height: 16),
             TextButton(
               onPressed: () => Navigator.pop(context),

@@ -108,7 +108,7 @@ void main() {
     await tester.pumpWidget(const CampusBuddyKictApp());
     await tester.tap(find.byIcon(Icons.info_outline).first);
     await tester.pumpAndSettle();
-    expect(find.text('1.0.0 · Week 6'), findsOneWidget);
+    expect(find.text('1.0.0 · Week 7'), findsOneWidget);
 
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
