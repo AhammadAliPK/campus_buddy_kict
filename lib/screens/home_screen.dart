@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/screens/prayer_times_screen.dart';
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';   // the real links page instead of the placeholder
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:share_plus/share_plus.dart';
@@ -30,12 +30,16 @@ class HomeScreen extends StatelessWidget {    // HomeScreen is a StatelessWidget
         padding: const EdgeInsets.all(16),
         children: [                     // NOT const any more: the onTaps make it change
           Card(child: ListTile(
-            leading: const Icon(Icons.wb_twilight),
+            leading: const Icon(Icons.wb_twilight),   // the "Prayer times" card. Tap → open the prayer times page. The prayer times page fetches prayer times from the internet and displays them.
             title: const Text('Prayer times'),
-            subtitle: const Text('Arrives in Week 8'),
-            trailing: const Icon(Icons.chevron_right),        // the ">" arrow = "opens something"
-            onTap: () => Navigator.push(context,              // Step 10: open placeholder
-                MaterialPageRoute(builder: (_) => const PrayerTimesScreen())),
+            subtitle: const Text('Today in Kuala Lumpur'),            
+            trailing: const Icon(Icons.chevron_right),                // trailing: the ">" arrow 
+            onTap: () async {                                         // tap the card → open the prayer times page
+              await Navigator.push<bool>(                             // same as Week 7, where the links page was opened. push a new screen on top of this one, wait for it to finish and return a value
+                context,
+                MaterialPageRoute(builder: (_) => const PrayerScreen()), // MaterialPageRoute = a new page that slides in from the right. builder = what to show on that page, which is the PrayerScreen
+              );
+            },
           )),
           Card(child: ListTile(   // The "Campus links" card. Tap → open the links page. The links page has a list of links, each of which opens the link in a browser or app.
             leading: const Icon(Icons.link),
