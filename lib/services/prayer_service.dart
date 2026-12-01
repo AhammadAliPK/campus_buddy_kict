@@ -5,10 +5,12 @@ import 'package:campus_buddy_kict/models/prayer_times.dart';
 class PrayerService {
   static const _baseUrl = 'https://api.aladhan.com/v1';
 
-  Future<PrayerTimes> fetchKlTimes() async {
+  /// Today's times for [city] in Malaysia, e.g. 'Kuala Lumpur'.
+  Future<PrayerTimes> fetchTimes(String city) async {
+    final cityInUrl = city.replaceAll(' ', '%20'); // spaces -> %20
     final response = await http
         .get(Uri.parse('$_baseUrl/timingsByCity'
-            '?city=Kuala%20Lumpur&country=Malaysia&method=8'))
+            '?city=$cityInUrl&country=Malaysia&method=8'))
         .timeout(const Duration(seconds: 10));
 
     if (response.statusCode != 200) {
