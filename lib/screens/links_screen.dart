@@ -25,8 +25,7 @@ const _links = [
       Icons.translate, 'https://www.iium.edu.my/kulliyyah/celpad'),
 ];
 
-// TODO: put my programme advisor's real email address here.
-const _advisorEmail = 'advisor@iium.edu.my';
+const _advisorEmail = 'ahammad.ali@student.iium.edu.my';
 
 class LinksScreen extends StatefulWidget {
   const LinksScreen({super.key});
