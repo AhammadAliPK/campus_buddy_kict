@@ -1,4 +1,4 @@
-
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
@@ -14,15 +14,47 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   late Future<PrayerTimes> _future;
 
-  @override
-  void initState() {
-    super.initState();
-    _future = _service.fetchKlTimes();
+  final List<String> _cities = [
+    'Kuala Lumpur',
+    'Gombak',
+    'Kuantan',
+  ];
+
+  String _selectedCity = 'Kuala Lumpur';
+
+    @override
+    void initState() {
+      super.initState();
+      _future = _loadSavedCity();
+    }
+
+
+  Future<PrayerTimes> _loadSavedCity() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final savedCity = prefs.getString('selected_city');
+
+    if (mounted &&
+        savedCity != null &&
+        _cities.contains(savedCity)) {
+      setState(() {
+        _selectedCity = savedCity;
+      });
+    }
+
+    return _service.fetchTimes(_selectedCity);
   }
 
+  Future<void> _saveCity(String city) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString('selected_city', city);
+  }
+
+
   void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
-      });
+    _future = _service.fetchTimes(_selectedCity);
+  });
 
   // Convert HH:MM into total minutes
   int? _toMinutes(String time) {
@@ -42,7 +74,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Prayer times · KL'),
+        title: Text('Prayer times · $_selectedCity'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -50,15 +82,50 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<PrayerTimes>(
-        future: _future,
-        builder: (context, snapshot) {
-          // Loading state
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
+      
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: DropdownButtonFormField<String>(
+              key: ValueKey(_selectedCity),
+              initialValue: _selectedCity,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Select city',
+                prefixIcon: Icon(Icons.location_city),
+                border: OutlineInputBorder(),
+              ),
+              items: _cities.map((city) {
+                return DropdownMenuItem<String>(
+                  value: city,
+                  child: Text(city),
+                );
+              }).toList(),
+              onChanged: (city) async {
+                if (city == null) return;
+
+                setState(() {
+                  _selectedCity = city;
+                  _future = _service.fetchTimes(city);
+                });
+
+                await _saveCity(city);
+              },
+            ),
+          ),
+
+          Expanded(
+            child: FutureBuilder<PrayerTimes>(
+
+              future: _future,
+              builder: (context, snapshot) {
+                // Loading state
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
 
           // Error state
           if (snapshot.hasError) {
@@ -85,12 +152,14 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
           // Success state
           final times = snapshot.data!;
-
+          
           final rows = [
+            ('Imsak', times.imsak, Icons.access_time),
             ('Fajr', times.fajr, Icons.nightlight),
             ('Sunrise', times.sunrise, Icons.wb_sunny),
             ('Dhuhr', times.dhuhr, Icons.wb_sunny),
             ('Asr', times.asr, Icons.wb_cloudy),
+            ('Sunset', times.sunset, Icons.wb_twilight),
             ('Maghrib', times.maghrib, Icons.brightness_3),
             ('Isha', times.isha, Icons.dark_mode),
           ];
@@ -105,7 +174,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
           for (final (name, time, _) in rows) {
             // Sunrise is not an obligatory prayer
-            if (name == 'Sunrise') continue;
+            if (name == 'Sunrise' ||
+                name == 'Imsak' ||
+                name == 'Sunset') {
+              continue;
+            }
 
             final prayerMinutes = _toMinutes(time);
 
@@ -190,8 +263,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
               ),
             ],
           );
-        },
-      ),
-    );
+                    },
+          ),
+        ),
+      ],
+    ),
+  );
   }
 }
