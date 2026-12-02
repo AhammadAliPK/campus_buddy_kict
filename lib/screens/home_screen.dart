@@ -1,7 +1,7 @@
 
 import 'package:flutter/material.dart';
 
-import 'package:campus_buddy_kict/screens/prayer_times_screen.dart';
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favorites_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:share_plus/share_plus.dart';
@@ -43,19 +43,18 @@ class HomeScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Prayer Times card
+          // Prayer Times card 
           Card(
             child: ListTile(
               leading: const Icon(Icons.wb_twilight),
               title: const Text('Prayer times'),
-              subtitle: const Text('Arrives in Week 8'),
+              subtitle: const Text('Today in Kuala Lumpur'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) =>
-                        const PrayerTimesScreen(),
+                    builder: (_) => const PrayerScreen(),
                   ),
                 );
               },
