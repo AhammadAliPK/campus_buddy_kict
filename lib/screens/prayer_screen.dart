@@ -15,6 +15,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
   late Future<PrayerTimes> _future;
 
   String _selectedCity = 'Kuala Lumpur';
+  String? _pinnedName;
+
   static const _cities = [
     'Kuala Lumpur',
     'Kuantan',
@@ -93,7 +95,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
           }
 
           final times = snapshot.data!;
-          final rows = [
+          final rows = <(String, String, IconData)>[
             ('Imsak', times.imsak, Icons.nights_stay_outlined),
             ('Fajr', times.fajr, Icons.nightlight),
             ('Sunrise', times.sunrise, Icons.wb_sunny),
@@ -104,6 +106,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ('Isha', times.isha, Icons.dark_mode),
           ];
 
+          // Calculate next prayer before moving any pinned row to index 0
           final now = DateTime.now();
           final nowMinutes = now.hour * 60 + now.minute;
 
@@ -125,6 +128,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
             }
           }
 
+          // Move pinned prayer to the top of the list for today
+          if (_pinnedName != null) {
+            final pinnedIndex = rows.indexWhere((r) => r.$1 == _pinnedName);
+            if (pinnedIndex != -1) {
+              final pinnedRow = rows.removeAt(pinnedIndex);
+              rows.insert(0, pinnedRow);
+            }
+          }
+
           final String statusLine;
           if (nextPrayer != null && diffMinutes != null) {
             final h = diffMinutes ~/ 60;
@@ -134,56 +146,104 @@ class _PrayerScreenState extends State<PrayerScreen> {
             statusLine = 'All prayers for today have passed';
           }
 
-          return Column(
-            children: [
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: Text(
-                  statusLine,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelLarge,
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(top: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  child: Text(
+                    statusLine,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
                 ),
-              ),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${times.gregorianDate} · Malaysia',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    DropdownButton<String>(
-                      value: _selectedCity,
-                      items: _cities
-                          .map((city) => DropdownMenuItem(
-                                value: city,
-                                child: Text(city),
-                              ))
-                          .toList(),
-                      onChanged: _changeCity,
-                    ),
-                  ],
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${times.gregorianDate} · Malaysia',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      DropdownButton<String>(
+                        value: _selectedCity,
+                        items: _cities
+                            .map((city) => DropdownMenuItem(
+                                  value: city,
+                                  child: Text(city),
+                                ))
+                            .toList(),
+                        onChanged: _changeCity,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    for (final (name, time, icon) in rows)
-                      if (name == nextPrayer)
-                        Card(
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          child: ListTile(
+                for (final (name, time, icon) in rows)
+                  Dismissible(
+                    key: ValueKey('${name}_${name == _pinnedName}'),
+                    direction: DismissDirection.startToEnd,
+                    background: Container(
+                      color: Theme.of(context).colorScheme.primary,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.only(left: 24),
+                      child: const Icon(Icons.push_pin, color: Colors.white),
+                    ),
+                    onDismissed: (_) {
+                      setState(() => _pinnedName = name);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('$name pinned to top')),
+                      );
+                    },
+                    child: name == nextPrayer
+                        ? Card(
+                            color:
+                                Theme.of(context).colorScheme.primaryContainer,
+                            child: ListTile(
+                              leading: Icon(icon),
+                              title: Row(
+                                children: [
+                                  Text(
+                                    name,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                  if (name == _pinnedName) ...[
+                                    const SizedBox(width: 6),
+                                    const Icon(Icons.push_pin, size: 16),
+                                  ],
+                                ],
+                              ),
+                              trailing: Text(
+                                time,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          )
+                        : ListTile(
                             leading: Icon(icon),
-                            title: Text(
-                              name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold),
+                            title: Row(
+                              children: [
+                                Text(name),
+                                if (name == _pinnedName) ...[
+                                  const SizedBox(width: 6),
+                                  const Icon(Icons.push_pin, size: 16),
+                                ],
+                              ],
                             ),
                             trailing: Text(
                               time,
@@ -193,23 +253,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
                                   ?.copyWith(fontWeight: FontWeight.bold),
                             ),
                           ),
-                        )
-                      else
-                        ListTile(
-                          leading: Icon(icon),
-                          title: Text(name),
-                          trailing: Text(
-                            time,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+              ],
+            ),
           );
         },
       ),

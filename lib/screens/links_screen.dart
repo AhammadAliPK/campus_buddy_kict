@@ -33,7 +33,8 @@ class LinksScreen extends StatefulWidget {
 class _LinksScreenState extends State<LinksScreen> {
   bool _inApp = false;
 
-  Future<void> _open(BuildContext context, String uri, {bool inApp = false}) async {
+  Future<void> _open(BuildContext context, String uri,
+      {bool inApp = false}) async {
     final ok = await LinkOpener.open(uri, inApp: inApp);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -45,7 +46,6 @@ class _LinksScreenState extends State<LinksScreen> {
   void _callHotline(BuildContext context) =>
       _open(context, 'tel:+60361964000');
 
-  // Replace advisor@iium.edu.my and 221XXXX with your advisor's email and your matric number
   void _emailAdvisor(BuildContext context) => _open(
       context,
       'mailto:advisor@iium.edu.my?subject=Advising%20session%20(221XXXX)'
@@ -105,6 +105,17 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _openKuantanMap(context),
           ),
           ListTile(
+            leading: const Icon(Icons.zoom_in_map),
+            title: const Text('View offline map'),
+            subtitle: const Text('Pinch to zoom & drag'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
             subtitle: const Text('+60 3-6196 4000'),
@@ -123,6 +134,40 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _share(context),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  Key _viewerKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Campus map'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilledButton(
+              onPressed: () => setState(() => _viewerKey = UniqueKey()),
+              child: const Text('Reset zoom'),
+            ),
+          ),
+        ],
+      ),
+      body: InteractiveViewer(
+        key: _viewerKey,
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
       ),
     );
   }
