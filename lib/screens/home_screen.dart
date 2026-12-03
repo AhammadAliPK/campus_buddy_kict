@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:campus_buddy_kict/screens/links_screen.dart';
+import 'package:share_plus/share_plus.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -9,6 +11,11 @@ class HomeScreen extends StatelessWidget {
         title: const Text('Campus Buddy KICT'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.share),
+            onPressed: () => SharePlus.instance.share(ShareParams(
+                text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.')),
+          ),
+          IconButton(
             icon: const Icon(Icons.info_outline),
             onPressed: () => Navigator.pushNamed(context, '/about'),
           ),
@@ -17,6 +24,20 @@ class HomeScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.link),
+              title: Text('Campus links'),
+              subtitle: Text('Websites, map, call, email, share'),
+              trailing: Icon(Icons.chevron_right),
+              onTap: () async {
+                await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => LinksScreen()),
+                );
+              },
+            ),
+          ),
           Card(child: ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text('About Campus Buddy KICT'),
