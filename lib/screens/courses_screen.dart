@@ -239,8 +239,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
           ),
 
           Expanded(
-            child: filteredCourses.isEmpty
-                ? const Center(child: Text('No classes! Alhamdulillah :)'))
+            // child: filteredCourses.isEmpty
+            //     ? const Center(child: Text('No classes! Alhamdulillah :)'))
+
+            child:
+                filteredCourses
+                    .isEmpty //trying out the no course, add course button. for homework assignment 7
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No courses — add one below'),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: _addCourse,
+                          child: const Text('Add Course'),
+                        ),
+                      ],
+                    ),
+                  )
                 : _isGrid
                 ? GridView.builder(
                     padding: const EdgeInsets.all(8),
@@ -284,9 +301,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       );
                     },
                   )
-                : ListView.builder(
+                // : ListView.builder(
+                : ReorderableListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: filteredCourses.length,
+                    onReorderItem: (oldIndex, newIndex) {
+                      setState(() {
+                        final moved = _courses.removeAt(oldIndex);
+                        _courses.insert(newIndex, moved);
+                      });
+                    },
                     // itemBuilder: (context, index) {
                     //   final course = filteredCourses[index];
 

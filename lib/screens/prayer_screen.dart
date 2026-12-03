@@ -17,6 +17,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   String _selectedCity = 'Kuala Lumpur';
 
+  String? _pinnedPrayer;
+  String? _pinnedDate;
+
   @override
   void initState() {
     super.initState();
@@ -136,169 +139,19 @@ class _PrayerScreenState extends State<PrayerScreen> {
             countdown = '$nextPrayer in ${hours}h ${minutes}m';
           }
 
-          // return Column(
-          //   children: [
-          //     Padding(
-          //       padding: const EdgeInsets.all(12),
-          //       child: DropdownButtonFormField<String>(
-          //         initialValue: _selectedCity,
-          //         decoration: const InputDecoration(
-          //           labelText: 'Select city',
-          //           prefixIcon: Icon(Icons.location_city),
-          //           border: OutlineInputBorder(),
-          //         ),
-          //         isExpanded: true,
-          //         items: _cities.map((city) {
-          //           return DropdownMenuItem<String>(
-          //             value: city,
-          //             child: Text(city),
-          //           );
-          //         }).toList(),
-          //         onChanged: (value) async {
-          //           if (value == null || value == _selectedCity) return;
+          // Homework, Assignment 7
+          final displayedRows = List.of(rows);
 
-          //           setState(() {
-          //             _selectedCity = value;
-          //             _future = _service.fetchTimes(_selectedCity);
-          //           });
-          //           await _saveCity(value);
-          //         },
-          //       ),
-          //     ),
+          if (_pinnedPrayer != null && _pinnedDate == times.gregorianDate) {
+            final index = displayedRows.indexWhere(
+              (row) => row.$1 == _pinnedPrayer,
+            );
 
-          //     Padding(
-          //       padding: const EdgeInsets.all(12),
-          //       child: Text(
-          //         '${times.gregorianDate} · Malaysia method',
-          //         style: Theme.of(context).textTheme.titleMedium,
-          //       ),
-          //     ),
-
-          //     //Countdown to next prayer
-          //     if (countdown.isNotEmpty)
-          //       Padding(
-          //         padding: const EdgeInsets.only(bottom: 12),
-          //         child: Text(
-          //           countdown,
-          //           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          //             color: Theme.of(context).colorScheme.primary,
-          //             fontWeight: FontWeight.bold,
-          //           ),
-          //         ),
-          //       ),
-
-          //     Expanded(
-          //       child: ListView(
-          //         children: [
-          //           for (final (name, time, icon) in rows)
-          //             Card(
-          //               color: name == nextPrayer
-          //                   ? Theme.of(context).colorScheme.primaryContainer
-          //                   : Colors.transparent,
-          //               elevation: 0,
-          //               child: ListTile(
-          //                 leading: Icon(icon),
-          //                 title: Text(name),
-          //                 trailing: Text(
-          //                   time,
-          //                   style: Theme.of(context).textTheme.titleLarge
-          //                       ?.copyWith(fontWeight: FontWeight.bold),
-          //                 ),
-          //               ),
-          //             ),
-          //         ],
-          //       ),
-          //     ),
-          //   ],
-          // );
-
-          // return RefreshIndicator(
-          //   onRefresh: () async {
-          //     _reload();
-          //     await _future;
-          //     // try {
-          //     //   await _future;
-          //     // } catch (_) {
-          //     //   // FutureBuilder handles the error.
-          //     // }
-          //   },
-          //   child: ListView(
-          //     // physics: const AlwaysScrollableScrollPhysics(),
-          //     children: [
-          //       // City selection dropdown
-          //       Padding(
-          //         padding: const EdgeInsets.all(12),
-          //         child: DropdownButtonFormField<String>(
-          //           initialValue: _selectedCity,
-          //           decoration: const InputDecoration(
-          //             labelText: 'Select city',
-          //             prefixIcon: Icon(Icons.location_city),
-          //             border: OutlineInputBorder(),
-          //           ),
-          //           isExpanded: true,
-          //           items: _cities.map((city) {
-          //             return DropdownMenuItem<String>(
-          //               value: city,
-          //               child: Text(city),
-          //             );
-          //           }).toList(),
-          //           onChanged: (value) async {
-          //             if (value == null || value == _selectedCity) return;
-
-          //             setState(() {
-          //               _selectedCity = value;
-          //               _future = _service.fetchTimes(_selectedCity);
-          //             });
-
-          //             await _saveCity(value);
-          //           },
-          //         ),
-          //       ),
-
-          //       // Date
-          //       Padding(
-          //         padding: const EdgeInsets.all(12),
-          //         child: Text(
-          //           '${times.gregorianDate} · Malaysia method',
-          //           textAlign: TextAlign.center,
-          //           style: Theme.of(context).textTheme.titleMedium,
-          //         ),
-          //       ),
-
-          //       // Countdown to next prayer
-          //       if (countdown.isNotEmpty)
-          //         Padding(
-          //           padding: const EdgeInsets.only(bottom: 12),
-          //           child: Text(
-          //             countdown,
-          //             textAlign: TextAlign.center,
-          //             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          //               color: Theme.of(context).colorScheme.primary,
-          //               fontWeight: FontWeight.bold,
-          //             ),
-          //           ),
-          //         ),
-
-          //       // Prayer times
-          //       for (final (name, time, icon) in rows)
-          //         Card(
-          //           color: name == nextPrayer
-          //               ? Theme.of(context).colorScheme.primaryContainer
-          //               : Colors.transparent,
-          //           elevation: 0,
-          //           child: ListTile(
-          //             leading: Icon(icon),
-          //             title: Text(name),
-          //             trailing: Text(
-          //               time,
-          //               style: Theme.of(context).textTheme.titleLarge
-          //                   ?.copyWith(fontWeight: FontWeight.bold),
-          //             ),
-          //           ),
-          //         ),
-          //     ],
-          //   ),
-          // );
+            if (index != -1) {
+              final pinned = displayedRows.removeAt(index);
+              displayedRows.insert(0, pinned);
+            }
+          }
 
           return RefreshIndicator(
             onRefresh: () async {
@@ -359,21 +212,40 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     ),
                   ), // until this one
 
-                for (final (name, time, icon) in rows)
-                  Card(
-                    //wrapping this inslide card because to hihghlight the next prayer time from previous homework week8
-                    color: name == nextPrayer
-                        ? Theme.of(context).colorScheme.primaryContainer
-                        : Colors.transparent,
-                    elevation: 0,
-                    // thats the reason why i use child: ListTile instead of ListTile directly.
-                    child: ListTile(
-                      leading: Icon(icon),
-                      title: Text(name),
-                      trailing: Text(
-                        time,
-                        style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                for (final (name, time, icon) in displayedRows)
+                  // Homework, Assignment 7
+                  Dismissible(
+                    key: ValueKey(name),
+                    direction: DismissDirection.startToEnd,
+                    background: Container(
+                      color: Colors.teal,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.only(left: 24),
+                      child: const Icon(Icons.push_pin, color: Colors.white),
+                    ),
+                    confirmDismiss: (_) async {
+                      setState(() {
+                        _pinnedPrayer = name;
+                        _pinnedDate = times.gregorianDate;
+                      });
+                      return false;
+                    },// until this one
+
+                    child: Card(
+                      //wrapping this inside card because to hihghlight the next prayer time from previous homework week8
+                      color: name == nextPrayer
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : Colors.transparent,
+                      elevation: 0,
+                      // thats the reason why i use child: ListTile instead of ListTile directly.
+                      child: ListTile(
+                        leading: Icon(icon),
+                        title: Text(name),
+                        trailing: Text(
+                          time,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                   ),

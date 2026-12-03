@@ -1,0 +1,1 @@
+Drag-to-reorder conflicts with the long-press bottom sheet because both respond to the same long-press gesture. This cause the bottom sheet to open instead of allowing the course to be reordered. Swipe-to-remove still works normally because it uses a different gesture.
