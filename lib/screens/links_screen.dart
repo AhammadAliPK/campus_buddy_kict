@@ -74,6 +74,17 @@ class LinksScreen extends StatelessWidget {
             onTap: () => _openMap(context),
           ),
           ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+
+          ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
             subtitle: const Text('+60 3-6196 4000'),
@@ -96,3 +107,19 @@ class LinksScreen extends StatelessWidget {
     );
   }
 }
+
+class MapViewerScreen extends StatelessWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/images/campus_map.png')),
+      ),
+    );
+  }
+}
+

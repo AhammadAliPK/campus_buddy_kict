@@ -158,22 +158,32 @@ class _PrayerScreenState extends State<PrayerScreen> {
             }
             return tile;
           }
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text('${times.gregorianDate} · Malaysia method',
-                    style: Theme.of(context).textTheme.titleMedium),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (var i = 0; i < rows.length; i++)
-                    buildPrayerRow(i),
-                  ],
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();                // fetch again — same as the n button
+              await _future;            // spinner stays until data/error is back
+            },
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-            ],
+                for (final (name, time, icon) in rows)
+                ListTile(
+                  leading: Icon(icon),
+                  title: Text(name),
+                  trailing: Text(
+                    time,
+                    style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),

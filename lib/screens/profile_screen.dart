@@ -16,6 +16,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final _bioCtrl = TextEditingController();
     final _matricCtrl = TextEditingController();    
     bool _editing = false;  
+    int _ringIndex = 0; 
+    final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
     @override  
     void initState() {    
         super.initState();    
@@ -57,70 +59,77 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: const EdgeInsets.all(16),        
                 child: Column(          
                     crossAxisAlignment: CrossAxisAlignment.stretch,          
-                    children: [            
-                        CircleAvatar(
+                    children: [
+                      GestureDetector(
+                        onDoubleTap: () =>
+                        setState(() => _ringIndex = (_ringIndex + 1) % 3),
+                        child: CircleAvatar(
+                          radius: 52,
+                          backgroundColor: _ringColors[_ringIndex],   // the ring
+                          child: CircleAvatar(
                             radius: 48,
                             child: ClipOval(
-                                child: Image.asset(
-                                    'assets/images/Profile.jpg',
-                                    width: 96, // 48 radius * 2
-                                    height: 96,
-                                    fit: BoxFit.cover,
-                                    alignment: Alignment.topCenter, // Shifts the view up to catch the face
-                                ),
+                              child: Image.asset(
+                                'assets/images/Profile.jpg',
+                                width: 96, // 48 radius * 2
+                                height: 96,
+                                fit: BoxFit.cover,
+                                alignment: Alignment.topCenter, // Shifts the view up to catch the face
+                              ),
                             ),
-                        ),            
-                        const SizedBox(height: 12),            
-                        if (_editing) ...[              
-                            TextField(                
-                                controller: _nicknameCtrl,                
-                                decoration: const InputDecoration(                  
-                                    labelText: 'Nickname',                  
-                                    border: OutlineInputBorder(),                  
-                                    prefixIcon: Icon(Icons.person),                
-                                ),              
+                          ),
+                        ),
+                      ),           
+                      const SizedBox(height: 12),            
+                      if (_editing) ...[              
+                        TextField(                
+                          controller: _nicknameCtrl,                
+                          decoration: const InputDecoration(                  
+                            labelText: 'Nickname',                  
+                            border: OutlineInputBorder(),                  
+                            prefixIcon: Icon(Icons.person),                
+                          ),              
+                        ),              
+                        const SizedBox(height: 12),              
+                          TextField(                
+                            controller: _bioCtrl,                
+                            maxLines: 3,                
+                            keyboardType: TextInputType.multiline,                
+                            decoration: const InputDecoration(                  
+                              labelText: 'Bio',                  
+                              border: OutlineInputBorder(),                
                             ),              
-                            const SizedBox(height: 12),              
-                            TextField(                
-                                controller: _bioCtrl,                
-                                maxLines: 3,                
-                                keyboardType: TextInputType.multiline,                
-                                decoration: const InputDecoration(                  
-                                    labelText: 'Bio',                  
-                                    border: OutlineInputBorder(),                
-                                ),              
-                            ),
-                            TextField(                
-                                controller: _matricCtrl,                
-                                maxLines: 3,                
-                                keyboardType: TextInputType.number,                
-                                decoration: const InputDecoration(                  
-                                    labelText: 'Matric Number',                  
-                                    border: OutlineInputBorder(),                
-                                ),              
+                          ),
+                          TextField(                
+                            controller: _matricCtrl,                
+                            maxLines: 3,                
+                            keyboardType: TextInputType.number,                
+                            decoration: const InputDecoration(                  
+                              labelText: 'Matric Number',                  
+                              border: OutlineInputBorder(),                
                             ),              
-                            const SizedBox(height: 12),              
-                            ElevatedButton.icon(                
-                                onPressed: _toggleEdit,                
-                                icon: const Icon(Icons.save),                
-                                label: const Text('Save'),              
-                            ),
-                            const SizedBox(height: 12),
-                            ElevatedButton.icon(
-                                onPressed: () {
-                                    setState(() {
-                                        _nickname = 'Guest Student';
-                                        _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
-                                        _matric = '2318165';
-                                        _nicknameCtrl.text = 'Guest Student';
-                                        _bioCtrl.text = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
-                                        _matricCtrl.text = '2318165';
-                                    });
-                                },
-                                icon: const Icon(Icons.refresh),
-                                label: const Text('Reset'),
-                            ),
-
+                          ),              
+                          const SizedBox(height: 12),              
+                          ElevatedButton.icon(                
+                            onPressed: _toggleEdit,                
+                            icon: const Icon(Icons.save),                
+                            label: const Text('Save'),              
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              setState(() {
+                                _nickname = 'Guest Student';
+                                _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
+                                _matric = '2318165';
+                                _nicknameCtrl.text = 'Guest Student';
+                                _bioCtrl.text = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
+                                _matricCtrl.text = '2318165';
+                              });
+                            },
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Reset'),
+                          ),
                         ] else ...[              
                             Text(_nickname,                  
                                 style: Theme.of(context).textTheme.headlineSmall,                  
