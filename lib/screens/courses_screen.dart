@@ -209,6 +209,62 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
+  // WEEK 9: Confirm removal of enrolled courses.
+  Future<bool> _confirmRemoveCourse(Course course) async {
+    if (!course.enrolled) {
+      return true;
+    }
+
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Remove enrolled course?'),
+            content: Text(
+              '${course.code} is enrolled — remove anyway?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () =>
+                    Navigator.pop(dialogContext, false),
+                child: const Text('Keep'),
+              ),
+              FilledButton(
+                onPressed: () =>
+                    Navigator.pop(dialogContext, true),
+                child: const Text('Remove'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  // WEEK 9: Remove course and provide Undo option.
+  void _removeCourse(int actualIndex) {
+    final removed = _courses.removeAt(actualIndex);
+
+    setState(() {});
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${removed.code} removed'),
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () {
+            setState(() {
+              final safeIndex = actualIndex.clamp(
+                0,
+                _courses.length,
+              );
+
+              _courses.insert(safeIndex, removed);
+            });
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final displayedCourses = _displayedCourses;
@@ -390,91 +446,128 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           final actualIndex =
                               _courses.indexOf(course);
 
-                          return Material(
-                            color: index.isEven
-                                ? colorScheme.surfaceContainerHighest
-                                : colorScheme.surface,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: course.enrolled
-                                    ? Colors.green.shade100
-                                    : colorScheme.primaryContainer,
-                                child: Icon(
-                                  course.enrolled
-                                      ? Icons.check_circle
-                                      : course.icon,
-                                  color: course.enrolled
-                                      ? Colors.green.shade700
-                                      : colorScheme
-                                          .onPrimaryContainer,
-                                ),
-                              ),
-                              title: Text(
-                                course.code,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              subtitle: Text(
-                                '${course.name}\n'
-                                '${_formatCredits(course.creditHours)} CH • ${course.day}\n'
-                                '${course.time}',
-                              ),
-                              isThreeLine: true,
+                          // WEEK 9: Swipe-to-delete works in List View only.
+                          return Dismissible(
+                            key: ValueKey(course.code),
+                            direction:
+                                DismissDirection.endToStart,
 
-                              // Tap opens Course Detail.
-                              onTap: () =>
-                                  _openCourseDetails(course),
+                            background: Container(
+                              color: Colors.red.shade400,
+                              alignment: Alignment.centerRight,
+                              padding:
+                                  const EdgeInsets.only(right: 24),
+                              child: const Icon(
+                                Icons.delete,
+                                color: Colors.white,
+                              ),
+                            ),
 
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    tooltip: course.isFavorite
-                                        ? 'Remove favourite'
-                                        : 'Add favourite',
-                                    visualDensity:
-                                        VisualDensity.compact,
-                                    onPressed: () =>
-                                        _toggleFavorite(actualIndex),
-                                    icon: Icon(
-                                      course.isFavorite
-                                          ? Icons.star
-                                          : Icons.star_border,
-                                      color: course.isFavorite
-                                          ? Colors.amber
-                                          : null,
-                                    ),
+                            confirmDismiss: (_) =>
+                                _confirmRemoveCourse(course),
+
+                            onDismissed: (_) {
+                              _removeCourse(actualIndex);
+                            },
+
+                            child: Material(
+                              color: index.isEven
+                                  ? colorScheme
+                                      .surfaceContainerHighest
+                                  : colorScheme.surface,
+                              child: ListTile(
+                                leading: CircleAvatar(
+                                  backgroundColor: course.enrolled
+                                      ? Colors.green.shade100
+                                      : colorScheme.primaryContainer,
+                                  child: Icon(
+                                    course.enrolled
+                                        ? Icons.check_circle
+                                        : course.icon,
+                                    color: course.enrolled
+                                        ? Colors.green.shade700
+                                        : colorScheme
+                                            .onPrimaryContainer,
                                   ),
-                                  IconButton(
-                                    tooltip: 'Course details',
-                                    visualDensity:
-                                        VisualDensity.compact,
-                                    onPressed: () =>
-                                        _showCourseDetails(course),
-                                    icon: const Icon(
-                                      Icons.info_outline,
-                                      size: 20,
-                                    ),
+                                ),
+
+                                title: Text(
+                                  course.code,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
                                   ),
-                                  IconButton(
-                                    tooltip: course.enrolled
-                                        ? 'Unenroll'
-                                        : 'Enroll',
-                                    visualDensity:
-                                        VisualDensity.compact,
-                                    onPressed: () =>
-                                        _toggleEnrolled(actualIndex),
-                                    icon: Icon(
-                                      course.enrolled
-                                          ? Icons.check_circle
-                                          : Icons.add_task,
-                                      color: course.enrolled
-                                          ? Colors.green
-                                          : null,
+                                ),
+
+                                subtitle: Text(
+                                  '${course.name}\n'
+                                  '${_formatCredits(course.creditHours)} CH • ${course.day}\n'
+                                  '${course.time}',
+                                ),
+
+                                isThreeLine: true,
+
+                                onTap: () =>
+                                    _openCourseDetails(course),
+
+                                // WEEK 9: Long-press menu.
+                                onLongPress: () =>
+                                    _showCourseMenu(
+                                  course,
+                                  actualIndex,
+                                ),
+
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: course.isFavorite
+                                          ? 'Remove favourite'
+                                          : 'Add favourite',
+                                      visualDensity:
+                                          VisualDensity.compact,
+                                      onPressed: () =>
+                                          _toggleFavorite(actualIndex),
+                                      icon: Icon(
+                                        course.isFavorite
+                                            ? Icons.star
+                                            : Icons.star_border,
+                                        color: course.isFavorite
+                                            ? Colors.amber
+                                            : null,
+                                      ),
                                     ),
-                                  ),
-                                ],
+
+                                    IconButton(
+                                      tooltip: 'Course details',
+                                      visualDensity:
+                                          VisualDensity.compact,
+                                      onPressed: () =>
+                                          _showCourseDetails(course),
+                                      icon: const Icon(
+                                        Icons.info_outline,
+                                        size: 20,
+                                      ),
+                                    ),
+
+                                    IconButton(
+                                      tooltip: course.enrolled
+                                          ? 'Unenroll'
+                                          : 'Enroll',
+                                      visualDensity:
+                                          VisualDensity.compact,
+                                      onPressed: () =>
+                                          _toggleEnrolled(actualIndex),
+                                      icon: Icon(
+                                        course.enrolled
+                                            ? Icons.check_circle
+                                            : Icons.add_task,
+                                        color: course.enrolled
+                                            ? Colors.green
+                                            : null,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           );
@@ -482,6 +575,37 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       ),
           ),
         ],
+      ),
+    );
+  }
+
+  // WEEK 9: Long-press course menu.
+  void _showCourseMenu(Course course, int index) {
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.star),
+              title: const Text('Toggle favourite'),
+              onTap: () {
+                _toggleFavorite(index);
+                Navigator.pop(sheetContext);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete),
+              title: const Text('Remove'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+
+                _removeCourse(index);
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

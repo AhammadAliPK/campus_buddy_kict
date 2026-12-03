@@ -21,6 +21,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   @override
   void initState() {
     super.initState();
+
     _future = _service.fetchKlTimes();
 
     _countdownTimer = Timer.periodic(
@@ -57,9 +58,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ),
         ],
       ),
+
       body: FutureBuilder<PrayerTimes>(
         future: _future,
         builder: (context, snapshot) {
+
           // LOADING STATE
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(
@@ -77,11 +80,14 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   children: [
                     const Icon(Icons.wifi_off, size: 56),
                     const SizedBox(height: 12),
+
                     Text(
                       'Could not load times\n${snapshot.error}',
                       textAlign: TextAlign.center,
                     ),
+
                     const SizedBox(height: 12),
+
                     FilledButton.icon(
                       onPressed: _reload,
                       icon: const Icon(Icons.refresh),
@@ -111,6 +117,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
           final nextPrayerIndex = rows.indexWhere((row) {
             final parts = row.$2.split(':');
+
             final hour = int.tryParse(parts[0]);
             final minute = int.tryParse(parts[1]);
 
@@ -119,6 +126,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
             }
 
             final prayerMinutes = hour * 60 + minute;
+
             return prayerMinutes > currentMinutes;
           });
 
@@ -147,76 +155,88 @@ class _PrayerScreenState extends State<PrayerScreen> {
             countdown = '${hours}h ${minutes}m';
           }
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  '${times.gregorianDate} · Malaysia method',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
+          // PULL DOWN TO REFRESH
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
 
-              // NEXT PRAYER COUNTDOWN
-              if (nextPrayerIndex != -1)
-                Card(
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+            child: ListView(
+              children: [
+
+                // DATE HEADER
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  color: Theme.of(context)
-                      .colorScheme
-                      .secondaryContainer,
-                  child: ListTile(
-                    leading: const Icon(Icons.access_time),
-                    title: Text('Next Prayer: $nextPrayerName'),
-                    subtitle: const Text('Time remaining'),
-                    trailing: Text(
-                      countdown,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                ),
+
+                // NEXT PRAYER COUNTDOWN
+                if (nextPrayerIndex != -1)
+                  Card(
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .secondaryContainer,
+                    child: ListTile(
+                      leading: const Icon(Icons.access_time),
+
+                      title: Text(
+                        'Next Prayer: $nextPrayerName',
+                      ),
+
+                      subtitle: const Text('Time remaining'),
+
+                      trailing: Text(
+                        countdown,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleLarge
+                            ?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ),
+                  )
+                else
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text('No more prayer times today'),
+                  ),
+
+                // PRAYER TIMES LIST
+                for (int i = 0; i < rows.length; i++)
+                  Card(
+                    color: i == nextPrayerIndex
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primaryContainer
+                        : null,
+
+                    child: ListTile(
+                      leading: Icon(rows[i].$3),
+
+                      title: Text(rows[i].$1),
+
+                      trailing: Text(
+                        rows[i].$2,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleLarge
+                            ?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
                     ),
                   ),
-                )
-              else
-                const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text('No more prayer times today'),
-                ),
-
-              // PRAYER TIMES LIST
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (int i = 0; i < rows.length; i++)
-                      Card(
-                        color: i == nextPrayerIndex
-                            ? Theme.of(context)
-                                .colorScheme
-                                .primaryContainer
-                            : null,
-                        child: ListTile(
-                          leading: Icon(rows[i].$3),
-                          title: Text(rows[i].$1),
-                          trailing: Text(
-                            rows[i].$2,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),

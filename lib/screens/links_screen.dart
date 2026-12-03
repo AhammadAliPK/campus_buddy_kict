@@ -135,17 +135,25 @@ class _LinksScreenState extends State<LinksScreen> {
     );
   }
 
+  // Open offline campus map
+  void _openOfflineMap() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const MapViewerScreen(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Campus Links'),
       ),
-
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-
           // Open in-app browser switch
           Card(
             child: SwitchListTile(
@@ -194,6 +202,15 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: _openGombakMap,
           ),
 
+          // View Offline Campus Map
+          ListTile(
+            leading: const Icon(Icons.zoom_in),
+            title: const Text('View Offline Map'),
+            subtitle: const Text('Pinch to zoom campus map'),
+            trailing: const Icon(Icons.arrow_forward),
+            onTap: _openOfflineMap,
+          ),
+
           // Kuantan Campus Map
           ListTile(
             leading: const Icon(Icons.location_city),
@@ -238,6 +255,29 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: _share,
           ),
         ],
+      ),
+    );
+  }
+}
+
+// Offline Campus Map Viewer with pinch-to-zoom
+class MapViewerScreen extends StatelessWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('IIUM Campus Map'),
+      ),
+      body: InteractiveViewer(
+        maxScale: 5,
+        child: Center(
+          child: Image.asset(
+            'assets/campus_map.png',
+            fit: BoxFit.contain,
+          ),
+        ),
       ),
     );
   }

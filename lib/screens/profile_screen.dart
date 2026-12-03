@@ -16,6 +16,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _editing = false;
 
+  // Week 9 Step C: Avatar ring colours
+  int _ringIndex = 0;
+
+  final _ringColors = [
+    Colors.teal,
+    Colors.amber,
+    Colors.purple,
+  ];
+
   final TextEditingController _nicknameController =
       TextEditingController();
 
@@ -96,11 +105,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Center(
           child: Column(
             children: [
-              const CircleAvatar(
-                radius: 55,
-                backgroundImage: AssetImage('assets/me.jpg'),
+              // Week 9 Step C: Double-tap to change ring colour
+              GestureDetector(
+                onDoubleTap: () {
+                  setState(() {
+                    _ringIndex = (_ringIndex + 1) % 3;
+                  });
+                },
+                child: CircleAvatar(
+                  radius: 60,
+                  backgroundColor: _ringColors[_ringIndex],
+                  child: const CircleAvatar(
+                    radius: 55,
+                    backgroundImage: AssetImage('assets/me.jpg'),
+                  ),
                 ),
-              
+              ),
 
               const SizedBox(height: 24),
 
