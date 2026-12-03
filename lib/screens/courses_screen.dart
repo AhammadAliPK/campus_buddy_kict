@@ -245,12 +245,55 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           );
                         },
                       )
+                    // swipe-remove is in the list view only: Dismissible doesn't work well in a grid
                     : ListView.builder(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         itemCount: shown.length,
                         itemBuilder: (context, index) {
                           final course = shown[index];
-                          return ListTile(
+                          return Dismissible(                 // ← NEW: Week 9 swipe to remove
+                            key: ValueKey(course.code),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              color: Colors.red.shade400,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 24),
+                              child: const Icon(Icons.delete, color: Colors.white),
+                            ),
+                            confirmDismiss: (_) async {
+                              if (!course.enrolled) return true;
+                              return await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) => AlertDialog(
+                                      title: const Text('Remove enrolled course?'),
+                                      content: Text('${course.code} is enrolled — remove anyway?'),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(context, false),
+                                          child: const Text('Keep'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () => Navigator.pop(context, true),
+                                          child: const Text('Remove'),
+                                        ),
+                                      ],
+                                    ),
+                                  ) ??
+                                  false;
+                            },
+                            onDismissed: (_) {
+                              final i = _courses.indexOf(course);   // shown is filtered, so find it in _courses
+                              setState(() => _courses.removeAt(i));
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text('${course.code} removed'),
+                                action: SnackBarAction(
+                                  label: 'UNDO',
+                                  onPressed: () => setState(() =>
+                                      _courses.insert(i.clamp(0, _courses.length), course)),
+                                ),
+                              ));
+                            },
+                            child: ListTile(
                             tileColor: index.isOdd
                                 ? Colors.black.withValues(alpha: 0.03)
                                 : null,
@@ -301,7 +344,30 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             }
                             // result == null → back pressed → nothing changes
                           },
-                          onLongPress: () => _removeCourse(course),   // ← NEW
+                          onLongPress: () => showModalBottomSheet(     // ← CHANGED: Week 9 menu
+                            context: context,
+                            builder: (context) => SafeArea(
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                ListTile(
+                                  leading: const Icon(Icons.star),
+                                  title: const Text('Toggle favourite'),
+                                  onTap: () {
+                                    _toggleFavorite(course);
+                                    Navigator.pop(context);
+                                  },
+                                ),
+                                ListTile(
+                                  leading: const Icon(Icons.delete),
+                                  title: const Text('Remove'),
+                                  onTap: () {
+                                    Navigator.pop(context);
+                                    _removeCourse(course);
+                                  },
+                                ),
+                              ]),
+                            ),
+                          ),
+                          ),
                           );
                         },
                       ),

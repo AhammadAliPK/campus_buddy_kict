@@ -97,42 +97,43 @@ class _PrayerScreenState extends State<PrayerScreen> {
               break;
             }
           }
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(                                     // ← CHANGED: 2 lines now
-                  children: [
-                    Text('${times.gregorianDate} · Malaysia method',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    Text(nextName == null                          // ← NEW: Step 8
-                        ? 'All prayers done for today'
-                        : '$nextName in ${(nextMins - nowMins) ~/ 60}h '
-                          '${(nextMins - nowMins) % 60}m'),
-                  ],
+          return RefreshIndicator(                                // ← CHANGED: Week 9 pull to refresh
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      Text('${times.gregorianDate} · Malaysia method',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      Text(nextName == null
+                          ? 'All prayers done for today'
+                          : '$nextName in ${(nextMins - nowMins) ~/ 60}h '
+                            '${(nextMins - nowMins) % 60}m'),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final (name, time, icon) in rows)
-                      Card(                                        // ← NEW: Step 7
-                        color: name == nextName
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : null,
-                        child: ListTile(
-                        leading: Icon(icon),
-                        title: Text(name),
-                        trailing: Text(time,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold)),
-                    )),
-                  ],
-                ),
-              ),
-            ],
+                for (final (name, time, icon) in rows)
+                  Card(
+                    color: name == nextName
+                        ? Theme.of(context).colorScheme.primaryContainer
+                        : null,
+                    child: ListTile(
+                      leading: Icon(icon),
+                      title: Text(name),
+                      trailing: Text(time,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),
