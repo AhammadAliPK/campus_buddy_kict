@@ -1,8 +1,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
-
-import 'package:campus_buddy_kict/screens/prayer_times_screen.dart';
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -25,7 +24,6 @@ class HomeScreen extends StatelessWidget {
               );
             },
           ),
-
           IconButton(
             tooltip: 'About',
             icon: const Icon(Icons.info_outline),
@@ -35,7 +33,6 @@ class HomeScreen extends StatelessWidget {
           ),
         ],
       ),
-
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -46,13 +43,8 @@ class HomeScreen extends StatelessWidget {
               fontWeight: FontWeight.bold,
             ),
           ),
-
           const SizedBox(height: 8),
-
-          const Text(
-            'Your campus companion at KICT.',
-          ),
-
+          const Text('Your campus companion at KICT.'),
           const SizedBox(height: 24),
 
           // Prayer Times
@@ -63,15 +55,13 @@ class HomeScreen extends StatelessWidget {
                 size: 32,
               ),
               title: const Text('Prayer Times'),
-              subtitle: const Text(
-                'Prayer times feature coming in Week 8',
-              ),
+              subtitle: const Text('Today in Kuala Lumpur'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.push(
+              onTap: () async {
+                await Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const PrayerTimesScreen(),
+                    builder: (_) => const PrayerScreen(),
                   ),
                 );
               },
