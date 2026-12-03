@@ -21,7 +21,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses); // our own copy, safe to change
+    // Our own copy, safe to change. It starts in timetable order (day, then
+    // time); after that the order the user drags into sticks (Week 9 exercise).
+    _courses = sortedByDay(sampleCourses);
   }
 
   void _toggleFavorite(int index) {
@@ -48,31 +50,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
     if (course == null) return; // the user cancelled, so do nothing
     setState(() => _courses.add(course));
-  }
-
-  // Homework 2: long-press -> "Are you sure?" -> remove
-  Future<void> _confirmRemove(int index) async {
-    final course = _courses[index];
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove course?'),
-        content: Text('Remove ${course.code} from your list?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      setState(() => _courses.remove(course));
-    }
   }
 
   // Week 6 exercise: this one works, because _courses lives in this State
@@ -103,13 +80,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
     // Week 4 day filter, now picked with chips and reading from _courses.
     // A Tue/Thu course shows under both Tue and Thu.
     // Homework 3: when the chip is on, also keep only starred courses.
-    // Week 4 homework 3 (optional): sorted by day, then time
-    final shown = sortedByDay(
-      _courses
-          .where((c) => _dayFilter == null || c.days.contains(_dayFilter))
-          .where((c) => !_favOnly || c.isFavorite)
-          .toList(),
-    );
+    // Week 9: no more sortedByDay here — the list keeps the user's drag order
+    // (it still starts sorted, see initState).
+    final shown = _courses
+        .where((c) => _dayFilter == null || c.days.contains(_dayFilter))
+        .where((c) => !_favOnly || c.isFavorite)
+        .toList();
+    // Reordering only makes sense on the full list: with a filter on, the
+    // row numbers on screen are not the positions in _courses.
+    final canReorder = _dayFilter == null && !_favOnly;
     final gridCourses = sortedByDay(_courses);
 
     return Scaffold(
@@ -171,7 +150,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
               ),
             ),
           Expanded(
-            child: _isGrid
+            child: _courses.isEmpty
+                // Assignment 7 HW2 — everything removed: offer the add popup.
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No courses — add one below'),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _addCourse,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add course'),
+                        ),
+                      ],
+                    ),
+                  )
+                : _isGrid
+                // Swipe-remove lives in the list view only — Dismissible does
+                // not really work in a grid.
                 ? GridView.builder(
                     padding: const EdgeInsets.all(8),
                     gridDelegate:
@@ -216,67 +213,181 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           : 'No classes! Alhamdulillah :)',
                     ),
                   )
-                : ListView.builder(
+                // Week 9 exercise — ListView.builder -> ReorderableListView.builder
+                : ReorderableListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: shown.length,
+                    buildDefaultDragHandles: canReorder,
+                    onReorderItem: (oldIndex, newIndex) {
+                      setState(() {
+                        final moved = _courses.removeAt(oldIndex);
+                        _courses.insert(newIndex, moved);
+                      });
+                    },
+                    // Q: Does drag-to-reorder conflict with the long-press
+                    // bottom sheet? Yes — both listen for a long-press on the
+                    // same row, and the gesture arena lets only one of them
+                    // win, so the row either opens the menu or starts the
+                    // drag, never both. Swipe-remove mostly gets along with
+                    // reordering: a quick sideways swipe is won by the
+                    // Dismissible before the long-press timer runs out.
                     itemBuilder: (context, index) {
                       final course = shown[index];
                       // `index` counts rows in the FILTERED list.
                       // The toggles must change the course in _courses,
                       // so find where this course sits in the full list.
                       final realIndex = _courses.indexOf(course);
-                      return ListTile(
-                        tileColor: index.isOdd
-                            ? Colors.black.withValues(alpha: 0.03)
-                            : null,
-                        leading: CircleAvatar(
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .primaryContainer,
-                          child: Icon(
-                            course.enrolled ? Icons.check_circle : course.icon,
-                            color: course.enrolled
-                                ? Colors.green
-                                : Theme.of(context)
-                                      .colorScheme
-                                      .onPrimaryContainer,
-                          ),
+                      // Week 9 Steps 2–4 — swipe left to remove, with undo.
+                      return Dismissible(
+                        // key by the course code, never by index (indexes
+                        // shift when rows go). ReorderableListView needs it too.
+                        key: ValueKey(course.code),
+                        direction: DismissDirection.endToStart, // right -> left
+                        background: Container(
+                          color: Colors.red.shade400, // revealed behind the row
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 24),
+                          child: const Icon(Icons.delete, color: Colors.white),
                         ),
-                        title: Text(course.code),
-                        // Week 4 homework: 'Mon 09:00–10:30 · LT A', and
-                        // ?? shows 'TBA' when the instructor is missing
-                        subtitle: Text(
-                          '${course.name}\n'
-                          '${course.shortDays} ${course.time} · ${course.venue}'
-                          ' · ${course.instructor ?? 'TBA'}',
-                        ),
-                        isThreeLine: true,
-                        trailing: IconButton(
-                          icon: Icon(
-                            course.isFavorite ? Icons.star : Icons.star_border,
-                            color: course.isFavorite ? Colors.amber : null,
-                          ),
-                          onPressed: () => _toggleFavorite(realIndex),
-                        ),
-                        onTap: () async {
-                          final result = await Navigator.push(
-                            // ← drop the <bool>: could be bool OR Course
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  CourseDetailScreen(course: course),
-                            ),
-                          );
-                          if (result == true) {
-                            setState(() => _courses.remove(course)); // removed
-                          } else if (result is Course) {
-                            setState(() {
-                              final i = _courses.indexOf(course);
-                              _courses[i] = result; // edited → swap the row
-                            });
+                        // Step 3 — ask first, but only for an enrolled course
+                        confirmDismiss: (_) async {
+                          if (!course.enrolled) {
+                            return true; // not enrolled -> just remove it
                           }
+                          return await showDialog<bool>(
+                                context: context,
+                                builder: (context) => AlertDialog(
+                                  title: const Text('Remove enrolled course?'),
+                                  content: Text(
+                                    '${course.code} is enrolled — remove anyway?',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, false),
+                                      child: const Text('Keep'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, true),
+                                      child: const Text('Remove'),
+                                    ),
+                                  ],
+                                ),
+                              ) ??
+                              false; // tapped outside the dialog -> "Keep"
                         },
-                        onLongPress: () => _confirmRemove(realIndex),
+                        // Step 4 — remove it, remember WHAT was removed, offer UNDO
+                        onDismissed: (_) {
+                          final removed = _courses.removeAt(realIndex);
+                          setState(() {});
+                          // hide the old snack bar first, so the UNDO on
+                          // screen always belongs to the LAST swipe
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text('${removed.code} removed'),
+                                action: SnackBarAction(
+                                  label: 'UNDO',
+                                  // clamp: if more rows went since, put it back
+                                  // at the end instead of crashing
+                                  onPressed: () => setState(
+                                    () => _courses.insert(
+                                      realIndex.clamp(0, _courses.length),
+                                      removed,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                        },
+                        child: ListTile(
+                          tileColor: index.isOdd
+                              ? Colors.black.withValues(alpha: 0.03)
+                              : null,
+                          leading: CircleAvatar(
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primaryContainer,
+                            child: Icon(
+                              course.enrolled
+                                  ? Icons.check_circle
+                                  : course.icon,
+                              color: course.enrolled
+                                  ? Colors.green
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .onPrimaryContainer,
+                            ),
+                          ),
+                          title: Text(course.code),
+                          // Week 4 homework: 'Mon 09:00–10:30 · LT A', and
+                          // ?? shows 'TBA' when the instructor is missing
+                          subtitle: Text(
+                            '${course.name}\n'
+                            '${course.shortDays} ${course.time} · ${course.venue}'
+                            ' · ${course.instructor ?? 'TBA'}',
+                          ),
+                          isThreeLine: true,
+                          trailing: IconButton(
+                            icon: Icon(
+                              course.isFavorite
+                                  ? Icons.star
+                                  : Icons.star_border,
+                              color: course.isFavorite ? Colors.amber : null,
+                            ),
+                            onPressed: () => _toggleFavorite(realIndex),
+                          ),
+                          onTap: () async {
+                            final result = await Navigator.push(
+                              // ← drop the <bool>: could be bool OR Course
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    CourseDetailScreen(course: course),
+                              ),
+                            );
+                            if (result == true) {
+                              setState(
+                                () => _courses.remove(course),
+                              ); // removed
+                            } else if (result is Course) {
+                              setState(() {
+                                final i = _courses.indexOf(course);
+                                _courses[i] = result; // edited → swap the row
+                              });
+                            }
+                          },
+                          // Week 9 Step 6 — long-press opens a menu from the bottom
+                          onLongPress: () => showModalBottomSheet(
+                            context: context,
+                            builder: (context) => SafeArea(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ListTile(
+                                    leading: const Icon(Icons.star),
+                                    title: const Text('Toggle favourite'),
+                                    onTap: () {
+                                      _toggleFavorite(realIndex);
+                                      Navigator.pop(context); // close the menu
+                                    },
+                                  ),
+                                  ListTile(
+                                    leading: const Icon(Icons.delete),
+                                    title: const Text('Remove'),
+                                    onTap: () {
+                                      _courses.removeAt(realIndex);
+                                      setState(() {});
+                                      Navigator.pop(context); // close the menu
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       );
                     },
                   ),

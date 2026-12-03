@@ -19,6 +19,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
   // Assignment 6 — the screen state remembers the chosen city.
   String _city = PrayerService.cities.first;
 
+  // Assignment 7 HW1 — the prayer pinned to the top, and the date it was
+  // pinned on (so the pin only lasts for today).
+  String? _pinnedName;
+  String? _pinnedDate;
+
   @override
   void initState() {
     super.initState();
@@ -174,45 +179,101 @@ class _PrayerScreenState extends State<PrayerScreen> {
           countdownText = 'Isha has passed · Fajr tomorrow';
         }
 
+        // Remember the next prayer by NAME — the pin below may move rows.
+        final nextName = nextIndex == null ? null : rows[nextIndex].$1;
+
+        // Assignment 7 HW1 — the pinned row jumps to the top, today only.
+        if (_pinnedName != null && _pinnedDate == times.gregorianDate) {
+          final i = rows.indexWhere((r) => r.$1 == _pinnedName);
+          if (i != -1) rows.insert(0, rows.removeAt(i));
+        }
+
         final scheme = Theme.of(context).colorScheme;
         final textTheme = Theme.of(context).textTheme;
 
-        return Column(
-          children: [
-            Container(
-              width: double.infinity,
-              color: scheme.primaryContainer,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Text(
-                countdownText,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onPrimaryContainer,
+        // Week 9 Step 1 — pull down to refresh. RefreshIndicator only works
+        // on something scrollable, so the Column + Expanded are gone and the
+        // countdown + date header now live INSIDE the ListView.
+        return RefreshIndicator(
+          onRefresh: () async {
+            _reload(); // fetch again — same as the ⟳ button
+            try {
+              await _future; // spinner stays until data/error is back
+            } catch (_) {
+              // no internet etc. — the FutureBuilder shows the error screen
+            }
+          },
+          child: ListView(
+            children: [
+              Container(
+                width: double.infinity,
+                color: scheme.primaryContainer,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                child: Text(
+                  countdownText,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                  ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                '$_city · ${times.gregorianDate}',
-                style: textTheme.titleMedium,
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  '$_city · ${times.gregorianDate}',
+                  style: textTheme.titleMedium,
+                ),
               ),
-            ),
-            Expanded(
-              child: ListView(
-                children: [
-                  for (final (i, (name, time, icon)) in rows.indexed)
-                    _buildRow(
-                      name: name,
-                      time: time,
-                      icon: icon,
-                      isNext: i == nextIndex,
-                    ),
-                ],
-              ),
-            ),
-          ],
+              for (final (name, time, icon) in rows)
+                _buildSwipeRow(
+                  name: name,
+                  time: time,
+                  icon: icon,
+                  isNext: name == nextName,
+                  date: times.gregorianDate,
+                ),
+            ],
+          ),
         );
       },
+    );
+  }
+
+  /// Assignment 7 HW1 — swipe a row right to pin it to the top for today.
+  /// Swipe the pinned row right again to unpin it.
+  Widget _buildSwipeRow({
+    required String name,
+    required String time,
+    required IconData icon,
+    required bool isNext,
+    required String date,
+  }) {
+    final pinned = name == _pinnedName && date == _pinnedDate;
+    return Dismissible(
+      key: ValueKey(name),
+      direction: DismissDirection.startToEnd, // swipe left -> right only
+      background: Container(
+        color: Theme.of(context).colorScheme.secondaryContainer,
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: 24),
+        child: Icon(pinned ? Icons.push_pin_outlined : Icons.push_pin),
+      ),
+      confirmDismiss: (_) async {
+        setState(() {
+          _pinnedName = pinned ? null : name;
+          _pinnedDate = pinned ? null : date;
+        });
+        return false; // never really remove a prayer — the row snaps back
+      },
+      child: _buildRow(
+        name: name,
+        time: time,
+        icon: icon,
+        isNext: isNext,
+        pinned: pinned,
+      ),
     );
   }
 
@@ -221,11 +282,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
     required String time,
     required IconData icon,
     required bool isNext,
+    bool pinned = false,
   }) {
+    final labels = [if (pinned) 'Pinned', if (isNext) 'Next'];
     final tile = ListTile(
-      leading: Icon(icon),
+      leading: Icon(pinned ? Icons.push_pin : icon),
       title: Text(name),
-      subtitle: isNext ? const Text('Next') : null,
+      subtitle: labels.isEmpty ? null : Text(labels.join(' · ')),
       trailing: Text(
         time,
         style: Theme.of(context).textTheme.titleLarge

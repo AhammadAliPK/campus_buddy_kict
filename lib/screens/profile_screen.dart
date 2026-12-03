@@ -15,6 +15,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
   bool _editing = false;
+  // Week 9 Step 5 — double-tap the avatar to cycle its ring colour
+  int _ringIndex = 0;
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
   @override
   void initState() {
@@ -66,10 +69,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
               radius: 48,
               backgroundImage: AssetImage('assets/me.jpg'),
             ),*/
-            const Center(
-              child: CircleAvatar(
-                radius: 48,
-                backgroundImage: AssetImage('assets/me.jpg'),
+            // No outer const any more: the ring colour changes at runtime.
+            Center(
+              child: GestureDetector(
+                onDoubleTap: () =>
+                    setState(() => _ringIndex = (_ringIndex + 1) % 3),
+                child: CircleAvatar(
+                  radius: 52,
+                  backgroundColor: _ringColors[_ringIndex], // the ring
+                  child: const CircleAvatar(
+                    radius: 48,
+                    backgroundImage: AssetImage('assets/me.jpg'),
+                  ),
+                ),
               ),
             ),
             if (_editing) ...[

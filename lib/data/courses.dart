@@ -19,6 +19,7 @@ const List<Course> sampleCourses = [
     3,
     ['Tuesday', 'Thursday'],
     Icons.phone_iphone,
+    enrolled: true, // Week 9 Step 3 — so the swipe confirm dialog can be tested
     time: '14:00–15:20',
     venue: 'ICT LR 13, Level 2D',
     instructor: 'Poyilikandiyil Ahammad Ali',
