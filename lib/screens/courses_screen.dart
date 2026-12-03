@@ -211,49 +211,122 @@ void _toggleFavorite(int index) {
         itemCount: shown.length,        // how many rows = how many courses
         itemBuilder: (context, index) {         // runs once per row; index = 0, 1, 2...
           final course = shown[index];  // pick the course for this row
-          return ListTile(                      // a standard row: left icon, texts, right text
-            leading: CircleAvatar(              // round circle on the left
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer, // light teal
-              child: Icon(
-                course.enrolled ? Icons.check_circle : course.icon,  // enrolled → tick icon
-                color: course.enrolled
-                    ? Colors.green                                    // enrolled → green
-                    : Theme.of(context).colorScheme.onPrimaryContainer,
+          return Dismissible(                         // Dismissable means the row can be swiped away.
+            key: ValueKey(course.code),               // Flutter tracks THIS row by its course code. Without it, red error appears (key is required).
+                                                      // If using ValueKey(index): the WRONG row can disappear, because indexes shift after a removal.
+            direction: DismissDirection.endToStart,    // only a right (end) → left (start) swipe works. If not, both directions delete, easy to do by accident.
+            background: Container(                     // Container shows behind the row while you swipe.\
+              color: Colors.red.shade400,            // the red panel
+              alignment: Alignment.centerRight,        // the icon sits on the right side
+              padding: const EdgeInsets.only(right: 24),
+              child: const Icon(Icons.delete, color: Colors.white),  // the bin icon colored white
+            ),
+            confirmDismiss: (_) async {           // confirmDismiss lets your app confirm or cancel a swipe-to-dismiss gesture before the item is actually removed.
+            if (!course.enrolled) {
+              return true;                        // not enrolled -> just remove it
+                                                  // true → the removal goes ahead → onDismissed runs.
+            }
+            return await showDialog<bool>(        // an enrolled course → a dialog appears and waits.
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Remove enrolled course?'),
+                    content: Text('${course.code} is enrolled — remove anyway?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),               //answer false → the row SNAPS BACK.
+                        child: const Text('Keep'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, true),                // answer true → the row is removed.
+                        child: const Text('Remove'),
+                      ),
+                    ],
+                  ),
+                ) ??
+                false;        // dialog closed by tapping outside -> treat as "Keep"
+                              // tapping outside gives null → turned into false → the row snaps back.
+            },
+            onDismissed: (_) {
+              final removed = _courses.removeAt(index);         // remember WHAT you removed (removes & keeps a copy in `removed`)
+              setState(() {});
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(  // a message bar at the bottom.
+                content: Text('${removed.code} removed'),           // e.g. "CSCI 1301 removed"
+                action: SnackBarAction(                             // adds a tappable button inside the SnackBar. Without it, a message only, no undo.
+                  label: 'UNDO',
+                  onPressed: () => setState(() => _courses.insert(index, removed)),         // the course is put back at the SAME position.
+                ),
+              ));
+            },
+            child: ListTile(                       // a standard row: left icon, texts, right text
+              leading: CircleAvatar(               // round circle on the left
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer, // light teal
+                child: Icon(
+                  course.enrolled ? Icons.check_circle : course.icon,  // if enrolled → show tick icon
+                  color: course.enrolled
+                      ? Colors.green                                    // enrolled → green
+                      : Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
+              ),
+              title: Text(course.code),           // big text: 'CSCI 4311'
+              subtitle: Text(
+                  '${course.name}\n'                         // line 1: the course name
+                  '${course.day.substring(0, 3)} · ${course.time}\n'  // line 2: 'Mon · 09:00–10:30'
+                  '${course.venue} · ${course.instructor ?? 'TBA'}'),  // e.g. 'Lab 1 · TBA'
+                  // \n = new line. substring(0, 3) = first 3 letters: 'Monday' → 'Mon'
+              isThreeLine: true,                             // give the row room for 2 subtitle lines
+                trailing: IconButton(                 // the right side is now a tappable button
+                  icon: Icon(
+                    course.isFavorite                 // is this course starred?
+                        ? Icons.star                  //   yes → filled star
+                        : Icons.star_border,          //   no  → outline only
+                    color: course.isFavorite ? Colors.amber : null, // gold if starred
+                  ),
+                  onPressed: () => _toggleFavorite(_courses.indexOf(course)),
+                  // indexOf = "find where THIS course sits in the real list"
+                ),
+              tileColor: index.isOdd
+                  ? Colors.black.withValues(alpha: 0.03)
+                  : null,            
+              onTap: () async {
+                final removed = await Navigator.push<bool>(   // open page, WAIT for answer
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CourseDetailScreen(course: _courses[index]),
+                  ),
+                );
+                if (removed == true) {                        // only when Remove was pressed
+                  setState(() => _courses.removeAt(index));   // remove that row → redraw
+                }
+              },                              // tap a row → grey message pops up at the bottom
+              onLongPress: () => showModalBottomSheet( // a menu slides up from the bottom edge when long pressing a row
+                context: context,
+                builder: (context) => SafeArea(        // SafeArea keeps the menu above the phone's bottom bar (the 3 buttons).
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                                      // MainAxisSize.min → the menu hugs its 2 items. Without it, the sheet stretches and takes a lot of empty space.
+                    ListTile(
+                      leading: const Icon(Icons.star),
+                      title: const Text('Toggle favourite'),
+                      onTap: () {
+                        _toggleFavorite(index);        // RUNS: the star flips for this course.
+                        Navigator.pop(context);        // close the menu
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.delete),
+                      title: const Text('Remove'),
+                      onTap: () {
+                        _courses.removeAt(index);      // RUNS: the course is removed from the data.
+                        setState(() {});               // RUNS: redraw → the row disappears. Without it, the data changes but the row stays visible.
+                        Navigator.pop(context);        // close the menu
+                      },
+                    ),
+                  ]),
+                ),
               ),
             ),
-            title: Text(course.code),           // big text: 'CSCI 4311'
-            subtitle: Text(
-                '${course.name}\n'                         // line 1: the course name
-                '${course.day.substring(0, 3)} · ${course.time}\n'  // line 2: 'Mon · 09:00–10:30'
-                '${course.venue} · ${course.instructor ?? 'TBA'}'),  // e.g. 'Lab 1 · TBA'
-                // \n = new line. substring(0, 3) = first 3 letters: 'Monday' → 'Mon'
-            isThreeLine: true,                             // give the row room for 2 subtitle lines
-              trailing: IconButton(                 // the right side is now a tappable button
-                icon: Icon(
-                  course.isFavorite                 // is this course starred?
-                      ? Icons.star                  //   yes → filled star
-                      : Icons.star_border,          //   no  → outline only
-                  color: course.isFavorite ? Colors.amber : null, // gold if starred
-                ),
-                onPressed: () => _toggleFavorite(_courses.indexOf(course)),
-                // indexOf = "find where THIS course sits in the real list"
-              ),
-            tileColor: index.isOdd
-                ? Colors.black.withValues(alpha: 0.03)
-                : null,            
-            onTap: () async {
-              final removed = await Navigator.push<bool>(   // open page, WAIT for answer
-                context,
-                MaterialPageRoute(
-                  builder: (_) => CourseDetailScreen(course: _courses[index]),
-                ),
-              );
-              if (removed == true) {                        // only when Remove was pressed
-                setState(() => _courses.removeAt(index));   // remove that row → redraw
-              }
-            },                              // tap a row → grey message pops up at the bottom
-            onLongPress: () => _confirmRemove(course),   // HW2: hold the row → remove popup
           );
+          
+          
         },
       ),
     ),

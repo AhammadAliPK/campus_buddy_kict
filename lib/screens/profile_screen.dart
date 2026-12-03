@@ -17,6 +17,8 @@ class _ProfileScreenState extends State<ProfileScreen> {    // define the state 
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
   bool _editing = false;    // a boolean variable to track whether the user is currently editing their profile information. When _editing is true, the text fields will be displayed and the user can edit their information. When _editing is false, the text fields will be hidden and the user's information will be displayed in read-only mode.
+  int _ringIndex = 0;                                 // which colour is showing (starts at 0 = teal)
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple]; // the 3 ring colours
 
   @override
   void initState() {    // override a method called initState, which happens when the state object is first created. This method is called only once during the lifetime of the state object, and it is used to perform any initialization that needs to happen before the widget is built.
@@ -65,9 +67,20 @@ class _ProfileScreenState extends State<ProfileScreen> {    // define the state 
         child: Column(    //Column widget is used to arrange the profile information vertically, it is defined as a child of the SingleChildScrollView widget, so that the user can scroll through the profile information if it doesn't fit on the screen
           crossAxisAlignment: CrossAxisAlignment.stretch,   //crossAxisAlignment property is used to stretch the children of the column to fill the available horizontal space, so that the profile information is displayed better and looks more visually appealing
           children: [   //children property is used to define the widgets that will be displayed in the column (vertical), which includes the profile picture, nickname, bio, and matric number, as well as the text fields for editing the profile information if the user is currently editing their profile information
-            const CircleAvatar(
-              radius: 48,
-              backgroundImage: AssetImage('assets/me.jpg'),
+            GestureDetector(                        // listens for a double-tap on everything inside it.
+              onDoubleTap: () =>
+                  setState(() => _ringIndex = (_ringIndex + 1) % 3),
+                                                    // the next colour, and % 3 loops 0→1→2→0…
+                                                    // WITHOUT % 3: crash on the 4th tap (no colour at position 3).
+                                                    // WITHOUT setState: the number changes but the ring doesn't.
+              child: CircleAvatar(                   // OUTER circle = the coloured ring
+                radius: 52,                          // 4 px bigger than the photo → a 4 px ring shows
+                backgroundColor: _ringColors[_ringIndex],   // the ring
+                child: const CircleAvatar(           // INNER circle = the photo (const: never changes
+                  radius: 48,
+                  backgroundImage: NetworkImage('https://picsum.photos/200'),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             if (_editing) ...[    //if the user is currently editing their profile information, show the text fields for editing the nickname, bio, and matric number, as well as the save button and reset button

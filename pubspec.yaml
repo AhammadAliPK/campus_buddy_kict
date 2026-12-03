@@ -61,7 +61,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - assets/me.jpg
+    - assets/
 
 flutter_launcher_icons:
   image_path: "assets/icon.png"   # which picture to use

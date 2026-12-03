@@ -77,49 +77,36 @@ class _PrayerScreenState extends State<PrayerScreen> {
           final nextIndex =
               rows.indexWhere((r) => mins(r.$2) > nowMins);    // first row still AHEAD of now
               // r.$2 = the record's 2nd value (the time). -1 if none left today
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),    // space around the date and next prayer time
-                child: Column(
-                  children: [
-                    Text('${times.gregorianDate} · Malaysia method',    // show the date and method used to calculate prayer times
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 4),
-                    Text(
-                      nextIndex == -1   // -1 when all prayer times have passed today. show "All done for today" instead of crashing
-                          ? 'All done for today · Fajr is tomorrow'      // after Isha
-                          : '${rows[nextIndex].$1} in '     // if nextIndex != -1, show the name of the next prayer time and how long until it arrives. $1 = the record's 1st value (the name)
-                            '${(mins(rows[nextIndex].$2) - nowMins) ~/ 60}h '   // $2 = the record's 2nd value (the time). ~/ = integer division, e.g. 125 ~/ 60 = 2
-                            '${(mins(rows[nextIndex].$2) - nowMins) % 60}m',    // % = minutes left over
-                      style: Theme.of(context).textTheme.bodyLarge,
+          // AFTER — the whole success branch
+          return RefreshIndicator(          // RefreshIndicator means that dragging the list down shows a spinner and calls onRefresh.
+                                            
+            onRefresh: () async {
+              _reload();                    // starts a NEW request, without this, the spinner shows but the data never actually reloads.
+              await _future;                // the spinner waits until the new data (or an error) is back. Without it, the spinner vanishes instantly, before the data arrives.
+            },
+            child: ListView(                // ListView as the child, so a pull is detected when the list is at the top and the user is still pulling
+                                            // WITHOUT ListView(a Column here): the refresh never appears because overscroll can't happen.
+              children: [
+                Padding(                    // RUNS: the date header is INSIDE the list, so pulling it works too.
+                                            // WITHOUT (kept outside): pull-to-refresh only works over the rows.
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                  '${times.gregorianDate} · Malaysia method',
+                  style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                for (final (name, time, icon) in rows)   // RUNS: one row per prayer (6 rows).
+                  ListTile(
+                    leading: Icon(icon),
+                    title: Text(name),
+                    trailing: Text(
+                      time,
+                      style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
                     ),
-                  ],
-                ),
-              ),
-              Expanded(                                              // expanded = take up all remaining space. without this, the ListView would be infinite height and crash
-                child: ListView(
-                  children: [
-                    for (var i = 0; i < rows.length; i++)       // for loop: for each row, draw a card with the prayer time. i = 0..5
-                      Card(
-                        color: i == nextIndex                  // highlight the next prayer time
-                            ? Theme.of(context).colorScheme.primaryContainer // highlight color if this is the next prayer time
-                            : Colors.transparent,              // no → invisible card
-                        elevation: i == nextIndex ? 1 : 0,     // highlight the next prayer time with a shadow. no → flat card
-                        child: ListTile(
-                          leading: Icon(rows[i].$3),           // $3 = icon
-                          title: Text(rows[i].$1),             // $1 = name
-                          trailing: Text(rows[i].$2,           // $2 = time
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold)),   // bold the time
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+              ],
+            ),
           );
         },
       ),

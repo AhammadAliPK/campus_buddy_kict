@@ -103,6 +103,16 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _openKuantanMap(context),   // call the function that opens the map app with the coordinates. If the device can't do that, show a SnackBar error message.
           ),
           ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {                            // RUNS: tapping opens the map page.
+              Navigator.push(                      // RUNS: puts MapViewerScreen on top (Week 6).
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
             subtitle: const Text('+60 3-6196 4000'),
@@ -121,6 +131,20 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _share(context),   // call the function that opens the share sheet
           ),
         ],
+      ),
+    );
+  }
+}
+class MapViewerScreen extends StatelessWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(           // pinch to zoom, two fingers to pan. Without INteractiveViewer, a flat picture that can't be zoomed.
+        maxScale: 5,                     // zoom up to 5×. Without it, the default limit is 2.5×.
+        child: Center(child: Image.asset('assets/campus_map.jpg')), // the picture to zoom
       ),
     );
   }
