@@ -1,5 +1,5 @@
-
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/services/link_opener.dart';
 import 'package:share_plus/share_plus.dart';
@@ -58,16 +58,11 @@ class _LinksScreenState extends State<LinksScreen> {
 
   // Open link and handle failure
   Future<void> _open(BuildContext context, String uri) async {
-    final ok = await LinkOpener.open(
-      uri,
-      inApp: _openInApp,
-    );
+    final ok = await LinkOpener.open(uri, inApp: _openInApp);
 
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Cannot open $uri on this device'),
-        ),
+        SnackBar(content: Text('Cannot open $uri on this device')),
       );
     }
   }
@@ -120,18 +115,14 @@ class _LinksScreenState extends State<LinksScreen> {
   // Share application
   void _share(BuildContext context) {
     SharePlus.instance.share(
-      ShareParams(
-        text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.',
-      ),
+      ShareParams(text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.'),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Campus links'),
-      ),
+      appBar: AppBar(title: const Text('Campus links')),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -139,9 +130,7 @@ class _LinksScreenState extends State<LinksScreen> {
           Card(
             child: SwitchListTile(
               title: const Text('Open in-app'),
-              subtitle: const Text(
-                'Open websites inside Campus Buddy KICT',
-              ),
+              subtitle: const Text('Open websites inside Campus Buddy KICT'),
               value: _openInApp,
               onChanged: (value) {
                 setState(() {
@@ -184,6 +173,17 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _openGombakMap(context),
           ),
 
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+
           // Hotline
           ListTile(
             leading: const Icon(Icons.phone),
@@ -207,6 +207,49 @@ class _LinksScreenState extends State<LinksScreen> {
             leading: const Icon(Icons.share),
             title: const Text('Share Campus Buddy KICT'),
             onTap: () => _share(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  Key _mapKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: Column(
+        children: [
+          Expanded(
+            child: InteractiveViewer(
+              key: _mapKey,
+              panEnabled: true,
+              scaleEnabled: true,
+              minScale: 1.0,
+              maxScale: 5.0,
+              child: Center(child: Image.asset('assets/campus_map.png')),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: FilledButton(
+              onPressed: () {
+                setState(() {
+                  _mapKey = UniqueKey();
+                });
+              },
+              child: const Text('Reset Zoom'),
+            ),
           ),
         ],
       ),
