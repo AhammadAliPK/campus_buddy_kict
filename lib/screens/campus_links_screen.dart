@@ -91,6 +91,20 @@ class CampusLinksScreen extends StatelessWidget {
               onTap: () => _launch(context, _getMapUri()),
             ),
           ),
+          // Step 8: Offline map tile right below KICT Location Map
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.map_outlined),
+              title: const Text('View offline map'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+                );
+              },
+            ),
+          ),
           Card(
             child: ListTile(
               leading: const Icon(Icons.phone_outlined),
@@ -120,6 +134,22 @@ class CampusLinksScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// Step 8: InteractiveViewer screen for pinch-zooming the offline map
+class MapViewerScreen extends StatelessWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
       ),
     );
   }

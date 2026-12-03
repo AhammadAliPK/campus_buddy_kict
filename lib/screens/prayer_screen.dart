@@ -97,7 +97,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
             );
           }
 
-          // 3. Data state
+          // 3. Data state (replace the old Column + Expanded with this)
           final times = snapshot.data!;
           final rows = [
             ('Fajr', times.fajr, Icons.nightlight),
@@ -108,63 +108,34 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ('Isha', times.isha, Icons.dark_mode),
           ];
 
-          final (nextIndex, countdownText) = _getNextPrayerInfo(rows);
-
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    Text(
-                      '${times.gregorianDate} · Malaysia method',
-                      style: Theme.of(context).textTheme.titleMedium,
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                for (final (name, time, icon) in rows)
+                  ListTile(
+                    leading: Icon(icon),
+                    title: Text(name),
+                    trailing: Text(
+                      time,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
-                    if (countdownText != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        countdownText,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: rows.length,
-                  itemBuilder: (context, index) {
-                    final (name, time, icon) = rows[index];
-                    final isNext = index == nextIndex;
-
-                    final tile = ListTile(
-                      leading: Icon(icon),
-                      title: Text(name),
-                      trailing: Text(
-                        time,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                    );
-
-                    // Step 7: Highlight the next upcoming prayer
-                    if (isNext) {
-                      return Card(
-                        color: Theme.of(context).colorScheme.primaryContainer,
-                        child: tile,
-                      );
-                    }
-                    return tile;
-                  },
-                ),
-              ),
-            ],
+                  ),
+              ],
+            ),
           );
         },
       ),

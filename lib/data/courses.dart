@@ -16,4 +16,12 @@ const List<Course> sampleCourses = [
     'Monday', Icons.network_wifi),
   Course('CSCI 1306', 'Software Engineering', 3,
     'Tuesday', Icons.engineering),
+  Course(
+    'CSCI 4311',
+    'Mobile Application Development',
+    3,
+    'Monday',
+    Icons.phone_iphone,
+    enrolled: true,
+  ),
 ];
