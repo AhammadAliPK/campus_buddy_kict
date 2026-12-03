@@ -60,7 +60,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
         future: _future,
         // future: _service.fetchKlTimes(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
+          if (snapshot.connectionState != ConnectionState.done &&
+              !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
@@ -105,7 +106,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
           int? remainingMinutes;
 
           for (final (name, time, icon) in rows) {
-            if (name == 'Imasak' || name == 'Sunrise' || name == 'Sunset')
+            if (name == 'Imsak' || name == 'Sunrise' || name == 'Sunset')
               continue;
 
             final parts = time.split(':');
@@ -135,80 +136,249 @@ class _PrayerScreenState extends State<PrayerScreen> {
             countdown = '$nextPrayer in ${hours}h ${minutes}m';
           }
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: DropdownButtonFormField<String>(
-                  initialValue: _selectedCity,
-                  decoration: const InputDecoration(
-                    labelText: 'Select city',
-                    prefixIcon: Icon(Icons.location_city),
-                    border: OutlineInputBorder(),
-                  ),
-                  isExpanded: true,
-                  items: _cities.map((city) {
-                    return DropdownMenuItem<String>(
-                      value: city,
-                      child: Text(city),
-                    );
-                  }).toList(),
-                  onChanged: (value) async {
-                    if (value == null || value == _selectedCity) return;
+          // return Column(
+          //   children: [
+          //     Padding(
+          //       padding: const EdgeInsets.all(12),
+          //       child: DropdownButtonFormField<String>(
+          //         initialValue: _selectedCity,
+          //         decoration: const InputDecoration(
+          //           labelText: 'Select city',
+          //           prefixIcon: Icon(Icons.location_city),
+          //           border: OutlineInputBorder(),
+          //         ),
+          //         isExpanded: true,
+          //         items: _cities.map((city) {
+          //           return DropdownMenuItem<String>(
+          //             value: city,
+          //             child: Text(city),
+          //           );
+          //         }).toList(),
+          //         onChanged: (value) async {
+          //           if (value == null || value == _selectedCity) return;
 
-                    setState(() {
-                      _selectedCity = value;
-                      _future = _service.fetchTimes(_selectedCity);
-                    });
-                    await _saveCity(value);
-                  },
-                ),
-              ),
+          //           setState(() {
+          //             _selectedCity = value;
+          //             _future = _service.fetchTimes(_selectedCity);
+          //           });
+          //           await _saveCity(value);
+          //         },
+          //       ),
+          //     ),
 
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  '${times.gregorianDate} · Malaysia method',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
+          //     Padding(
+          //       padding: const EdgeInsets.all(12),
+          //       child: Text(
+          //         '${times.gregorianDate} · Malaysia method',
+          //         style: Theme.of(context).textTheme.titleMedium,
+          //       ),
+          //     ),
 
-              //Countdown to next prayer
-              if (countdown.isNotEmpty)
+          //     //Countdown to next prayer
+          //     if (countdown.isNotEmpty)
+          //       Padding(
+          //         padding: const EdgeInsets.only(bottom: 12),
+          //         child: Text(
+          //           countdown,
+          //           style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          //             color: Theme.of(context).colorScheme.primary,
+          //             fontWeight: FontWeight.bold,
+          //           ),
+          //         ),
+          //       ),
+
+          //     Expanded(
+          //       child: ListView(
+          //         children: [
+          //           for (final (name, time, icon) in rows)
+          //             Card(
+          //               color: name == nextPrayer
+          //                   ? Theme.of(context).colorScheme.primaryContainer
+          //                   : Colors.transparent,
+          //               elevation: 0,
+          //               child: ListTile(
+          //                 leading: Icon(icon),
+          //                 title: Text(name),
+          //                 trailing: Text(
+          //                   time,
+          //                   style: Theme.of(context).textTheme.titleLarge
+          //                       ?.copyWith(fontWeight: FontWeight.bold),
+          //                 ),
+          //               ),
+          //             ),
+          //         ],
+          //       ),
+          //     ),
+          //   ],
+          // );
+
+          // return RefreshIndicator(
+          //   onRefresh: () async {
+          //     _reload();
+          //     await _future;
+          //     // try {
+          //     //   await _future;
+          //     // } catch (_) {
+          //     //   // FutureBuilder handles the error.
+          //     // }
+          //   },
+          //   child: ListView(
+          //     // physics: const AlwaysScrollableScrollPhysics(),
+          //     children: [
+          //       // City selection dropdown
+          //       Padding(
+          //         padding: const EdgeInsets.all(12),
+          //         child: DropdownButtonFormField<String>(
+          //           initialValue: _selectedCity,
+          //           decoration: const InputDecoration(
+          //             labelText: 'Select city',
+          //             prefixIcon: Icon(Icons.location_city),
+          //             border: OutlineInputBorder(),
+          //           ),
+          //           isExpanded: true,
+          //           items: _cities.map((city) {
+          //             return DropdownMenuItem<String>(
+          //               value: city,
+          //               child: Text(city),
+          //             );
+          //           }).toList(),
+          //           onChanged: (value) async {
+          //             if (value == null || value == _selectedCity) return;
+
+          //             setState(() {
+          //               _selectedCity = value;
+          //               _future = _service.fetchTimes(_selectedCity);
+          //             });
+
+          //             await _saveCity(value);
+          //           },
+          //         ),
+          //       ),
+
+          //       // Date
+          //       Padding(
+          //         padding: const EdgeInsets.all(12),
+          //         child: Text(
+          //           '${times.gregorianDate} · Malaysia method',
+          //           textAlign: TextAlign.center,
+          //           style: Theme.of(context).textTheme.titleMedium,
+          //         ),
+          //       ),
+
+          //       // Countdown to next prayer
+          //       if (countdown.isNotEmpty)
+          //         Padding(
+          //           padding: const EdgeInsets.only(bottom: 12),
+          //           child: Text(
+          //             countdown,
+          //             textAlign: TextAlign.center,
+          //             style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          //               color: Theme.of(context).colorScheme.primary,
+          //               fontWeight: FontWeight.bold,
+          //             ),
+          //           ),
+          //         ),
+
+          //       // Prayer times
+          //       for (final (name, time, icon) in rows)
+          //         Card(
+          //           color: name == nextPrayer
+          //               ? Theme.of(context).colorScheme.primaryContainer
+          //               : Colors.transparent,
+          //           elevation: 0,
+          //           child: ListTile(
+          //             leading: Icon(icon),
+          //             title: Text(name),
+          //             trailing: Text(
+          //               time,
+          //               style: Theme.of(context).textTheme.titleLarge
+          //                   ?.copyWith(fontWeight: FontWeight.bold),
+          //             ),
+          //           ),
+          //         ),
+          //     ],
+          //   ),
+          // );
+
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload(); // fetch again — same as the refresh button
+              await _future; // spinner stays until data/error is back
+            },
+            child: ListView(
+              children: [
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+
+                  // City selection dropdown from previous homwork week8
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _selectedCity,
+                    decoration: const InputDecoration(
+                      labelText: 'Select city',
+                      prefixIcon: Icon(Icons.location_city),
+                      border: OutlineInputBorder(),
+                    ),
+                    isExpanded: true,
+                    items: _cities.map((city) {
+                      return DropdownMenuItem<String>(
+                        value: city,
+                        child: Text(city),
+                      );
+                    }).toList(),
+                    onChanged: (value) async {
+                      if (value == null || value == _selectedCity) return;
+
+                      setState(() {
+                        _selectedCity = value;
+                        _future = _service.fetchTimes(_selectedCity);
+                      });
+                      await _saveCity(value);
+                    },
+                  ),
+                  // untill this one
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.all(12),
                   child: Text(
-                    countdown,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.bold,
+                    '${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+
+                //Countdown to next prayer, same as from previous homework week8
+                if (countdown.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      countdown,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ), // until this one
+
+                for (final (name, time, icon) in rows)
+                  Card(
+                    //wrapping this inslide card because to hihghlight the next prayer time from previous homework week8
+                    color: name == nextPrayer
+                        ? Theme.of(context).colorScheme.primaryContainer
+                        : Colors.transparent,
+                    elevation: 0,
+                    // thats the reason why i use child: ListTile instead of ListTile directly.
+                    child: ListTile(
+                      leading: Icon(icon),
+                      title: Text(name),
+                      trailing: Text(
+                        time,
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
-                ),
-
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final (name, time, icon) in rows)
-                      Card(
-                        color: name == nextPrayer
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : Colors.transparent,
-                        elevation: 0,
-                        child: ListTile(
-                          leading: Icon(icon),
-                          title: Text(name),
-                          trailing: Text(
-                            time,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),
