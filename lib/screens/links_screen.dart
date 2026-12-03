@@ -110,6 +110,11 @@ class _LinksScreenState extends State<LinksScreen> {
     );
   }
 
+  // Open the Prayer Times screen
+  void _openPrayerTimes() {
+    Navigator.pushNamed(context, '/prayer-times');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -137,15 +142,16 @@ class _LinksScreenState extends State<LinksScreen> {
             right: -70,
             child: _GlowCircle(
               size: 230,
-              color: const Color(0xFF72DAD3).withValues(alpha:0.25),
+              color: const Color(0xFF72DAD3).withValues(alpha: 0.25),
             ),
           ),
+
           Positioned(
             top: 380,
             left: -100,
             child: _GlowCircle(
               size: 200,
-              color: const Color(0xFF009FA3).withValues(alpha:0.12),
+              color: const Color(0xFF009FA3).withValues(alpha: 0.12),
             ),
           ),
 
@@ -165,7 +171,7 @@ class _LinksScreenState extends State<LinksScreen> {
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha:0.7),
+                                color: Colors.white.withValues(alpha: 0.7),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: Colors.white,
@@ -178,7 +184,9 @@ class _LinksScreenState extends State<LinksScreen> {
                                 size: 26,
                               ),
                             ),
+
                             const SizedBox(width: 12),
+
                             const Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -204,6 +212,7 @@ class _LinksScreenState extends State<LinksScreen> {
                                 ],
                               ),
                             ),
+
                             _GlassIconButton(
                               icon: Icons.share_rounded,
                               onTap: _share,
@@ -251,13 +260,15 @@ class _LinksScreenState extends State<LinksScreen> {
                                   ],
                                 ),
                               ),
+
                               const SizedBox(width: 8),
+
                               Container(
                                 width: 75,
                                 height: 75,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: _turquoise.withValues(alpha:0.12),
+                                  color: _turquoise.withValues(alpha: 0.12),
                                 ),
                                 child: const Icon(
                                   Icons.travel_explore_rounded,
@@ -293,7 +304,7 @@ class _LinksScreenState extends State<LinksScreen> {
                                   width: 48,
                                   height: 48,
                                   decoration: BoxDecoration(
-                                    color: _turquoise.withValues(alpha:0.12),
+                                    color: _turquoise.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(15),
                                   ),
                                   child: Icon(
@@ -341,27 +352,43 @@ class _LinksScreenState extends State<LinksScreen> {
                           padding: const EdgeInsets.all(16),
                           child: Column(
                             children: [
+                              // NEW: Prayer Times
+                              _EssentialTile(
+                                icon: Icons.mosque_rounded,
+                                title: 'Prayer Times',
+                                subtitle: "Today's prayer schedule · Kuala Lumpur",
+                                onTap: _openPrayerTimes,
+                              ),
+
+                              const _GlassDivider(),
+
                               _EssentialTile(
                                 icon: Icons.map_rounded,
                                 title: 'Campus Map',
                                 subtitle: 'Find IIUM Gombak Campus',
                                 onTap: _openMap,
                               ),
+
                               const _GlassDivider(),
+
                               _EssentialTile(
                                 icon: Icons.phone_rounded,
                                 title: 'University Hotline',
                                 subtitle: '+60 3-6196 4000',
                                 onTap: _callHotline,
                               ),
+
                               const _GlassDivider(),
+
                               _EssentialTile(
                                 icon: Icons.mail_rounded,
                                 title: 'Academic Advisor',
                                 subtitle: 'Send an advising email',
                                 onTap: _emailAdvisor,
                               ),
+
                               const _GlassDivider(),
+
                               _EssentialTile(
                                 icon: Icons.share_rounded,
                                 title: 'Share Campus Buddy',
@@ -386,7 +413,7 @@ class _LinksScreenState extends State<LinksScreen> {
                               width: 43,
                               height: 43,
                               decoration: BoxDecoration(
-                                color: _turquoise.withValues(alpha:0.12),
+                                color: _turquoise.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: const Icon(
@@ -474,15 +501,15 @@ class _GlassPanel extends StatelessWidget {
           width: double.infinity,
           padding: padding,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha:0.58),
+            color: Colors.white.withValues(alpha: 0.58),
             borderRadius: BorderRadius.circular(23),
             border: Border.all(
-              color: Colors.white.withValues(alpha:0.85),
+              color: Colors.white.withValues(alpha: 0.85),
               width: 1.4,
             ),
             boxShadow: [
               BoxShadow(
-                color: _darkTurquoise.withValues(alpha:0.06),
+                color: _darkTurquoise.withValues(alpha: 0.06),
                 blurRadius: 18,
                 offset: const Offset(0, 7),
               ),
@@ -507,7 +534,7 @@ class _GlassIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha:0.65),
+      color: Colors.white.withValues(alpha: 0.65),
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -518,8 +545,8 @@ class _GlassIconButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white),
           ),
-          child: const Icon(
-            Icons.share_rounded,
+          child: Icon(
+            icon,
             color: _darkTurquoise,
             size: 21,
           ),
@@ -608,7 +635,7 @@ class _EssentialTile extends StatelessWidget {
         width: 43,
         height: 43,
         decoration: BoxDecoration(
-          color: _turquoise.withValues(alpha:0.12),
+          color: _turquoise.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Icon(
@@ -648,7 +675,7 @@ class _GlassDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Divider(
       height: 12,
-      color: _turquoise.withValues(alpha:0.12),
+      color: _turquoise.withValues(alpha: 0.12),
     );
   }
 }
