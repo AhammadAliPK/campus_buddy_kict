@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 class PrayerScreen extends StatefulWidget {
  const PrayerScreen({super.key});
  @override
@@ -9,14 +11,31 @@ class PrayerScreen extends StatefulWidget {
 class _PrayerScreenState extends State<PrayerScreen> {
  final _service = PrayerService();
  late Future<PrayerTimes> _future;
+ String _selectedCity = 'Kuala Lumpur';
+
  @override
  void initState() {
  super.initState();
- _future = _service.fetchKlTimes(); // in a FIELD — see tip below
+ _future = _service.fetchKlTimes(_selectedCity);
+ _loadSavedCity();
  }
+
  void _reload() => setState(() {
- _future = _service.fetchKlTimes();
+ _future = _service.fetchKlTimes(_selectedCity);
  });
+
+Future<void> _loadSavedCity() async {
+  final prefs = await SharedPreferences.getInstance();
+
+  final savedCity = prefs.getString('selectedCity');
+
+  if (savedCity != null && mounted) {
+    setState(() {
+      _selectedCity = savedCity;
+      _future = _service.fetchKlTimes(_selectedCity);
+    });
+  }
+}
 
 int _getNextPrayerIndex(List<(String, String, IconData)> rows) {
   final now = DateTime.now();
@@ -78,7 +97,7 @@ String _getCountdown(List<(String, String, IconData)> rows) {
  Widget build(BuildContext context) {
  return Scaffold(
  appBar: AppBar(
- title: const Text('Prayer times · KL'),
+ title: Text('Prayer times · $_selectedCity'),
  actions: [
  IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
  ],
@@ -110,13 +129,15 @@ String _getCountdown(List<(String, String, IconData)> rows) {
  }
  final times = snapshot.data!;
  final rows = [
+  ('Imsak', times.imsak, Icons.nightlight),
   ('Fajr', times.fajr, Icons.nightlight),
- ('Sunrise', times.sunrise, Icons.wb_sunny),
- ('Dhuhr', times.dhuhr, Icons.wb_sunny),
- ('Asr', times.asr, Icons.wb_cloudy),
- ('Maghrib', times.maghrib, Icons.brightness_3),
- ('Isha', times.isha, Icons.dark_mode),
- ];
+  ('Sunrise', times.sunrise, Icons.wb_sunny),
+  ('Dhuhr', times.dhuhr, Icons.wb_sunny),
+  ('Asr', times.asr, Icons.wb_cloudy),
+  ('Maghrib', times.maghrib, Icons.brightness_3),
+  ('Sunset', times.sunset, Icons.wb_sunny_outlined),
+  ('Isha', times.isha, Icons.dark_mode),
+];
 
 final nextPrayerIndex = _getNextPrayerIndex(rows);
 
@@ -124,9 +145,45 @@ final nextPrayerIndex = _getNextPrayerIndex(rows);
  children: [
  Padding(
  padding: const EdgeInsets.all(12),
- child: Text('${times.gregorianDate} · Malaysia method',
+ child: Text('${times.gregorianDate} · Today in $_selectedCity',
  style: Theme.of(context).textTheme.titleMedium),
  ),
+
+ Padding(
+  padding: const EdgeInsets.all(12),
+  child: DropdownButtonFormField<String>(
+    initialValue: _selectedCity,
+    decoration: const InputDecoration(
+      labelText: 'Select city',
+      border: OutlineInputBorder(),
+    ),
+    items: const [
+      DropdownMenuItem(
+        value: 'Kuala Lumpur',
+        child: Text('Kuala Lumpur'),
+      ),
+      DropdownMenuItem(
+        value: 'Kuantan',
+        child: Text('Kuantan'),
+      ),
+      DropdownMenuItem(
+        value: 'Johor Bahru',
+        child: Text('Johor Bahru'),
+      ),
+    ],
+    onChanged: (city) async {
+  if (city == null) return;
+
+  setState(() {
+    _selectedCity = city;
+    _future = _service.fetchKlTimes(_selectedCity);
+  });
+
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString('selectedCity', city);
+},
+  ),
+),
 
 Padding(
   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

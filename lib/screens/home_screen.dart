@@ -1,11 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
-import 'package:campus_buddy_kict/screens/campus_links_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favourites_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class HomeScreen extends StatelessWidget {
- const HomeScreen({super.key});
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  String _selectedCity = 'Kuala Lumpur';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedCity();
+  }
+
+  Future<void> _loadSavedCity() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedCity = prefs.getString('selectedCity');
+
+    if (!mounted) return;
+
+    setState(() {
+      _selectedCity = savedCity ?? 'Kuala Lumpur';
+    });
+  }
  @override
  Widget build(BuildContext context) {
  return Scaffold(
@@ -25,16 +50,18 @@ class HomeScreen extends StatelessWidget {
       child: ListTile(
         leading: const Icon(Icons.wb_twilight),
         title: const Text('Prayer times'),
-        subtitle: Text('Today in Kuala Lumpur'),
+        subtitle: Text('Today in $_selectedCity'),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () async { // ← NEW
- await Navigator.push<bool>( // ← NEW
- context, // ← NEW
- MaterialPageRoute( // ← NEW
- builder: (_) => PrayerScreen(), // ← NEW
-            ),
-          );
-        },
+       onTap: () async {
+  await Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => const PrayerScreen(),
+    ),
+  );
+
+  await _loadSavedCity();
+},
       ),
     ),
 
