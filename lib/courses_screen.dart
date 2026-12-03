@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
+import 'package:campus_buddy_kict/course_detail_screen.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -61,6 +62,17 @@ class _CoursesScreenState extends State<CoursesScreen> {
       ),
     );
     if (remove == true) setState(() => _courses.remove(course));
+  }
+
+  // push the detail page and wait: it answers true if Remove was pressed
+  Future<void> _openDetail(Course course) async {
+    final removed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CourseDetailScreen(course: course),
+      ),
+    );
+    if (removed == true) setState(() => _courses.remove(course));
   }
 
   // open the popup, wait for its answer, add the new course
@@ -163,25 +175,29 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       itemBuilder: (context, index) {
                         final course = shown[index];
                         return Card(
-                          child: Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(course.icon, size: 40),
-                                const SizedBox(height: 8),
-                                Text(
-                                  course.code,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => _openDetail(course),
+                            child: Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(course.icon, size: 40),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    course.code,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  course.name,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
+                                  Text(
+                                    course.name,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         );
@@ -196,19 +212,23 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           tileColor: index.isOdd
                               ? Colors.black.withValues(alpha: 0.03)
                               : null,
-                          leading: CircleAvatar(
-                            backgroundColor: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer,
-                            child: Icon(
-                              course.enrolled
-                                  ? Icons.check_circle
-                                  : course.icon,
-                              color: course.enrolled
-                                  ? Colors.green
-                                  : Theme.of(context)
-                                        .colorScheme
-                                        .onPrimaryContainer,
+                          // tap the circle to enroll; tap the row for details
+                          leading: GestureDetector(
+                            onTap: () => _toggleEnrolled(course),
+                            child: CircleAvatar(
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
+                              child: Icon(
+                                course.enrolled
+                                    ? Icons.check_circle
+                                    : course.icon,
+                                color: course.enrolled
+                                    ? Colors.green
+                                    : Theme.of(context)
+                                          .colorScheme
+                                          .onPrimaryContainer,
+                              ),
                             ),
                           ),
                           title: Text(course.code),
@@ -227,7 +247,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             ),
                             onPressed: () => _toggleFavorite(course),
                           ),
-                          onTap: () => _toggleEnrolled(course),
+                          onTap: () => _openDetail(course),
                           onLongPress: () => _confirmRemove(course),
                         );
                       },

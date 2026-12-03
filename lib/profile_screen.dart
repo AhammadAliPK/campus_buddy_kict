@@ -18,7 +18,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _nicknameCtrl.text = _nickname; 
+    _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
   }
 
@@ -61,7 +61,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               backgroundImage: NetworkImage('https://picsum.photos/200'),
             ),
             const SizedBox(height: 12),
-            if (_editing) ...[ 
+            if (_editing) ...[
               TextField(
                 controller: _nicknameCtrl,
                 decoration: const InputDecoration(
@@ -71,7 +71,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              TextField( // NEW
+              TextField(
+                // NEW
                 controller: _bioCtrl,
                 maxLines: 3,
                 keyboardType: TextInputType.multiline,
@@ -81,7 +82,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              ElevatedButton.icon( // NEW
+              ElevatedButton.icon(
+                // NEW
                 onPressed: _toggleEdit,
                 icon: const Icon(Icons.save),
                 label: const Text('Save'),
