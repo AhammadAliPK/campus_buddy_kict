@@ -12,6 +12,9 @@ class CoursesScreen extends StatefulWidget {
 
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
+  String? _dayFilter; // null = all days
+  bool _favouritesOnly = false;
+  static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
   late List<Course> _courses;
 
@@ -21,21 +24,43 @@ class _CoursesScreenState extends State<CoursesScreen> {
     _courses = List.of(sampleCourses); // our own copy, safe to change
   }
 
-  // flip the star: copy the course with isFavorite reversed, put it back
-  void _toggleFavorite(int index) {
+  // the list on screen may be filtered, so find the course's real
+  // position in _courses before replacing it
+  void _toggleFavorite(Course course) {
+    final i = _courses.indexOf(course);
     setState(() {
-      _courses[index] =
-          _courses[index].copyWith(isFavorite: !_courses[index].isFavorite);
+      _courses[i] = course.copyWith(isFavorite: !course.isFavorite);
     });
   }
 
   // same shape as the star, but for enrolled
-  void _toggleEnrolled(int index) {
+  void _toggleEnrolled(Course course) {
+    final i = _courses.indexOf(course);
     setState(() {
-      _courses[index] = _courses[index].copyWith(
-        enrolled: !_courses[index].enrolled,
-      );
+      _courses[i] = course.copyWith(enrolled: !course.enrolled);
     });
+  }
+
+  // ask first; the dialog answers true (Remove) or null (Cancel)
+  Future<void> _confirmRemove(Course course) async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove course?'),
+        content: Text('Are you sure you want to remove ${course.code}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (remove == true) setState(() => _courses.remove(course));
   }
 
   // open the popup, wait for its answer, add the new course
@@ -58,6 +83,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
     final enrolledCh = _courses
         .where((c) => c.enrolled)
         .fold<int>(0, (sum, c) => sum + c.creditHours);
+    // the filtered view: same _courses, just fewer of them on screen
+    final shown = _courses
+        .where((c) => _dayFilter == null || c.day == _dayFilter)
+        .where((c) => !_favouritesOnly || c.isFavorite)
+        .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -69,9 +99,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             onPressed: _addCourse,
           ),
           IconButton(
-            icon: _isGrid
-                ? const Icon(Icons.list)
-                : const Icon(Icons.grid_on),
+            icon: _isGrid ? const Icon(Icons.list) : const Icon(Icons.grid_on),
             tooltip: _isGrid ? 'List view' : 'Grid view',
             onPressed: () => setState(() => _isGrid = !_isGrid),
           ),
@@ -89,79 +117,122 @@ class _CoursesScreenState extends State<CoursesScreen> {
               ),
             ),
           ),
-          Expanded(
-            child: _isGrid
-                ? GridView.builder(
-                    padding: const EdgeInsets.all(8),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                    ),
-                    itemCount: _courses.length,
-                    itemBuilder: (context, index) {
-                      final course = _courses[index];
-                      return Card(
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(course.icon, size: 40),
-                              const SizedBox(height: 8),
-                              Text(course.code,
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                FilterChip(
+                  label: const Text('★ Favourites only'),
+                  selected: _favouritesOnly,
+                  onSelected: (v) => setState(() => _favouritesOnly = v),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('All'),
+                  selected: _dayFilter == null,
+                  onSelected: (_) => setState(() => _dayFilter = null),
+                ),
+                for (final d in _days) ...[
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: Text(d.substring(0, 3)),
+                    selected: _dayFilter == d,
+                    onSelected: (_) => setState(() => _dayFilter = d),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (shown.isEmpty)
+            const Expanded(
+              child: Center(child: Text('No classes! Alhamdulillah :)')),
+            )
+          else
+            Expanded(
+              child: _isGrid
+                  ? GridView.builder(
+                      padding: const EdgeInsets.all(8),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8,
+                          ),
+                      itemCount: shown.length,
+                      itemBuilder: (context, index) {
+                        final course = shown[index];
+                        return Card(
+                          child: Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(course.icon, size: 40),
+                                const SizedBox(height: 8),
+                                Text(
+                                  course.code,
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.bold)),
-                              Text(course.name,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  course.name,
                                   textAlign: TextAlign.center,
                                   maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
-                            ],
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: _courses.length,
-                    itemBuilder: (context, index) {
-                      final course = _courses[index];
-                      return ListTile(
-                        tileColor: index.isOdd
-                            ? Colors.black.withValues(alpha: 0.03)
-                            : null,
-                        leading: CircleAvatar(
-                          backgroundColor:
-                              Theme.of(context).colorScheme.primaryContainer,
-                          child: Icon(
-                            course.enrolled ? Icons.check_circle : course.icon,
-                            color: course.enrolled
-                                ? Colors.green
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .onPrimaryContainer,
+                        );
+                      },
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      itemCount: shown.length,
+                      itemBuilder: (context, index) {
+                        final course = shown[index];
+                        return ListTile(
+                          tileColor: index.isOdd
+                              ? Colors.black.withValues(alpha: 0.03)
+                              : null,
+                          leading: CircleAvatar(
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primaryContainer,
+                            child: Icon(
+                              course.enrolled
+                                  ? Icons.check_circle
+                                  : course.icon,
+                              color: course.enrolled
+                                  ? Colors.green
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .onPrimaryContainer,
+                            ),
                           ),
-                        ),
-                        title: Text(course.code),
-                        subtitle: Text(
-                          '${course.name} · ${course.creditHours} CH\n'
-                          '${course.day.substring(0, 3)} ${course.time} · '
-                          '${course.venue} · ${course.instructor ?? 'TBA'}',
-                        ),
-                        isThreeLine: true,
-                        trailing: IconButton(
-                          icon: Icon(
-                            course.isFavorite ? Icons.star : Icons.star_border,
-                            color: course.isFavorite ? Colors.amber : null,
+                          title: Text(course.code),
+                          subtitle: Text(
+                            '${course.name} · ${course.creditHours} CH\n'
+                            '${course.day.substring(0, 3)} ${course.time} · '
+                            '${course.venue} · ${course.instructor ?? 'TBA'}',
                           ),
-                          onPressed: () => _toggleFavorite(index),
-                        ),
-                        onTap: () => _toggleEnrolled(index),
-                      );
-                    },
-                  ),
-          ),
+                          isThreeLine: true,
+                          trailing: IconButton(
+                            icon: Icon(
+                              course.isFavorite
+                                  ? Icons.star
+                                  : Icons.star_border,
+                              color: course.isFavorite ? Colors.amber : null,
+                            ),
+                            onPressed: () => _toggleFavorite(course),
+                          ),
+                          onTap: () => _toggleEnrolled(course),
+                          onLongPress: () => _confirmRemove(course),
+                        );
+                      },
+                    ),
+            ),
         ],
       ),
     );
