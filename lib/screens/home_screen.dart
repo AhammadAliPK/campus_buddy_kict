@@ -1,7 +1,7 @@
 // Muhammad Naqib bin Rosli · 2310795
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
-import 'package:campus_buddy_kict/screens/prayer_times_screen.dart';
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/services/share_helper.dart';
 
@@ -35,7 +35,7 @@ class HomeScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'Share',
-            onPressed: () => ShareHelper.shareApp(), // Week 7 Step 9
+            onPressed: () => ShareHelper.shareApp(),
           ),
           IconButton(
             icon: const Icon(Icons.info_outline),
@@ -51,12 +51,14 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.wb_twilight),
               title: const Text('Prayer times'),
-              subtitle: const Text('Arrives in Week 8'),
+              subtitle: const Text('Today in Kuala Lumpur'), // Week 8
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PrayerTimesScreen()),
-              ),
+              onTap: () async {
+                await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PrayerScreen()),
+                );
+              },
             ),
           ),
           Card(
