@@ -242,9 +242,20 @@ class _PrayerScreenState extends State<PrayerScreen> {
             },
           ];
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              try {
+                await _future;
+              } catch (_) {
+                // FutureBuilder displays the error state; stop the refresh spinner.
+              }
+            },
+            color: _turquoise,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: [
 
               // Header panel.
               Container(
@@ -520,7 +531,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   ),
                 );
               }),
-            ],
+              ],
+            ),
           );
         },
       ),

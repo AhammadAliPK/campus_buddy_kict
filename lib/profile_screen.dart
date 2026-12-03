@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -17,6 +16,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _bioCtrl = TextEditingController();
 
   bool _editing = false;
+
+  // Week 9: avatar ring colours cycle when the avatar is double-tapped.
+  int _ringIndex = 0;
+  final List<Color> _ringColors = [
+    Colors.teal,
+    Colors.amber,
+    Colors.purple,
+  ];
 
   @override
   void initState() {
@@ -38,13 +45,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (_nicknameCtrl.text.trim().isNotEmpty) {
           _nickname = _nicknameCtrl.text.trim();
         }
-
         _bio = _bioCtrl.text.trim();
       } else {
         _nicknameCtrl.text = _nickname;
         _bioCtrl.text = _bio;
       }
-
       _editing = !_editing;
     });
   }
@@ -79,32 +84,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               color: const Color(0xFFDDF5F2),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              icon,
-              color: const Color(0xFF007C80),
-              size: 22,
-            ),
+            child: Icon(icon, color: const Color(0xFF007C80), size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.black54,
-                    fontSize: 12,
-                  ),
-                ),
+                Text(title, style: const TextStyle(color: Colors.black54, fontSize: 12)),
                 const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               ],
             ),
           ),
@@ -135,10 +124,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF009FA3),
-                    Color(0xFF007C80),
-                  ],
+                  colors: [Color(0xFF009FA3), Color(0xFF007C80)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -146,25 +132,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 43,
-                    backgroundColor: Colors.white,
+                  // Double-tap the avatar to cycle teal, amber and purple rings.
+                  GestureDetector(
+                    onDoubleTap: () {
+                      setState(() {
+                        _ringIndex = (_ringIndex + 1) % _ringColors.length;
+                      });
+                    },
                     child: CircleAvatar(
-                      radius: 39,
-                      backgroundColor: const Color(0xFFDDF5F2),
-                      child: Text(
-                        _nickname.trim().isEmpty
-                            ? 'S'
-                            : _nickname.trim()[0].toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 34,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF007C80),
+                      radius: 45,
+                      backgroundColor: _ringColors[_ringIndex],
+                      child: CircleAvatar(
+                        radius: 39,
+                        backgroundColor: const Color(0xFFDDF5F2),
+                        child: Text(
+                          _nickname.trim().isEmpty
+                              ? 'S'
+                              : _nickname.trim()[0].toUpperCase(),
+                          style: const TextStyle(
+                            fontSize: 34,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF007C80),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Double-tap photo to change ring colour',
+                    style: TextStyle(color: Colors.white70, fontSize: 10),
+                  ),
+                  const SizedBox(height: 12),
                   if (_editing)
                     TextField(
                       controller: _nicknameCtrl,
@@ -189,18 +188,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const Text(
                     'Computer Science Student',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                    ),
+                    style: TextStyle(color: Colors.white, fontSize: 14),
                   ),
                   const SizedBox(height: 4),
                   const Text(
                     'IIUM · KICT',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                 ],
               ),
@@ -223,13 +216,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       )
                     else
-                      Text(
-                        _bio,
-                        style: const TextStyle(
-                          height: 1.6,
-                          fontSize: 14,
-                        ),
-                      ),
+                      Text(_bio, style: const TextStyle(height: 1.6, fontSize: 14)),
                     if (_editing) ...[
                       const SizedBox(height: 12),
                       SizedBox(
@@ -253,26 +240,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _sectionTitle('Student Information'),
-                    _infoTile(
-                      icon: Icons.school_outlined,
-                      title: 'University',
-                      value: 'International Islamic University Malaysia',
-                    ),
-                    _infoTile(
-                      icon: Icons.account_balance_outlined,
-                      title: 'Kulliyyah',
-                      value: 'Kulliyyah of Information and Communication Technology',
-                    ),
-                    _infoTile(
-                      icon: Icons.computer_outlined,
-                      title: 'Programme',
-                      value: 'Bachelor of Computer Science (Software Engineering)',
-                    ),
-                    _infoTile(
-                      icon: Icons.auto_stories_outlined,
-                      title: 'Current Project',
-                      value: 'Final Year Project II',
-                    ),
+                    _infoTile(icon: Icons.school_outlined, title: 'University', value: 'International Islamic University Malaysia'),
+                    _infoTile(icon: Icons.account_balance_outlined, title: 'Kulliyyah', value: 'Kulliyyah of Information and Communication Technology'),
+                    _infoTile(icon: Icons.computer_outlined, title: 'Programme', value: 'Bachelor of Computer Science (Software Engineering)'),
+                    _infoTile(icon: Icons.auto_stories_outlined, title: 'Current Project', value: 'Final Year Project II'),
                   ],
                 ),
               ),
@@ -281,10 +252,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const Center(
               child: Text(
                 'Made for IIUM students 🩵',
-                style: TextStyle(
-                  color: Colors.black45,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: Colors.black45, fontSize: 12),
               ),
             ),
           ],

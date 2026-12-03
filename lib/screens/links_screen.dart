@@ -1,8 +1,9 @@
 
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:campus_buddy_kict/services/link_opener.dart';
+import 'package:campus_buddy_kict/screens/campus_map_screen.dart';
 import 'package:share_plus/share_plus.dart';
 
 const Color _turquoise = Color(0xFF009FA3);
@@ -84,18 +85,14 @@ class _LinksScreenState extends State<LinksScreen> {
     );
   }
 
+  // Open the offline IIUM campus map.
   void _openMap() {
-    final isAndroid = !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android;
-
-    if (isAndroid) {
-      _open('geo:3.0717,101.7182?q=IIUM+Gombak+Campus');
-    } else {
-      _open(
-        'https://maps.apple.com/?q=IIUM+Gombak+Campus'
-        '&ll=3.0717,101.7182',
-      );
-    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const CampusMapScreen(),
+      ),
+    );
   }
 
   void _callHotline() {
@@ -110,7 +107,7 @@ class _LinksScreenState extends State<LinksScreen> {
     );
   }
 
-  // Open the Prayer Times screen
+  // Open Prayer Times screen.
   void _openPrayerTimes() {
     Navigator.pushNamed(context, '/prayer-times');
   }
@@ -121,7 +118,7 @@ class _LinksScreenState extends State<LinksScreen> {
       backgroundColor: _paleAqua,
       body: Stack(
         children: [
-          // Soft gradient background
+          // Soft gradient background.
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -136,7 +133,7 @@ class _LinksScreenState extends State<LinksScreen> {
             ),
           ),
 
-          // Decorative background circles
+          // Decorative background circles.
           Positioned(
             top: -90,
             right: -70,
@@ -165,7 +162,7 @@ class _LinksScreenState extends State<LinksScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Header
+                        // Header.
                         Row(
                           children: [
                             Container(
@@ -222,7 +219,7 @@ class _LinksScreenState extends State<LinksScreen> {
 
                         const SizedBox(height: 24),
 
-                        // Hero glass card
+                        // Hero glass card.
                         _GlassPanel(
                           padding: const EdgeInsets.all(22),
                           child: Row(
@@ -289,14 +286,15 @@ class _LinksScreenState extends State<LinksScreen> {
 
                         const SizedBox(height: 12),
 
-                        // Website cards
+                        // Website cards.
                         ..._links.map(
                           (link) => Padding(
                             padding: const EdgeInsets.only(bottom: 11),
                             child: _GlassPanel(
                               padding: EdgeInsets.zero,
                               child: ListTile(
-                                contentPadding: const EdgeInsets.symmetric(
+                                contentPadding:
+                                    const EdgeInsets.symmetric(
                                   horizontal: 16,
                                   vertical: 9,
                                 ),
@@ -343,7 +341,8 @@ class _LinksScreenState extends State<LinksScreen> {
 
                         const _SectionHeading(
                           title: 'CAMPUS ESSENTIALS',
-                          subtitle: 'Useful services for your daily campus life',
+                          subtitle:
+                              'Useful services for your daily campus life',
                         ),
 
                         const SizedBox(height: 12),
@@ -352,20 +351,23 @@ class _LinksScreenState extends State<LinksScreen> {
                           padding: const EdgeInsets.all(16),
                           child: Column(
                             children: [
-                              // NEW: Prayer Times
+                              // Prayer Times.
                               _EssentialTile(
                                 icon: Icons.mosque_rounded,
                                 title: 'Prayer Times',
-                                subtitle: "Today's prayer schedule · Kuala Lumpur",
+                                subtitle:
+                                    "Today's prayer schedule · Kuala Lumpur",
                                 onTap: _openPrayerTimes,
                               ),
 
                               const _GlassDivider(),
 
+                              // Offline Campus Map.
                               _EssentialTile(
                                 icon: Icons.map_rounded,
                                 title: 'Campus Map',
-                                subtitle: 'Find IIUM Gombak Campus',
+                                subtitle:
+                                    'Explore IIUM Gombak with zoom and pan',
                                 onTap: _openMap,
                               ),
 
@@ -401,7 +403,7 @@ class _LinksScreenState extends State<LinksScreen> {
 
                         const SizedBox(height: 15),
 
-                        // Browser setting
+                        // Browser setting.
                         _GlassPanel(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,

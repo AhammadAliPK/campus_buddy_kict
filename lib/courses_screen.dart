@@ -146,6 +146,104 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
+  // Week 9: show course actions when a course row is long-pressed.
+  void _showCourseMenu(Course course) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(
+                course.isFavorite ? Icons.star : Icons.star_border,
+                color: Colors.amber.shade700,
+              ),
+              title: Text(
+                course.isFavorite
+                    ? 'Remove from favourites'
+                    : 'Toggle favourite',
+              ),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _toggleFavorite(course);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: const Text('Remove course'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _removeCourseWithUndo(course);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Week 9: remove a course and offer an Undo action.
+  void _removeCourseWithUndo(Course course) {
+    final originalIndex = _courses.indexWhere(
+      (item) => item.code == course.code,
+    );
+    if (originalIndex == -1) return;
+
+    setState(() => _courses.removeAt(originalIndex));
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${course.code} removed'),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: _darkTurquoise,
+        action: SnackBarAction(
+          label: 'UNDO',
+          textColor: Colors.white,
+          onPressed: () {
+            if (!mounted) return;
+            setState(() {
+              final safeIndex = originalIndex.clamp(0, _courses.length);
+              _courses.insert(safeIndex, course);
+            });
+          },
+        ),
+      ),
+    );
+  }
+
+  // Week 9: ask for confirmation only when the swiped course is enrolled.
+  Future<bool> _confirmCourseDismiss(Course course) async {
+    if (!course.enrolled) return true;
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove enrolled course?'),
+        content: Text('${course.code} is enrolled — remove anyway?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  void _reorderCourses(int oldIndex, int newIndex) {
+    setState(() {
+      final moved = _courses.removeAt(oldIndex);
+      _courses.insert(newIndex, moved);
+    });
+  }
+
   Future<void> _deleteCourse(Course course) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -435,27 +533,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 );
                               },
                             )
-                          : ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(
-                                18, 4, 18, 90,
-                              ),
-                              itemCount: visibleCourses.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 13),
-                              itemBuilder: (context, index) {
-                                final course = visibleCourses[index];
-
-                                return _CourseListCard(
-                                  course: course,
-                                  onTap: () => _openCourse(course),
-                                  onFavoriteTap: () =>
-                                      _toggleFavorite(course),
-                                  onEnrollmentTap: () =>
-                                      _toggleEnrollment(course),
-                                  onDelete: () => _deleteCourse(course),
-                                );
-                              },
-                            ),
+                          : _buildCourseList(visibleCourses),
                 ),
               ],
             ),
@@ -473,6 +551,78 @@ class _CoursesScreenState extends State<CoursesScreen> {
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
+    );
+  }
+  Widget _buildCourseList(List<Course> visibleCourses) {
+    // Week 9: swipe-to-dismiss is available in list view only (not grid view).
+    final bool canReorder =
+        _selectedDay == 'All Days' && !_favoritesOnly;
+
+    Widget buildDismissibleRow(Course course) {
+      return Dismissible(
+        key: ValueKey(course.code),
+        direction: DismissDirection.endToStart,
+        background: Container(
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          decoration: BoxDecoration(
+            color: Colors.red.shade400,
+            borderRadius: BorderRadius.circular(23),
+          ),
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 24),
+          child: const Icon(Icons.delete_rounded, color: Colors.white),
+        ),
+        confirmDismiss: (_) => _confirmCourseDismiss(course),
+        onDismissed: (_) => _removeCourseWithUndo(course),
+        child: _CourseListCard(
+          course: course,
+          onTap: () => _openCourse(course),
+          onFavoriteTap: () => _toggleFavorite(course),
+          onEnrollmentTap: () => _toggleEnrollment(course),
+          onLongPress: () => _showCourseMenu(course),
+        ),
+      );
+    }
+
+    if (canReorder) {
+      return ReorderableListView.builder(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 90),
+        itemCount: visibleCourses.length,
+        onReorderItem: _reorderCourses,
+        // Use a dedicated drag handle so row long-press can open its menu.
+        buildDefaultDragHandles: false,
+        itemBuilder: (context, index) {
+          final course = visibleCourses[index];
+          return Padding(
+            key: ValueKey(course.code),
+            padding: const EdgeInsets.only(bottom: 13),
+            child: Row(
+              children: [
+                Expanded(child: buildDismissibleRow(course)),
+                ReorderableDragStartListener(
+                  index: index,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 5),
+                    child: Icon(
+                      Icons.drag_handle_rounded,
+                      color: _darkTurquoise,
+                      size: 25,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, 90),
+      itemCount: visibleCourses.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 13),
+      itemBuilder: (context, index) =>
+          buildDismissibleRow(visibleCourses[index]),
     );
   }
 }
@@ -782,14 +932,14 @@ class _CourseListCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onFavoriteTap;
   final VoidCallback onEnrollmentTap;
-  final VoidCallback onDelete;
+  final VoidCallback onLongPress;
 
   const _CourseListCard({
     required this.course,
     required this.onTap,
     required this.onFavoriteTap,
     required this.onEnrollmentTap,
-    required this.onDelete,
+    required this.onLongPress,
   });
 
   @override
@@ -802,7 +952,7 @@ class _CourseListCard extends StatelessWidget {
         child: InkWell(
           // IMPORTANT: Tapping the card opens Course Details.
           onTap: onTap,
-          onLongPress: onDelete,
+          onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(23),
           splashColor: _turquoise.withValues(alpha: 0.08),
           child: Padding(

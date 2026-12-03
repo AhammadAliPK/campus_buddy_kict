@@ -11,6 +11,7 @@ const List<Course> sampleCourses = [
     lecturer: 'Poyilikandiyil Ahammad Ali',
     time: '3:30 PM – 4:50 PM',
     venue: 'ICT LR 13, Level 2D',
+    enrolled: true, // Week 9: enrolled course for confirmation testing.
   ),
   Course(
     'CSCI 4342',
