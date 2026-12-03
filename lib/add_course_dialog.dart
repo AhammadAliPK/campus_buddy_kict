@@ -16,9 +16,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   final _venueCtrl = TextEditingController();
 
   String _day = 'Monday';
-  static const _days = [
-    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'
-  ];
+  static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
   int _creditHours = 3;
 
   @override
@@ -123,10 +121,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Add'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Add')),
       ],
     );
   }
