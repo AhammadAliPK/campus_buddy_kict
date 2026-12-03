@@ -1,7 +1,7 @@
-import 'package:campus_buddy_kict/screen/home_Screen.dart';
-import 'package:flutter/material.dart'; 
-import 'package:campus_buddy_kict/screen/courses_screen.dart';
-import 'package:campus_buddy_kict/screen/profile_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:campus_buddy_kict/screens/courses_screen.dart';
+import 'package:campus_buddy_kict/screens/home_screen.dart';  
+import 'package:campus_buddy_kict/screens/profile_screen.dart'; 
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -10,7 +10,7 @@ class ShellScreen extends StatefulWidget {
   State<ShellScreen> createState() => _ShellScreenState();
 }
 
-class _ShellScreenState extends State<ShellScreen> { 
+class _ShellScreenState extends State<ShellScreen> {
   int _tab = 0;
 
   @override
@@ -24,13 +24,23 @@ class _ShellScreenState extends State<ShellScreen> {
           ProfileScreen(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: NavigationBar(  
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.list_alt_outlined), selectedIcon: Icon(Icons.list), label: 'Courses'),
-          NavigationDestination(icon: Icon(Icons.person_outlined), selectedIcon: Icon(Icons.person), label: 'Profile'),
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(
+            icon: Icon(Icons.list_outlined),
+            selectedIcon: Icon(Icons.list),
+            label: 'Courses',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profile',
+          ),
         ],
       ),
     );
