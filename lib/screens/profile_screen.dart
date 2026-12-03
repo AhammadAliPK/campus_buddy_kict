@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  // Week 9 — double-tap the photo to change its ring colour
+  int _ringIndex = 0;
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
   @override
   Widget build(BuildContext context) {
@@ -28,23 +37,30 @@ class ProfileScreen extends StatelessWidget {
             Center(
               child: Column(
                 children: [
-                  Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.1),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
+                  GestureDetector(
+                    onDoubleTap: () => setState(
+                        () => _ringIndex = (_ringIndex + 1) % 3),
+                    child: Container(
+                      width: 108,
+                      height: 108,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.1),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: CircleAvatar(
+                        radius: 54,
+                        backgroundColor: _ringColors[_ringIndex], // the ring
+                        child: const CircleAvatar(
+                          radius: 50,
+                          backgroundImage: AssetImage('assets/profile.png'),
                         ),
-                      ],
-                    ),
-                    child: const CircleAvatar(
-                      radius: 50,
-                      // Ensure this matches your asset path
-                      backgroundImage: AssetImage('assets/profile.png'),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -95,20 +111,9 @@ class ProfileScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    
-                    // Student ID Row
-                    _buildInfoRow(
-                      label: 'Student ID',
-                      value: '2311469',
-                    ),
-
+                    _buildInfoRow(label: 'Student ID', value: '2311469'),
                     const Divider(height: 24, thickness: 1),
-
-                    // University Row
-                    _buildInfoRow(
-                      label: 'University',
-                      value: 'IIUM',
-                    ),
+                    _buildInfoRow(label: 'University', value: 'IIUM'),
                   ],
                 ),
               ),
@@ -127,10 +132,7 @@ class ProfileScreen extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 16,
-            color: Colors.black87,
-          ),
+          style: const TextStyle(fontSize: 16, color: Colors.black87),
         ),
         Text(
           value,
