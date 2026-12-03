@@ -202,7 +202,22 @@ class _CoursesScreenState extends State<CoursesScreen> {
             ),
           ),
           Expanded(
-            child: shown.isEmpty
+            child: _courses.isEmpty                       // ← NEW: Week 9 homework empty state
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No courses — add one below'),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _addCourse,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add course'),
+                        ),
+                      ],
+                    ),
+                  )
+                : shown.isEmpty
                 ? const Center(
                     child: Text('No classes! Alhamdulillah :)'),
                   )
@@ -246,9 +261,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         },
                       )
                     // swipe-remove is in the list view only: Dismissible doesn't work well in a grid
-                    : ListView.builder(
+                    : ReorderableListView.builder(   // ← CHANGED: Week 9 exercise
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         itemCount: shown.length,
+                        onReorderItem: (oldIndex, newIndex) {
+                          setState(() {
+                            final moved = _courses.removeAt(oldIndex);
+                            _courses.insert(newIndex, moved);
+                          });
+                        },
                         itemBuilder: (context, index) {
                           final course = shown[index];
                           return Dismissible(                 // ← NEW: Week 9 swipe to remove

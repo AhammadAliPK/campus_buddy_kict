@@ -14,6 +14,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   late Future<PrayerTimes> _future;
   static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
   String _city = 'Kuala Lumpur';
+  String? _pinned;                         // ← NEW: Week 9 homework pin
 
   @override
   void initState() {
@@ -97,6 +98,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
               break;
             }
           }
+          final shownRows = [...rows];                      // ← NEW: Week 9 homework pin
+          final p = shownRows.indexWhere((r) => r.$1 == _pinned);
+          if (p > 0) shownRows.insert(0, shownRows.removeAt(p));
           return RefreshIndicator(                                // ← CHANGED: Week 9 pull to refresh
             onRefresh: () async {
               _reload();
@@ -117,7 +121,21 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     ],
                   ),
                 ),
-                for (final (name, time, icon) in rows)
+                for (final (name, time, icon) in shownRows)
+                  Dismissible(                                  // ← NEW: Week 9 homework pin
+                    key: ValueKey(name),
+                    direction: DismissDirection.startToEnd,
+                    background: Container(
+                      color: Colors.teal,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.only(left: 24),
+                      child: const Icon(Icons.push_pin, color: Colors.white),
+                    ),
+                    confirmDismiss: (_) async {
+                      setState(() => _pinned = name);
+                      return false;   // don't remove the row, just move it
+                    },
+                    child:
                   Card(
                     color: name == nextName
                         ? Theme.of(context).colorScheme.primaryContainer
@@ -131,6 +149,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                               .titleLarge
                               ?.copyWith(fontWeight: FontWeight.bold)),
                     ),
+                  )
                   ),
               ],
             ),
