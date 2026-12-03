@@ -206,7 +206,7 @@ void _toggleFavorite(int index) {
     )
      : shown.isEmpty
          ? const Center(child: Text('No classes! Alhamdulillah :)'))
-         : ListView.builder(    // a scrolling list that builds rows on demand
+         : ReorderableListView.builder(    // a scrolling list that builds rows on demand
         padding: const EdgeInsets.symmetric(vertical: 8), // space above and below the list
         itemCount: shown.length,        // how many rows = how many courses
         itemBuilder: (context, index) {         // runs once per row; index = 0, 1, 2...
@@ -327,6 +327,12 @@ void _toggleFavorite(int index) {
           );
           
           
+        },
+        onReorderItem: (oldIndex, newIndex) {    // after you drop a dragged row.
+          setState(() {
+            final moved = _courses.removeAt(oldIndex);  // take the row out of its old spot.
+            _courses.insert(newIndex, moved);           // put it in the new spot.
+          });                                    // WITHOUT setState: the row jumps back after dropping.
         },
       ),
     ),
