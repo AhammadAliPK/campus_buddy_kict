@@ -10,13 +10,13 @@ class CampusBuddyKictApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Campus Buddy KICT',
-      debugShowCheckedModeBanner: false,
+      debugShowCheckedModeBanner: false,    // remove the debug banner in the top right corner of the app
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),    // use a seed color to generate a color scheme for the app
       ),
       home: const ShellScreen(),  // the app now opens on the shell (with the bottom bar)
-      routes: {                                       // the app's address book
-        '/about': (context) => const AboutScreen(),   // name '/about' → this screen
+      routes: {                                       // define the routes for the app, which are used to navigate between different screens
+        '/about': (context) => const AboutScreen(),   // when the user navigates to the /about route, the AboutScreen widget will be displayed
       },
     );
   }

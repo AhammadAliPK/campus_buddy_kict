@@ -1,89 +1,89 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';  // import the material design package for Flutter such as widgets, themes, and other UI components
 
-class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+class ProfileScreen extends StatefulWidget {    // define a stateful widget called ProfileScreen since the profile information can be edited and needs to maintain state
+  const ProfileScreen({super.key});   //super.key is used to pass the key to the parent class constructor, if not provided, the widget will not have a unique identity in the widget tree which can lead to unexpected behavior when rebuilding the widget tree.
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  State<ProfileScreen> createState() => _ProfileScreenState();     // this means that the state of the ProfileScreen widget will be managed by the _ProfileScreenState class, which is defined below. The createState method is called when the widget is inserted into the widget tree such as when the ProfileScreen is first created or when it is rebuilt due to a change in its parent widget
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
-  String _nickname = 'Guest Student';
+class _ProfileScreenState extends State<ProfileScreen> {    // define the state class for the ProfileScreen widget. This class will hold the mutable state of the widget and will be responsible for building the UI based on that state.
+  String _nickname = 'Guest Student';   // _nickname is a private variable, it means that it can only be accessed within the _ProfileScreenState class. So when the user edits their nickname, the new value will be stored in this variable and used to update the UI when the widget is rebuilt. The initial value of _nickname is "Guest Student", the default value displayed when the profile screen is first loaded.
   String _bio =
       'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
   String _matric = '2317327';
-
-  final _nicknameCtrl = TextEditingController();
+  // private variables are used so that only the _ProfileScreenState class can access and modify them, preventing other parts of the code from accidentally changing the state of the profile screen. This helps to ensure that the state of the profile screen is consistent and predictable, and that changes to the state are made in a controlled manner.
+  final _nicknameCtrl = TextEditingController();    // create a TextEditingController for the nickname text field. This controller will be used to read the current value of the text field and to update the text field when the user edits their nickname.
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
-  bool _editing = false;
+  bool _editing = false;    // a boolean variable to track whether the user is currently editing their profile information. When _editing is true, the text fields will be displayed and the user can edit their information. When _editing is false, the text fields will be hidden and the user's information will be displayed in read-only mode.
 
   @override
-  void initState() {
-    super.initState();
-    _nicknameCtrl.text = _nickname; // pre-fill from current state
+  void initState() {    // override a method called initState, which happens when the state object is first created. This method is called only once during the lifetime of the state object, and it is used to perform any initialization that needs to happen before the widget is built.
+    super.initState();    // calls the initState method of the parent class (State<ProfileScreen>) so that any initialization logic defined in the parent class such as setting up the widget tree is executed before the initialization logic defined in the _ProfileScreenState class, which is the child class
+    _nicknameCtrl.text = _nickname; // set the initial value of the nickname text field to the value of _nickname, whether the user has edited their nickname or not
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
   }
 
   @override
-  void dispose() {
+  void dispose() {    // override a method called dispose, which is called when the state object is removed from the widget tree, such as when the user navigates away from the profile screen
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
-    super.dispose();
+    super.dispose();    // calls the dispose method of the parent class (State<ProfileScreen>) so that any cleanup logic defined in the parent class is executed after the cleanup logic defined in the _ProfileScreenState class, which is the child class. This ensures no memory leaks or other issues occur when the state object is removed from the widget tree.
   }
 
-  void _toggleEdit() {
-    setState(() {
+  void _toggleEdit() {    // define a method called _toggleEdit, which is called when the user taps the edit button in the app bar. This method toggles the value of _editing between true and false, and updates the UI accordingly.
+    setState(() {   //set the state of the widget to trigger a rebuild of the UI, according to the new value of _editing. This is necessary because the UI needs to be updated to reflect the new state of the widget, such as showing or hiding the text fields based on whether the user is editing their profile information or not.
       if (_editing) {
-        // leaving edit mode: copy controller values into state
-        final nick = _nicknameCtrl.text.trim();
-        _nickname = nick.isEmpty ? 'Guest Student' : nick;
-        _nicknameCtrl.text = _nickname;
+        // if the user is currently editing their profile information, save the changes to the private variables and update the text fields accordingly
+        final nick = _nicknameCtrl.text.trim();   //trim used to remove any leading or trailing whitespace from the nickname text field, so that the nickname is stored in a consistent format without any extra spaces. This helps to ensure that the nickname is displayed correctly in the UI
+        _nickname = nick.isEmpty ? 'Guest Student' : nick;    //if the user has entered an empty nickname, set the value of _nickname to "Guest Student" instead of an empty string
+        _nicknameCtrl.text = _nickname;   // update the text field to reflect the new value of _nickname
         _bio = _bioCtrl.text.trim();
         _matric = _matricCtrl.text.trim();
       }
-      _editing = !_editing;
+      _editing = !_editing;   //If the user taps the edit button while they are currently editing their profile information, the value of _editing will be set to false, and the text fields will be hidden and the user's information will be displayed in read-only mode. Same can be said the other way around
     });
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
+  Widget build(BuildContext context) {    //build method called whenever the state of the widget changes, such as when the widget is first built or when the user edits their profile information. This method is responsible for building the UI of the profile screen based on the current state of the widget.
+    return Scaffold(    //scaffold widget is basically the basic structure of the profile screen, providing the framework for the app bar, body, and other UI components
+      appBar: AppBar(   //app bar widget is the top bar of the profile screen
         title: const Text('My Profile'),
         actions: [
-          IconButton(
-            icon: Icon(_editing ? Icons.check : Icons.edit),
-            onPressed: _toggleEdit,
+          IconButton(   //icon button widget is the edit button in the app bar, which allows the user to toggle between editing and viewing their profile information
+            icon: Icon(_editing ? Icons.check : Icons.edit),    //if the user is currently editing their profile information, show a check icon to indicate that they can save their changes. If the user is not currently editing their profile information, show an edit icon to indicate that they can edit their information
+            onPressed: _toggleEdit,   //when the user taps the edit button, call the _toggleEdit method to toggle the value of _editing, then the UI will be updated accordingly to show or hide the text fields based on whether the user is editing their profile information or not 
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      body: SingleChildScrollView(    //SingleChildScrollView widget is used to make the profile screen scrollable, so that the user can view all of their profile information even if it doesn't fit on the screen. This is especially useful for users with smaller screens or for users who have a lot of profile information to display
+        padding: const EdgeInsets.all(16),    //padding widget is used to add some space around the content of a screen, higher padding value means more space around the content
+        child: Column(    //Column widget is used to arrange the profile information vertically, it is defined as a child of the SingleChildScrollView widget, so that the user can scroll through the profile information if it doesn't fit on the screen
+          crossAxisAlignment: CrossAxisAlignment.stretch,   //crossAxisAlignment property is used to stretch the children of the column to fill the available horizontal space, so that the profile information is displayed better and looks more visually appealing
+          children: [   //children property is used to define the widgets that will be displayed in the column (vertical), which includes the profile picture, nickname, bio, and matric number, as well as the text fields for editing the profile information if the user is currently editing their profile information
             const CircleAvatar(
               radius: 48,
               backgroundImage: AssetImage('assets/me.jpg'),
             ),
             const SizedBox(height: 12),
-            if (_editing) ...[
+            if (_editing) ...[    //if the user is currently editing their profile information, show the text fields for editing the nickname, bio, and matric number, as well as the save button and reset button
               TextField(
-                controller: _nicknameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nickname',
-                  border: OutlineInputBorder(),
+                controller: _nicknameCtrl,    //controller property is used to bind the text field to the _nicknameCtrl TextEditingController, so that the current value of the text field can be read and updated when the user edits their nickname
+                decoration: const InputDecoration(    //decoration property is used to define the visual appearance of the text field, InputDecoration widget is used to define the label text, border, and prefix icon of the text field
+                  labelText: 'Nickname',    //labelText property is used to define the text that will be displayed above the text field, indicating to the user what information they should enter in the text field
+                  border: OutlineInputBorder(),   //border property is used to define the border of the text field, OutlineInputBorder widget is used to create a rectangular border around the text field
                   prefixIcon: Icon(Icons.person),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 12),   //SizedBox widget is used to add some space between the text fields, higher height value means more space between the text fields
               TextField(
                 controller: _bioCtrl,
-                maxLines: 3,
-                keyboardType: TextInputType.multiline,
+                maxLines: 3,    //maxLines property is used to define the maximum number of lines that the text field can display, so that the user can enter a longer bio without the text field expanding too much and taking up too much space on the screen
+                keyboardType: TextInputType.multiline,    //keyboardType property is used to define the type of keyboard that will be displayed when the user taps on the text field, TextInputType.multiline is used to allow the user to enter multiple lines of text in the bio text field
                 decoration: const InputDecoration(
                   labelText: 'Bio',
                   border: OutlineInputBorder(),
@@ -92,7 +92,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 12),
               TextField(
                 controller: _matricCtrl,
-                keyboardType: TextInputType.number,
+                keyboardType: TextInputType.number,   //TextInputType.number is used to allow the user to enter only numeric values in the matric number text field
                 decoration: const InputDecoration(
                   labelText: 'Matric number',
                   border: OutlineInputBorder(),
@@ -100,32 +100,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: _toggleEdit,
+              ElevatedButton.icon(    //ElevatedButton.icon widget is used to create a button with an icon and a label, which allows the user to save their changes to their profile information
+                onPressed: _toggleEdit,   //when the user taps the save button, call the _toggleEdit method to save the changes to the private variables and update the text fields accordingly, then toggle the value of _editing to false so that the text fields are hidden and the user's information is displayed in read-only mode
                 icon: const Icon(Icons.save),
                 label: const Text('Save'),
               ),
-              TextButton(
+              TextButton(   //TextButton widget will display a button with text only
                 onPressed: () {
-                  setState(() {
+                  setState(() {   //when the user taps the reset button, call the setState method to reset the private variables to their default values and update the text fields accordingly, then toggle the value of _editing to false so that the text fields are hidden and the user's information is displayed in read-only mode
                     _nickname = 'Guest Student';
                     _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
-                    _nicknameCtrl.text = _nickname;
+                    _nicknameCtrl.text = _nickname;   //update the text field to reflect the new value of _nickname
                     _bioCtrl.text = _bio;
                     _matric = '2317327';
                     _matricCtrl.text = _matric;
                     });
                 },
-                child: const Text('Reset'),
+                child: const Text('Reset'),   //this will display the text "Reset" on the button, indicating to the user that they can reset their profile information to the default values by tapping the button
               ),
-            ] else ...[
+            ] else ...[   //if the user is not currently editing their profile information, show the user's information in read-only mode
               Text(_nickname,
-                  style: Theme.of(context).textTheme.headlineSmall,
+                  style: Theme.of(context).textTheme.headlineSmall,   //Theme.of(context).textTheme.headlineSmall means that the text will be displayed using the headlineSmall text style defined in the current theme of the app, which is typically used for displaying headings or titles
                   textAlign: TextAlign.center),
               const SizedBox(height: 6),
               Text(_bio,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.black54)),
+                  style: const TextStyle(color: Colors.black54)),   //TextStyle widget is used to define the visual appearance of the text, color property is used to define the color of the text
               const SizedBox(height: 4),
               Text(_matric,
                   textAlign: TextAlign.center,
