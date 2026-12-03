@@ -134,6 +134,16 @@ class _LinksScreenState extends State<LinksScreen> {
                 _openMap(context, '3.0717,101.7182', 'IIUM+Gombak+Campus'),
           ),
           ListTile(
+            leading: const Icon(Icons.zoom_in_map),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.map_outlined),
             title: const Text('Kuantan campus map'),
             subtitle: const Text('IIUM Indera Mahkota, Kuantan'),
@@ -159,6 +169,46 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: shareApp,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  Key _viewerKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        key: _viewerKey,
+        maxScale: 5,
+        child: Center(
+          child: Image.asset(
+            'assets/campus_map.png',
+            errorBuilder: (context, error, stack) => const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'No map yet -- save a Google Maps screenshot of IIUM Gombak '
+                'as assets/campus_map.png, then restart the app.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => setState(() => _viewerKey = UniqueKey()),
+        icon: const Icon(Icons.zoom_out_map),
+        label: const Text('Reset zoom'),
       ),
     );
   }

@@ -91,46 +91,46 @@ class _PrayerScreenState extends State<PrayerScreen> {
             }
           }
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    Text(
-                      '${times.gregorianDate} · Malaysia method',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    if (nextName != null && minutesLeft != null)
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
                       Text(
-                        '$nextName in ${minutesLeft ~/ 60}h ${minutesLeft % 60}m',
+                        '${times.gregorianDate} · Malaysia method',
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final (name, time, icon) in rows)
-                      Card(
-                        color: name == nextName
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : null,
-                        elevation: name == nextName ? 1 : 0,
-                        child: ListTile(
-                          leading: Icon(icon),
-                          title: Text(name),
-                          trailing: Text(
-                            time,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
+                      if (nextName != null && minutesLeft != null)
+                        Text(
+                          '$nextName in ${minutesLeft ~/ 60}h ${minutesLeft % 60}m',
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                for (final (name, time, icon) in rows)
+                  Card(
+                    color: name == nextName
+                        ? Theme.of(context).colorScheme.primaryContainer
+                        : null,
+                    elevation: name == nextName ? 1 : 0,
+                    child: ListTile(
+                      leading: Icon(icon),
+                      title: Text(name),
+                      trailing: Text(
+                        time,
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),

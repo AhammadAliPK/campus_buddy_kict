@@ -11,6 +11,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _nickname = 'Guest Student';
   String _bio = 'Kulliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
   bool _editing = false;
+  int _ringIndex = 0;
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
@@ -56,9 +58,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const CircleAvatar(
-              radius: 48,
-              backgroundImage: NetworkImage('https://picsum.photos/200'),
+            Center(
+              child: GestureDetector(
+                onDoubleTap: () =>
+                    setState(() => _ringIndex = (_ringIndex + 1) % 3),
+                child: CircleAvatar(
+                  radius: 52,
+                  backgroundColor: _ringColors[_ringIndex],
+                  child: const CircleAvatar(
+                    radius: 48,
+                    backgroundImage: NetworkImage('https://picsum.photos/200'),
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             if (_editing) ...[
