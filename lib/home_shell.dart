@@ -3,7 +3,6 @@ import 'package:campus_buddy_kict/home_screen.dart';
 import 'package:campus_buddy_kict/courses_screen.dart';
 import 'package:campus_buddy_kict/profile_screen.dart';
 
-// the tab bar at the root: tabs are siblings, not a stack
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -18,7 +17,6 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
-        // keeps each tab's state alive when switching
         index: _tab,
         children: const [HomeScreen(), CoursesScreen(), ProfileScreen()],
       ),

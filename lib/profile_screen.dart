@@ -72,7 +72,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 12),
               TextField(
-                // NEW
                 controller: _bioCtrl,
                 maxLines: 3,
                 keyboardType: TextInputType.multiline,
@@ -83,7 +82,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 12),
               ElevatedButton.icon(
-                // NEW
                 onPressed: _toggleEdit,
                 icon: const Icon(Icons.save),
                 label: const Text('Save'),

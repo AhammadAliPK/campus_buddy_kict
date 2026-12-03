@@ -9,7 +9,7 @@ class AddCourseDialog extends StatefulWidget {
 }
 
 class _AddCourseDialogState extends State<AddCourseDialog> {
-  final _formKey = GlobalKey<FormState>(); // the form's name tag
+  final _formKey = GlobalKey<FormState>();
   final _codeCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _timeCtrl = TextEditingController();
@@ -29,7 +29,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   }
 
   void _submit() {
-    if (!_formKey.currentState!.validate()) return; // run every check
+    if (!_formKey.currentState!.validate()) return;
     final time = _timeCtrl.text.trim();
     final venue = _venueCtrl.text.trim();
     final course = Course(
@@ -41,7 +41,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
       time.isEmpty ? 'TBA' : time,
       venue.isEmpty ? 'TBA' : venue,
     );
-    Navigator.pop(context, course); // close AND answer with the course
+    Navigator.pop(context, course);
   }
 
   @override
@@ -65,7 +65,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                   if (!RegExp(r'^[A-Z]{4}\s?\d{4}$').hasMatch(t)) {
                     return 'Format: 4 letters + 4 digits';
                   }
-                  return null; // null means "this input is fine"
+                  return null;
                 },
               ),
               TextFormField(
@@ -81,7 +81,6 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                     .toList(),
                 onChanged: (v) => setState(() => _day = v!),
               ),
-              // time and venue are optional; empty becomes 'TBA'
               TextFormField(
                 controller: _timeCtrl,
                 decoration: const InputDecoration(
