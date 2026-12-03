@@ -20,7 +20,7 @@ class Course {
     //this.time,
     //this.venue,
     this.isFavourite = false,
-    this.enrolled = true,
+    this.enrolled = false,
   });
 
   Course copyWith({

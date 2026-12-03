@@ -8,8 +8,7 @@ const List<Course> sampleCourses = [
     3,
     'T-TH',
     Icons.phone_iphone,
-    //'2:00 - 3:20 PM',
-    //'ICT LR 13 LEVEL 2',
+    enrolled: true,
   ),
   Course(
     'CSCI 4320',

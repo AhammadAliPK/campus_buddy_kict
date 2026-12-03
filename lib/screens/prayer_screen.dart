@@ -15,6 +15,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   late Future<PrayerTimes> _future;
 
   String selectedCity = 'Kuala Lumpur';
+  List<(String, String, IconData)> pinnedRows = [];
 
   @override
   void initState() {
@@ -153,94 +154,116 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ('Isha', times.isha, Icons.dark_mode),
           ];
           final nextPrayerIndex = _getNextPrayerIndex(rows);
-
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${times.gregorianDate} · Malaysian method',
-                        style: Theme.of(context).textTheme.titleMedium,
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${times.gregorianDate} · Malaysian method',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-                    ),
-                    DropdownButton<String>(
-                      value: selectedCity,
-                      underline: const SizedBox(),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'Kuala Lumpur',
-                          child: Text('KL'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Kuantan',
-                          child: Text('Kuantan'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Johor Bahru',
-                          child: Text('Johor Bahru'),
-                        ),
-                        DropdownMenuItem(value: 'Kedah', child: Text('Kedah')),
-                      ],
-                      onChanged: (city) {
-                        if (city != null) {
-                          _changeCity(city);
-                        }
-                      },
-                    ),
-                  ],
+                      DropdownButton<String>(
+                        value: selectedCity,
+                        underline: const SizedBox(),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'Kuala Lumpur',
+                            child: Text('KL'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Kuantan',
+                            child: Text('Kuantan'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Johor Bahru',
+                            child: Text('Johor Bahru'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Kedah',
+                            child: Text('Kedah'),
+                          ),
+                        ],
+                        onChanged: (city) {
+                          if (city != null) {
+                            _changeCity(city);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
 
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    _getCountdown(rows),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.primary,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _getCountdown(rows),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ),
                   ),
                 ),
-              ),
 
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (int i = 0; i < rows.length; i++)
-                      Card(
-                        color: i == nextPrayerIndex
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : null,
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        child: ListTile(
-                          leading: Icon(rows[i].$3),
-                          title: Text(rows[i].$1),
-                          trailing: Text(
-                            rows[i].$2,
+                for (final (name, time, icon) in [
+                  ...pinnedRows,
+                  ...rows.where(
+                    (row) => !pinnedRows.any((pinned) => pinned.$1 == row.$1),
+                  ),
+                ])
+                  Dismissible(
+                    key: ValueKey('$name-${pinnedRows.length}'),
+                    direction: DismissDirection.startToEnd,
+                    background: Container(
+                      color: Colors.green,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.only(left: 20),
+                      child: const Icon(Icons.push_pin, color: Colors.white),
+                    ),
+                    onDismissed: (_) {
+                      setState(() {
+                        pinnedRows.removeWhere((row) => row.$1 == name);
+                        pinnedRows.insert(0, (name, time, icon));
+                      });
+                    },
+                    child: ListTile(
+                      leading: Icon(icon),
+                      title: Text(name),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (pinnedRows.any((row) => row.$1 == name))
+                            const Icon(Icons.push_pin, color: Colors.green),
+                          const SizedBox(width: 8),
+                          Text(
+                            time,
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.bold),
                           ),
-                        ),
+                        ],
                       ),
-                  ],
-                ),
-              ),
-            ],
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),

@@ -92,23 +92,23 @@ class _LinksScreenState extends State<LinksScreen> {
     _openExternal(context, emailUri.toString());
   }
 
-  /*void _openMap(BuildContext context) => _open(
+  void _openMap(BuildContext context) => _openExternal(
     context,
     Platform
             .isAndroid // ← NEW
         ? 'geo:3.0717,101.7182?q=IIUM+Gombak+Campus'
         : 'https://maps.apple.com/?q=IIUM+Gombak+Campus'
               '&ll=3.0717,101.7182',
-  ); */
+  );
 
-  void _openMap(BuildContext context) => _openExternal(
+  /* void _openMap(BuildContext context) => _openExternal(
     context,
     Platform
             .isAndroid // ← NEW
         ? 'geo:3.8433,101.3037?q=IIUM+Kuantan+Campus'
         : 'https://maps.apple.com/?q=IIUM+Kuantan+Campus'
               '&ll=3.8433,101.3037',
-  );
+  ); */
 
   void _share(BuildContext context) => SharePlus.instance.share(
     ShareParams(text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.'),
@@ -138,8 +138,19 @@ class _LinksScreenState extends State<LinksScreen> {
           ListTile(
             leading: const Icon(Icons.map),
             title: const Text('Campus map'),
-            subtitle: const Text('IIUM Kuantan on Google Maps'),
+            subtitle: const Text('IIUM Gombak on Google Maps'),
             onTap: () => _openMap(context),
+          ),
+
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
           ),
 
           ListTile(
@@ -156,6 +167,21 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _emailAdvisor(context),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatelessWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus Map')),
+      body: InteractiveViewer(
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
       ),
     );
   }
