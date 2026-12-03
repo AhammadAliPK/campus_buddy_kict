@@ -76,6 +76,16 @@ class LinksScreen extends StatelessWidget {
             onTap: () => _openMap(context),
           ),
           ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
             subtitle: const Text('+60 3-6196 4000'),
@@ -94,6 +104,36 @@ class LinksScreen extends StatelessWidget {
             onTap: () => _share(context),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// Week 9: pinch-zoom the campus map
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  // Bonus: a new key makes Flutter rebuild the viewer from scratch = reset zoom
+  Key _viewerKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        key: _viewerKey,
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
+      ),
+      floatingActionButton: FilledButton.icon(
+        onPressed: () => setState(() => _viewerKey = UniqueKey()),
+        icon: const Icon(Icons.zoom_out_map),
+        label: const Text('Reset zoom'),
       ),
     );
   }

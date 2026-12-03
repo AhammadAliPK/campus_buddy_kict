@@ -92,6 +92,75 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }
   }
 
+  // Week 9: removing by swipe. Remember WHAT and WHERE, so UNDO can put it back.
+  void _removeWithUndo(Course course) {
+    final i = _courses.indexOf(course);
+    if (i == -1) return;
+    final removed = _courses.removeAt(i);
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('${removed.code} removed'),
+      action: SnackBarAction(
+        label: 'UNDO',
+        onPressed: () => setState(
+            () => _courses.insert(i.clamp(0, _courses.length), removed)),
+      ),
+    ));
+  }
+
+  // Week 9: ask first, but only for enrolled courses
+  Future<bool> _confirmSwipe(Course course) async {
+    if (!course.enrolled) {
+      return true; // not enrolled -> just remove it
+    }
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Remove enrolled course?'),
+            content: Text('${course.code} is enrolled — remove anyway?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Keep'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Remove'),
+              ),
+            ],
+          ),
+        ) ??
+        false; // dialog closed by tapping outside -> treat as "Keep"
+  }
+
+  // Week 9: long-press menu (replaces the Week 5 long-press dialog;
+  // its "Remove" still asks "Are you sure?" first)
+  void _showRowMenu(Course course) {
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.star),
+            title: const Text('Toggle favourite'),
+            onTap: () {
+              _toggleFavorite(course);
+              Navigator.pop(sheetContext); // close the menu
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete),
+            title: const Text('Remove'),
+            onTap: () {
+              Navigator.pop(sheetContext); // close the menu
+              _confirmRemove(course);
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     int totalCh = 0;
@@ -203,43 +272,58 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         itemCount: shown.length,
                         itemBuilder: (context, index) {
                           final course = shown[index];
-                          return ListTile(
-                            tileColor: index.isOdd
-                                ? Colors.black.withValues(alpha: 0.03)
-                                : null,
-                            // tap the round icon to enroll / un-enroll
-                            leading: GestureDetector(
-                              onTap: () => _toggleEnrolled(course),
-                              child: CircleAvatar(
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme
-                                    .primaryContainer,
-                                child: Icon(
-                                  course.enrolled
-                                      ? Icons.check_circle
-                                      : course.icon,
-                                  color: course.enrolled
-                                      ? Colors.green
-                                      : Theme.of(context)
-                                          .colorScheme
-                                          .onPrimaryContainer,
+                          // Swipe-to-remove is in the LIST view only:
+                          // Dismissible doesn't work well inside a grid.
+                          return Dismissible(
+                            key: ValueKey(course.code),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              color: Colors.red.shade400,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 24),
+                              child: const Icon(Icons.delete,
+                                  color: Colors.white),
+                            ),
+                            confirmDismiss: (_) => _confirmSwipe(course),
+                            onDismissed: (_) => _removeWithUndo(course),
+                            child: ListTile(
+                              tileColor: index.isOdd
+                                  ? Colors.black.withValues(alpha: 0.03)
+                                  : null,
+                              // tap the round icon to enroll / un-enroll
+                              leading: GestureDetector(
+                                onTap: () => _toggleEnrolled(course),
+                                child: CircleAvatar(
+                                  backgroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .primaryContainer,
+                                  child: Icon(
+                                    course.enrolled
+                                        ? Icons.check_circle
+                                        : course.icon,
+                                    color: course.enrolled
+                                        ? Colors.green
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .onPrimaryContainer,
+                                  ),
                                 ),
                               ),
-                            ),
-                            title: Text(course.code),
-                            subtitle: Text('${course.name} · ${course.day}'),
-                            trailing: IconButton(
-                              icon: Icon(
-                                course.isFavorite
-                                    ? Icons.star
-                                    : Icons.star_border,
-                                color:
-                                    course.isFavorite ? Colors.amber : null,
+                              title: Text(course.code),
+                              subtitle: Text('${course.name} · ${course.day}'),
+                              trailing: IconButton(
+                                icon: Icon(
+                                  course.isFavorite
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  color:
+                                      course.isFavorite ? Colors.amber : null,
+                                ),
+                                onPressed: () => _toggleFavorite(course),
                               ),
-                              onPressed: () => _toggleFavorite(course),
+                              onTap: () => _openDetail(course),
+                              onLongPress: () => _showRowMenu(course),
                             ),
-                            onTap: () => _openDetail(course),
-                            onLongPress: () => _confirmRemove(course), // HW2
                           );
                         },
                       ),
