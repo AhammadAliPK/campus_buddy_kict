@@ -1,5 +1,6 @@
 class PrayerTimes {
   final String fajr, sunrise, dhuhr, asr, maghrib, isha;
+  final String imsak, sunset;
   final String gregorianDate;
 
   const PrayerTimes({
@@ -9,6 +10,8 @@ class PrayerTimes {
     required this.asr,
     required this.maghrib,
     required this.isha,
+    required this.imsak,
+    required this.sunset,
     required this.gregorianDate,
   });
 
@@ -26,6 +29,8 @@ class PrayerTimes {
       asr: t('Asr'),
       maghrib: t('Maghrib'),
       isha: t('Isha'),
+      imsak: t('Imsak'),
+      sunset: t('Sunset'),
       gregorianDate: gregorianDate,
     );
   }
