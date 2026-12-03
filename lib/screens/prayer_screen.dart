@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -11,20 +12,46 @@ class PrayerScreen extends StatefulWidget {
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   late Future<PrayerTimes> _future;
+
+  final List<String> _cities = ['Kuala Lumpur', 'Shah Alam', 'Johor Bahru'];
+
+  String _selectedCity = 'Kuala Lumpur';
+
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes(); // in a FIELD — see tip below
+    // _future = _service.fetchTimes(_selectedCity);
+    _future = _loadSavedCity();
+  }
+
+  Future<PrayerTimes> _loadSavedCity() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final savedCity = prefs.getString('selected_city');
+
+    if (mounted && savedCity != null && _cities.contains(savedCity)) {
+      setState(() {
+        _selectedCity = savedCity;
+      });
+    }
+
+    return _service.fetchTimes(_selectedCity);
+  }
+
+  Future<void> _saveCity(String city) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString('selected_city', city);
   }
 
   void _reload() => setState(() {
-    _future = _service.fetchKlTimes();
+    _future = _service.fetchTimes(_selectedCity);
   });
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Prayer times · KL'),
+        title: Text('Prayer times · $_selectedCity'),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
@@ -59,10 +86,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
           }
           final times = snapshot.data!;
           final rows = [
+            ('Imsak', times.imsak, Icons.alarm),
             ('Fajr', times.fajr, Icons.nightlight),
             ('Sunrise', times.sunrise, Icons.wb_sunny),
             ('Dhuhr', times.dhuhr, Icons.wb_sunny),
             ('Asr', times.asr, Icons.wb_cloudy),
+            ('Sunset', times.sunset, Icons.wb_twilight),
             ('Maghrib', times.maghrib, Icons.brightness_3),
             ('Isha', times.isha, Icons.dark_mode),
           ];
@@ -76,6 +105,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
           int? remainingMinutes;
 
           for (final (name, time, icon) in rows) {
+            if (name == 'Imasak' || name == 'Sunrise' || name == 'Sunset')
+              continue;
+
             final parts = time.split(':');
 
             if (parts.length != 2) continue;
@@ -107,6 +139,34 @@ class _PrayerScreenState extends State<PrayerScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.all(12),
+                child: DropdownButtonFormField<String>(
+                  initialValue: _selectedCity,
+                  decoration: const InputDecoration(
+                    labelText: 'Select city',
+                    prefixIcon: Icon(Icons.location_city),
+                    border: OutlineInputBorder(),
+                  ),
+                  isExpanded: true,
+                  items: _cities.map((city) {
+                    return DropdownMenuItem<String>(
+                      value: city,
+                      child: Text(city),
+                    );
+                  }).toList(),
+                  onChanged: (value) async {
+                    if (value == null || value == _selectedCity) return;
+
+                    setState(() {
+                      _selectedCity = value;
+                      _future = _service.fetchTimes(_selectedCity);
+                    });
+                    await _saveCity(value);
+                  },
+                ),
+              ),
+
+              Padding(
+                padding: const EdgeInsets.all(12),
                 child: Text(
                   '${times.gregorianDate} · Malaysia method',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -125,7 +185,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     ),
                   ),
                 ),
-                
+
               Expanded(
                 child: ListView(
                   children: [
