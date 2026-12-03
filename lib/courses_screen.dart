@@ -13,7 +13,7 @@ class CoursesScreen extends StatefulWidget {
 
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
-  String? _dayFilter; // null = all days
+  String? _dayFilter;
   bool _favouritesOnly = false;
   static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
@@ -22,11 +22,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses); // our own copy, safe to change
+    _courses = List.of(sampleCourses);
   }
 
-  // the list on screen may be filtered, so find the course's real
-  // position in _courses before replacing it
   void _toggleFavorite(Course course) {
     final i = _courses.indexOf(course);
     setState(() {
@@ -34,7 +32,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
-  // same shape as the star, but for enrolled
   void _toggleEnrolled(Course course) {
     final i = _courses.indexOf(course);
     setState(() {
@@ -42,7 +39,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
-  // ask first; the dialog answers true (Remove) or null (Cancel)
   Future<void> _confirmRemove(Course course) async {
     final remove = await showDialog<bool>(
       context: context,
@@ -64,7 +60,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (remove == true) setState(() => _courses.remove(course));
   }
 
-  // push the detail page and wait: it answers true if Remove was pressed
   Future<void> _openDetail(Course course) async {
     final removed = await Navigator.push<bool>(
       context,
@@ -75,13 +70,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (removed == true) setState(() => _courses.remove(course));
   }
 
-  // open the popup, wait for its answer, add the new course
   Future<void> _addCourse() async {
     final course = await showDialog<Course>(
       context: context,
       builder: (_) => const AddCourseDialog(),
     );
-    if (course == null) return; // the user cancelled, so do nothing
+    if (course == null) return;
     setState(() => _courses.add(course));
   }
 
@@ -91,11 +85,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
     for (final c in _courses) {
       totalCh = totalCh + c.creditHours;
     }
-    // keep only enrolled courses, then add up their credit hours
     final enrolledCh = _courses
         .where((c) => c.enrolled)
         .fold<int>(0, (sum, c) => sum + c.creditHours);
-    // the filtered view: same _courses, just fewer of them on screen
     final shown = _courses
         .where((c) => _dayFilter == null || c.day == _dayFilter)
         .where((c) => !_favouritesOnly || c.isFavorite)
@@ -212,7 +204,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           tileColor: index.isOdd
                               ? Colors.black.withValues(alpha: 0.03)
                               : null,
-                          // tap the circle to enroll; tap the row for details
                           leading: GestureDetector(
                             onTap: () => _toggleEnrolled(course),
                             child: CircleAvatar(

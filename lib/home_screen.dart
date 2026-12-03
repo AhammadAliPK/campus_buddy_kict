@@ -25,7 +25,6 @@ class HomeScreen extends StatelessWidget {
               leading: const Icon(Icons.info_outline),
               title: const Text('About this app'),
               trailing: const Icon(Icons.chevron_right),
-              // a named route: no class name here, MaterialApp builds it
               onTap: () => Navigator.pushNamed(context, '/about'),
             ),
           ),

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 
-// a pushed route: data comes in through the constructor,
-// and the Remove button answers back with Navigator.pop(context, true)
 class CourseDetailScreen extends StatelessWidget {
   const CourseDetailScreen({super.key, required this.course});
 
@@ -11,7 +9,7 @@ class CourseDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(course.code)), // back arrow appears by itself
+      appBar: AppBar(title: Text(course.code)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -45,7 +43,7 @@ class CourseDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: () => Navigator.pop(context, true), // the "answer"
+            onPressed: () => Navigator.pop(context, true),
             icon: const Icon(Icons.delete),
             label: const Text('Remove course'),
           ),
