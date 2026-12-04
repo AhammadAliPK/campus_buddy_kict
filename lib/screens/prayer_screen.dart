@@ -126,57 +126,32 @@ class _PrayerScreenState extends State<PrayerScreen> {
             }
 
             final times = snapshot.data!;
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(
-                    '${times.gregorianDate}, Malaysia method',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    children: [
-                      for (final (name, time, icon) in rows)
-                        if (name == nextName)
-                          Card(
-                            margin: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer,
-                            child: ListTile(
-                              leading: Icon(icon),
-                              title: Text(name),
-                              trailing: Text(
-                                time,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                          )
-                        else
-                          ListTile(
-                            leading: Icon(icon),
-                            title: Text(name),
-                            trailing: Text(
-                              time,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
+            return RefreshIndicator(
+              onRefresh: () async {
+                _reload();
+                await _future;
+              },
+              child: ListView(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      '$times.gregorioanDate} , Malaysia method',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                           ),
+                  for (final (name, time, icon) in rows)
+                    ListTile(
+                      leading: Icon(icon),
+                      title: Text(name),
+                      trailing: Text(time, style: Theme.of(context).textTheme.titleLarge ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    ),
                     ],
                   ),
-                ),
-              ],
-            );
+                );
+              
+            
           }(),
         );
       },
