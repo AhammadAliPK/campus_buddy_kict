@@ -90,6 +90,45 @@ class _PrayerScreenState extends State<PrayerScreen> {
           }
           if (nextPrayer.isEmpty) nextPrayer = 'Fajr'; 
 
+                    return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future; // Wait for the data to come back
+            },
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                for (final (name, time, icon) in rows)
+                  Card(
+                    color: name == nextPrayer 
+                        ? Theme.of(context).colorScheme.primaryContainer 
+                        : null, 
+                    child: ListTile(
+                      leading: Icon(icon),
+                      title: Text(
+                        name,
+                        style: TextStyle(
+                          fontWeight: name == nextPrayer ? FontWeight.bold : null,
+                        ),
+                      ),
+                      trailing: Text(
+                        time,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+
           return Column(
             children: [
               Padding(
