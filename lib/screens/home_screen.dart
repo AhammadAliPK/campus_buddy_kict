@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -17,9 +18,11 @@ class HomeScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.share),
             onPressed: () => SharePlus.instance.share(
-            ShareParams(text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.'),
+              ShareParams(
+                text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.',
+              ),
             ),
-          )
+          ),
         ],
       ),
 
@@ -30,9 +33,16 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: Icon(Icons.wb_twilight),
               title: Text('Prayer times'),
-              subtitle: Text('Arrives in Week 8'),
+              subtitle: Text('Today in Kuala Lumpur'), // ¬ NEW
               trailing: Icon(Icons.chevron_right),
-              onTap: () => Navigator.pushNamed(context, '/prayer'),
+              onTap: () async {
+                // ¬ NEW
+                await Navigator.push<bool>(
+                  // ¬ NEW
+                  context, // ¬ NEW
+                  MaterialPageRoute(builder: (_) => PrayerScreen()), // ¬ NEW
+                ); // ¬ NEW
+              }, // ¬ NEW
             ),
           ),
           Card(
