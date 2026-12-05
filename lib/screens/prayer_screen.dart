@@ -69,7 +69,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
           final DateTime now = DateTime.now();
           var nextPrayer = '';
           for (final (name, time, _) in rows) {
-
             final prayerTime = DateTime(
               DateTime.now().year,
               DateTime.now().month,
@@ -80,7 +79,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
             if (now.isBefore(prayerTime)) {
               final difference = prayerTime.difference(now).inMinutes;
-              final differenceHour = (difference/60).floor();
+              final differenceHour = (difference / 60).floor();
               final differenceMin = difference - (differenceHour * 60);
               nextPrayer = '$name:$differenceHour h $differenceMin min';
               break;
@@ -88,36 +87,40 @@ class _PrayerScreenState extends State<PrayerScreen> {
             nextPrayer = 'Fajr:';
           }
 
-          return Column(
-            children: [
-              Text('${nextPrayer.split(':')[0]} in ${nextPrayer.split(':')[1]}'),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  '${times.gregorianDate} · Malaysia method',
-                  style: Theme.of(context).textTheme.titleMedium,
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload(); // fetch again — same as the n button
+              await _future; // spinner stays until data/error is back
+            },
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${nextPrayer.split(':')[0]} in ${nextPrayer.split(':')[1]}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final (name, time, icon) in rows)
-                      ListTile(
-                        leading: Icon(icon),
-                        title: Text(name),
-                        trailing: Text(
-                          time,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        tileColor: name == nextPrayer.split(':')[0]
-                            ? Colors.amber
-                            : Colors.white,
-                      ),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-            ],
+                for (final (name, time, icon) in rows)
+                  ListTile(
+                    leading: Icon(icon),
+                    title: Text(name),
+                    trailing: Text(
+                      time,
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    tileColor: name == nextPrayer.split(':')[0]? Colors.amber:Colors.white,
+                  ),
+              ],
+            ),
           );
         },
       ),

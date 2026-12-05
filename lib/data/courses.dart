@@ -11,6 +11,7 @@ const List<Course> sampleCourses = [
     Icons.engineering,
     // '10:00 - 11:30',
     // 'LT 1'
+    enrolled: true,
     ),
 
   Course(
@@ -21,6 +22,7 @@ const List<Course> sampleCourses = [
     Icons.phone_iphone,
     // '14:00 - 15:30',
     // 'LR 13'
+    enrolled: true,
     ),
 
   Course(
@@ -31,6 +33,7 @@ const List<Course> sampleCourses = [
     Icons.mosque,
     // '15:30 - 17:00',
     // 'LT 1'
+    enrolled: true,
     ),
 
   Course(
@@ -41,6 +44,7 @@ const List<Course> sampleCourses = [
     Icons.cases_rounded,
     // '10:00 - 11:30',
     // 'LT 1'
+    enrolled: true,
     ),
 
   Course(
@@ -51,5 +55,6 @@ const List<Course> sampleCourses = [
     Icons.summarize,
     // '8:00 - 10:00',
     // 'MPH KICT'
+    enrolled: true,
     ),
 ];

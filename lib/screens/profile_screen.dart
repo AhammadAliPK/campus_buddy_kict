@@ -8,17 +8,18 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-
-// Default displayed info
+  // Default displayed info
   String _nickname = 'Guest Student';
   String _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
   String _matric = '2023000000';
 
-// Allow displayed info editing
+  // Allow displayed info editing
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
-  final _matricCtrl =  TextEditingController();
+  final _matricCtrl = TextEditingController();
   bool _editing = false;
+  int _ringIndex = 0;
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
   @override
   void initState() {
@@ -39,13 +40,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _toggleEdit() {
     setState(() {
       if (_editing) {
-
         // Empty nickname
-        if(_nicknameCtrl.text.trim().isEmpty){
+        if (_nicknameCtrl.text.trim().isEmpty) {
           _nickname = 'Guest Student';
         }
         // Filled nickname
-        else{
+        else {
           _nickname = _nicknameCtrl.text.trim();
         }
 
@@ -89,15 +89,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/profile_pic.jpg',
-                  width: 96,
-                  height: 96,
-                  fit: BoxFit.cover,
+            GestureDetector(
+              onDoubleTap: () =>
+                  setState(() => _ringIndex = (_ringIndex + 1) % 3),
+              child: Center(
+                child: CircleAvatar(
+                  radius: 52,
+                  backgroundColor: _ringColors[_ringIndex],
+                  child: CircleAvatar(
+                    radius:48, 
+                    backgroundImage: AssetImage('assets/profile_pic.jpg',)
+                    ),
                 ),
-              )
+              ),
             ),
 
             const SizedBox(height: 12),
@@ -123,15 +127,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
 
-              const SizedBox(height : 12),
+              const SizedBox(height: 12),
               TextField(
                 controller: _matricCtrl,
-                maxLines : 1,
+                maxLines: 1,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
                   labelText: 'Matric No.',
-                  border : OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.numbers)
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.numbers),
                 ),
               ),
 
@@ -167,10 +171,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 _matric,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.black54)
-              )
-
-
+                style: const TextStyle(color: Colors.black54),
+              ),
             ],
           ],
         ),
