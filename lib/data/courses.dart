@@ -22,6 +22,7 @@ const List<Course> sampleCourses = [
     venue: 'ICT Teach Lab 13',
     time: '14:00',
     instructor: 'Dr. Ahammad',
+    enrolled: true,
   ),
   Course(
     code:'CSCI 4332',

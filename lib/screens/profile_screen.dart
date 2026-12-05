@@ -20,6 +20,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _editing = false;
 
+  // Week 9: Avatar ring colours
+  int _ringIndex = 0;
+
+  final _ringColors = [
+    Colors.teal,
+    Colors.amber,
+    Colors.purple,
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -68,12 +77,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const CircleAvatar(
-              radius: 48,
-              backgroundColor: Color.fromARGB(255, 234, 231, 231),
-              foregroundImage: AssetImage('assets/me.jpg'),
+            GestureDetector(
+              onDoubleTap: () {
+                setState(() {
+                  _ringIndex = (_ringIndex + 1) % 3;
+                });
+              },
+              child: CircleAvatar(
+                radius: 52,
+                backgroundColor: _ringColors[_ringIndex],
+                child: const CircleAvatar(
+                  radius: 48,
+                  backgroundColor: Color.fromARGB(255, 234, 231, 231),
+                  foregroundImage: AssetImage('assets/me.jpg'),
+                ),
               ),
+            ),
             const SizedBox(height: 12),
+
 
             if (_editing) ...[
               TextField(

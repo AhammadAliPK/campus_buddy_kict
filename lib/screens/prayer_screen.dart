@@ -194,75 +194,83 @@ class _PrayerScreenState extends State<PrayerScreen> {
           final hours = remainingMinutes ~/ 60;
           final minutes = remainingMinutes % 60;
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  '${times.gregorianDate} · Malaysia method',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
 
-              // Next prayer countdown
-              Padding(
-                padding: const EdgeInsets.only(
-                  bottom: 12,
-                  left: 12,
-                  right: 12,
-                ),
-                child: Text(
-                  nextPrayer != null
-                      ? '$nextPrayer in ${hours}h ${minutes}m'
-                      : 'All prayers for today have passed',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-              ),
-
-              // Prayer times list
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+              try {
+                await _future;
+              } catch (_) {
+                // FutureBuilder displays the error state.
+              }
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              children: [
+                // Date header
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  children: [
-                    for (final (name, time, icon) in rows)
-                      Card(
-                        color: name == nextPrayer
-                            ? Theme.of(context)
-                                .colorScheme
-                                .primaryContainer
-                            : null,
-                        child: ListTile(
-                          leading: Icon(icon),
-                          title: Text(name),
-                          subtitle: name == nextPrayer
-                              ? const Text('Next prayer')
-                              : null,
-                          trailing: Text(
-                            time,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                        ),
-                      ),
-                  ],
                 ),
-              ),
-            ],
+
+                // Next prayer countdown
+                Padding(
+                  padding: const EdgeInsets.only(
+                    bottom: 12,
+                    left: 12,
+                    right: 12,
+                  ),
+                  child: Text(
+                    nextPrayer != null
+                        ? '$nextPrayer in ${hours}h ${minutes}m'
+                        : 'All prayers for today have passed',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                ),
+
+                // Prayer times list
+                for (final (name, time, icon) in rows)
+                  Card(
+                    color: name == nextPrayer
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primaryContainer
+                        : null,
+                    child: ListTile(
+                      leading: Icon(icon),
+                      title: Text(name),
+                      subtitle: name == nextPrayer
+                          ? const Text('Next prayer')
+                          : null,
+                      trailing: Text(
+                        time,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleLarge
+                            ?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           );
+
                     },
           ),
         ),

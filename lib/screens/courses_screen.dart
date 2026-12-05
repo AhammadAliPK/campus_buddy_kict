@@ -40,9 +40,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
-  // Toggle enrollment status (Week 5)
-  
-
   // Remove a course with confirmation
   Future<void> _removeCourse(Course course) async {
     final confirm = await showDialog<bool>(
@@ -78,6 +75,118 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
+  // Week 9: Confirm swipe removal for enrolled courses
+  Future<bool> _confirmSwipeRemove(Course course) async {
+    if (!course.enrolled) {
+      return true;
+    }
+
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Remove enrolled course?'),
+            content: Text(
+              '${course.code} is enrolled — remove anyway?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, false);
+                },
+                child: const Text('Keep'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, true);
+                },
+                child: const Text('Remove'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  // Week 9: Swipe to remove with Undo
+  void _swipeRemoveCourse(Course course) {
+    final originalIndex = _courses.indexWhere(
+      (c) => c.code == course.code,
+    );
+
+    if (originalIndex == -1) return;
+
+    final removed = _courses[originalIndex];
+
+    setState(() {
+      _courses.removeAt(originalIndex);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${removed.code} removed'),
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () {
+            if (!mounted) return;
+
+            // Prevent duplicate courses when restoring
+            if (_courses.any(
+              (c) => c.code == removed.code,
+            )) {
+              return;
+            }
+
+            setState(() {
+              final restoreIndex = originalIndex
+                  .clamp(0, _courses.length)
+                  .toInt();
+
+              _courses.insert(restoreIndex, removed);
+            });
+          },
+        ),
+      ),
+    );
+  }
+
+
+    // Week 9: Long-press course menu
+    void _showCourseMenu(Course course) {
+      showModalBottomSheet(
+        context: context,
+        builder: (sheetContext) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.star),
+                title: const Text('Toggle favourite'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _toggleFavorite(course);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete),
+                title: const Text('Remove'),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+
+                  final confirmed =
+                      await _confirmSwipeRemove(course);
+
+                  if (!mounted || !confirmed) return;
+
+                  _swipeRemoveCourse(course);
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+
   // Week 6: Open the course detail page
   Future<void> _openCourseDetail(Course course) async {
     final result = await Navigator.push<CourseDetailResult>(
@@ -101,9 +210,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
-
-
-  // week6: clear Favourites
+  // Week 6: Clear Favourites
   Future<void> _clearAllFavorites() async {
     final confirmed = await Navigator.push<bool>(
       context,
@@ -124,7 +231,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
       }
     });
   }
-
 
   // Week 5: Add a new course
   Future<void> _addCourse() async {
@@ -180,12 +286,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
       appBar: AppBar(
         title: const Text('My Courses'),
         actions: [
-          // Clear favorite button
+          // Clear favourite button
           IconButton(
             icon: const Icon(Icons.delete_sweep_outlined),
             tooltip: 'Clear all favourites',
             onPressed: _clearAllFavorites,
           ),
+
           // Add course button
           IconButton(
             icon: const Icon(Icons.add),
@@ -348,66 +455,98 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         itemBuilder: (context, index) {
                           final course = shown[index];
 
-                          return ListTile(
-                            tileColor: index.isOdd
-                                ? Colors.black.withValues(
-                                    alpha: 0.03,
-                                  )
-                                : null,
+                          // Week 9: Swipe-remove is supported
+                          // in list view only.
+                          return Dismissible(
+                            key: ValueKey(course.code),
+                            direction:
+                                DismissDirection.endToStart,
 
-                            leading: CircleAvatar(
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer,
-                              child: Icon(
-                                course.enrolled
-                                    ? Icons.check_circle
-                                    : course.icon,
-                                color: course.enrolled
-                                    ? Colors.green
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .onPrimaryContainer,
+                            // Red background when swiping
+                            background: Container(
+                              color: Colors.red.shade400,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(
+                                right: 24,
+                              ),
+                              child: const Icon(
+                                Icons.delete,
+                                color: Colors.white,
                               ),
                             ),
 
-                            title: Text(
-                              '${course.code} - ${course.name}',
-                            ),
+                            // Confirm enrolled course removal
+                            confirmDismiss: (_) {
+                              return _confirmSwipeRemove(course);
+                            },
 
-                            subtitle: Text(
-                              '${course.day} ${course.time} '
-                              '· ${course.venue}\n'
-                              'Instructor: '
-                              '${course.instructor ?? 'TBA'}',
-                            ),
+                            // Remove course and show Undo
+                            onDismissed: (_) {
+                              _swipeRemoveCourse(course);
+                            },
 
-                            isThreeLine: true,
+                            // Existing course ListTile
+                            child: ListTile(
+                              tileColor: index.isOdd
+                                  ? Colors.black.withValues(
+                                      alpha: 0.03,
+                                    )
+                                  : null,
 
-                            // Favourite star
-                            trailing: IconButton(
-                              icon: Icon(
-                                course.isFavorite
-                                    ? Icons.star
-                                    : Icons.star_border,
-                                color: course.isFavorite
-                                    ? Colors.amber
-                                    : null,
+                              leading: CircleAvatar(
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer,
+                                child: Icon(
+                                  course.enrolled
+                                      ? Icons.check_circle
+                                      : course.icon,
+                                  color: course.enrolled
+                                      ? Colors.green
+                                      : Theme.of(context)
+                                          .colorScheme
+                                          .onPrimaryContainer,
+                                ),
                               ),
-                              onPressed: () {
-                                _toggleFavorite(course);
+
+                              title: Text(
+                                '${course.code} - ${course.name}',
+                              ),
+
+                              subtitle: Text(
+                                '${course.day} ${course.time} '
+                                '· ${course.venue}\n'
+                                'Instructor: '
+                                '${course.instructor ?? 'TBA'}',
+                              ),
+
+                              isThreeLine: true,
+
+                              // Favourite star
+                              trailing: IconButton(
+                                icon: Icon(
+                                  course.isFavorite
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  color: course.isFavorite
+                                      ? Colors.amber
+                                      : null,
+                                ),
+                                onPressed: () {
+                                  _toggleFavorite(course);
+                                },
+                              ),
+
+                              // Week 6: Open detail page
+                              onTap: () {
+                                _openCourseDetail(course);
+                              },
+
+                              // Week 5: Long press to remove
+                              onLongPress: () {
+                                _showCourseMenu(course);
                               },
                             ),
-
-                            // Week 6: Open detail page
-                            onTap: () {
-                              _openCourseDetail(course);
-                            },
-
-                            // Week 5: Long press to remove
-                            onLongPress: () {
-                              _removeCourse(course);
-                            },
                           );
                         },
                       ),
