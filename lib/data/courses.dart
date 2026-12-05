@@ -8,6 +8,7 @@ const List<Course> sampleCourses = [
     3,
     'Tuesday',
     Icons.phone_iphone,
+    enrolled: true,
     'ICT LR 13 LEVEL 2D', 
     'POYILIKANDIYIL AHAMMAD ALI'
   ),

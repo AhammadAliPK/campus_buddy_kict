@@ -25,6 +25,19 @@ class _PrayerScreenState extends State<PrayerScreen> {
   String _selectedCity = _cities.first;
   late Future<PrayerTimes> _future;
 
+  // tracks pinned prayer and display order
+  String? _pinnedPrayer;
+  final List<String> _rowOrder = [
+    'Imsak',
+    'Fajr',
+    'Sunrise',
+    'Dhuhr',
+    'Asr',
+    'Sunset',
+    'Maghrib',
+    'Isha',
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +66,18 @@ class _PrayerScreenState extends State<PrayerScreen> {
     await _prefs.setString(_cityKey, newCity);
   }
 
+  // move swiped prayer to index 0
+  void _pinPrayer(String name) {
+    setState(() {
+      _rowOrder.remove(name);
+      _rowOrder.insert(0, name);
+      _pinnedPrayer = name;
+    });
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text('$name pinned to top')));
+  }
+
   int? _toMinutes(String time) {
     final parts = time.split(':');
     if (parts.length < 2) return null;
@@ -71,7 +96,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
         String? nextCountdown;
         List<(String, String, IconData)> rows = [];
 
-        // Step 7 & 8: Compute next prayer + countdown once data is ready
+        // Compute next prayer + countdown once data is ready
         if (snapshot.connectionState == ConnectionState.done &&
             !snapshot.hasError &&
             snapshot.hasData) {
@@ -110,6 +135,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
             }
           }
         }
+
+        // Reorder rows for display without affecting chronological next-prayer math
+        final orderedRows = [
+          for (final key in _rowOrder) ...rows.where((row) => row.$1 == key),
+        ];
+
         return Scaffold(
           appBar: AppBar(
             title: Column(
@@ -180,50 +211,108 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     }
 
                     final times = snapshot.data!;
-                    return Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Text(
-                            '${times.gregorianDate} · Malaysia method',
-                            style: Theme.of(context).textTheme.titleMedium,
+                    return RefreshIndicator(
+                      onRefresh: () async {
+                        _reload(); // fetch again — same as the ■ button
+                        await _future; // spinner stays until data/error is back
+                      },
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              '${times.gregorianDate} · Malaysia method',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
-                        ),
-                        Expanded(
-                          child: ListView(
-                            children: [
-                              ...rows.map((row) {
-                                final (name, time, icon) = row;
-                                final tile = ListTile(
-                                  leading: Icon(icon),
-                                  title: Text(name),
-                                  trailing: Text(
-                                    time,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(fontWeight: FontWeight.bold),
-                                  ),
-                                );
-
-                                if (name == nextName) {
-                                  return Card(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primaryContainer,
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 4,
+                          for (final (name, time, icon) in orderedRows)
+                            Dismissible(
+                              key: ValueKey(name),
+                              direction: DismissDirection.startToEnd,
+                              background: Container(
+                                color: Colors.teal.shade400,
+                                alignment: Alignment.centerLeft,
+                                padding: const EdgeInsets.only(left: 24),
+                                child: const Row(
+                                  children: [
+                                    Icon(Icons.push_pin, color: Colors.white),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'Pin',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
-                                    child: tile,
-                                  );
-                                }
-                                return tile;
-                              }),
-                            ],
-                          ),
-                        ),
-                      ],
+                                  ],
+                                ),
+                              ),
+                              confirmDismiss: (_) async {
+                                _pinPrayer(name);
+                                return false; // keep row in list; it moves to index 0
+                              },
+                              child: name == nextName
+                                  ? Card(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primaryContainer,
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 4,
+                                      ),
+                                      child: ListTile(
+                                        leading: Icon(icon),
+                                        title: Row(
+                                          children: [
+                                            Text(name),
+                                            if (name == _pinnedPrayer) ...[
+                                              const SizedBox(width: 6),
+                                              const Icon(
+                                                Icons.push_pin,
+                                                size: 16,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        trailing: Text(
+                                          time,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleLarge
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ),
+                                    )
+                                  : ListTile(
+                                      leading: Icon(icon),
+                                      title: Row(
+                                        children: [
+                                          Text(name),
+                                          if (name == _pinnedPrayer) ...[
+                                            const SizedBox(width: 6),
+                                            const Icon(
+                                              Icons.push_pin,
+                                              size: 16,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      trailing: Text(
+                                        time,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                                    ),
+                            ),
+                        ],
+                      ),
                     );
                   },
                 ),
