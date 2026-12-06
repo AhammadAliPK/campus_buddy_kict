@@ -238,7 +238,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   )
                 : shown.isEmpty
                 ? const Center(child: Text('No classes! Alhamdulillah :)'))
-                : ListView.builder(
+                : ReorderableListView.builder(
+                    buildDefaultDragHandles: false,
+                    onReorderItem: (oldIndex, newIndex) {
+                      if (oldIndex == newIndex) return;
+                      // Move visible courses without shifting hidden favourites-filter rows.
+                      final visible = shown.map((entry) => entry.value).toList();
+                      final moved = visible.removeAt(oldIndex);
+                      visible.insert(newIndex, moved);
+                      setState(() {
+                        for (var i = 0; i < visible.length; i++) {
+                          _courses[shown[i].key] = visible[i];
+                        }
+                      });
+                    },
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: shown.length,
                     itemBuilder: (context, index) {
@@ -286,12 +299,27 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               Text(course.instructor ?? 'TBA'),
                             ],
                           ),
-                          trailing: IconButton(
-                            icon: Icon(
-                              course.isFavorite ? Icons.star : Icons.star_border,
-                              color: course.isFavorite ? Colors.amber : null,
-                            ),
-                            onPressed: () => _toggleFavorite(courseIndex),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(
+                                  course.isFavorite ? Icons.star : Icons.star_border,
+                                  color: course.isFavorite ? Colors.amber : null,
+                                ),
+                                onPressed: () => _toggleFavorite(courseIndex),
+                              ),
+                              ReorderableDelayedDragStartListener(
+                                index: index,
+                                child: Semantics(
+                                  label: 'Hold and drag to reorder',
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(8),
+                                    child: Icon(Icons.drag_handle),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           onTap: () async {
                             final selectedCourse = course;
