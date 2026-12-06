@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:campus_buddy_kict/screens/prayer_times_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -50,21 +49,6 @@ class HomeScreen extends StatelessWidget {
     },
   ),
 ),
-
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.link),
-              title: const Text('Campus links'),
-              subtitle: const Text('Arrives in Week 7'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const LinksScreen()),
-                );
-              },
-            ),
-          ),
 
           Card(
             child: ListTile(

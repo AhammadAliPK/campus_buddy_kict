@@ -37,13 +37,30 @@ const _links = [
     Icons.computer,
     'https://www.iium.edu.my/kict',
   ),
+  LinkItem(
+  'CELPAD',
+  'Centre for Languages and Pre-University Academic Development',
+  Icons.language,
+  'https://centre.iium.edu.my/celpad/',
+),
 ];
 
-class LinksScreen extends StatelessWidget {
+class LinksScreen extends StatefulWidget {
   const LinksScreen({super.key});
 
-  Future<void> _open(BuildContext context, String uri) async {
-    final ok = await LinkOpener.open(uri);
+  @override
+  State<LinksScreen> createState() => _LinksScreenState();
+}
+
+class _LinksScreenState extends State<LinksScreen> {
+  bool _openInApp = false;
+
+  Future<void> _open(
+  BuildContext context,
+  String uri, {
+  bool inApp = false,
+}) async {
+  final ok = await LinkOpener.open(uri, inApp: inApp);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Cannot open $uri on this device')),
@@ -54,11 +71,12 @@ class LinksScreen extends StatelessWidget {
   void _callHotline(BuildContext context) =>
       _open(context, 'tel:+60361964000');
 
-  void _emailAdvisor(BuildContext context) => _open(
-        context,
-        'mailto:advisor@iium.edu.my?subject=Advising%20session'
-        '&body=Assalamualaikum%2C%20I%20would%20like%20to%20book%20a%20slot.',
-      );
+void _emailAdvisor(BuildContext context) => _open(
+  context,
+  'mailto:siti_asma@iium.edu.my?subject=Advising%20session'
+  '&body=Assalamualaikum%2C%20I%20would%20like%20to%20book%20a%20slot.'
+  '%0A%0AMatric%20number%3A%202317891',
+);
 
   void _openMap(BuildContext context) => _open(
         context,
@@ -67,6 +85,14 @@ class LinksScreen extends StatelessWidget {
             : 'https://maps.apple.com/?q=IIUM+Gombak+Campus'
                 '&ll=3.0717,101.7182',
       );
+
+  void _openKuantanMap(BuildContext context) => _open(
+      context,
+      Platform.isAndroid
+          ? 'geo:3.843328276630697,103.30365245318998?q=IIUM+Kuantan+Campus'
+          : 'https://maps.apple.com/?q=IIUM+Kuantan+Campus'
+              '&ll=3.843328276630697,103.30365245318998',
+    );
 
   void _share(BuildContext context) => SharePlus.instance.share(
         ShareParams(
@@ -81,13 +107,27 @@ class LinksScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          SwitchListTile(
+  title: const Text('Open in-app'),
+  subtitle: const Text('Open websites inside Campus Buddy'),
+  value: _openInApp,
+  onChanged: (value) {
+    setState(() {
+      _openInApp = value;
+    });
+  },
+),
           ..._links.map((l) => Card(
                 child: ListTile(
                   leading: Icon(l.icon),
                   title: Text(l.title),
                   subtitle: Text(l.subtitle),
                   trailing: const Icon(Icons.open_in_new),
-                  onTap: () => _open(context, l.uri),
+                  onTap: () => _open(
+                    context,
+                    l.uri,
+                    inApp: _openInApp,
+                    ),
                 ),
               )),
           const Divider(),
@@ -96,6 +136,12 @@ class LinksScreen extends StatelessWidget {
             title: const Text('Campus map'),
             subtitle: const Text('IIUM Gombak on Google Maps'),
             onTap: () => _openMap(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.map),
+            title: const Text('Kuantan campus map'),
+            subtitle: const Text('IIUM Kuantan on Google Maps'),
+            onTap: () => _openKuantanMap(context),
           ),
           ListTile(
             leading: const Icon(Icons.phone),
