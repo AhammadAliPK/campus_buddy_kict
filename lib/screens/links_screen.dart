@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:campus_buddy_kict/services/link_opener.dart';
 import 'package:campus_buddy_kict/services/app_share.dart';
 
@@ -19,34 +20,59 @@ const _links = [
       'https://division.iium.edu.my/lib'),
   LinkItem('KICT', 'Kuliyyah of ICT', Icons.computer,
       'https://www.iium.edu.my/kict'),
+  // Homework 1: CELPAD
+  LinkItem('CELPAD', 'Centre for Languages & Pre-University',
+      Icons.translate, 'https://centre.iium.edu.my/celpad'),
 ];
 
-class LinksScreen extends StatelessWidget {
+// Homework 3: personal advising mail
+const _advisorEmail = 'advisor@iium.edu.my'; // ← put your advisor's address
+const _matric = '2318982';
+
+class LinksScreen extends StatefulWidget {
   const LinksScreen({super.key});
 
-  Future<void> _open(BuildContext context, String uri) async {
-    final ok = await LinkOpener.open(uri);
-    if (!ok && context.mounted) {
+  @override
+  State<LinksScreen> createState() => _LinksScreenState();
+}
+
+class _LinksScreenState extends State<LinksScreen> {
+  // Homework 2: screen state only, nothing saved yet
+  bool _openInApp = false;
+
+  Future<void> _open(String uri,
+      {LaunchMode mode = LaunchMode.externalApplication}) async {
+    final ok = await LinkOpener.open(uri, mode: mode);
+    if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Cannot open $uri on this device')),
       );
     }
   }
 
-  void _callHotline(BuildContext context) =>
-      _open(context, 'tel:+60361964000');
+  // Websites follow the switch; map, phone and mail always open their apps.
+  void _openWebsite(String uri) => _open(uri,
+      mode: _openInApp
+          ? LaunchMode.inAppBrowserView
+          : LaunchMode.externalApplication);
 
-  void _emailAdvisor(BuildContext context) => _open(
-      context,
-      'mailto:advisor@iium.edu.my?subject=Advising%20session'
-      '&body=Assalamualaikum%2C%20I%20would%20like%20to%20book%20a%20slot.');
+  void _callHotline() => _open('tel:+60361964000');
 
-  void _openMap(BuildContext context) => _open(
-      context,
-      Platform.isAndroid
-          ? 'geo:3.0717,101.7182?q=IIUM+Gombak+Campus'
-          : 'https://maps.apple.com/?q=IIUM+Gombak+Campus'
-              '&ll=3.0717,101.7182');
+  // Homework 3: spaces = %20, comma = %2C, opening bracket = %28, closing = %29
+  void _emailAdvisor() => _open(
+      'mailto:$_advisorEmail?subject=Advising%20session'
+      '&body=Assalamualaikum%2C%20I%20am%20a%20student%20'
+      '%28matric%20no.%20$_matric%29%20and%20I%20would%20like%20to%20'
+      'book%20an%20advising%20slot.');
+
+  void _openGombakMap() => _open(Platform.isAndroid
+      ? 'geo:3.0717,101.7182?q=IIUM+Gombak+Campus'
+      : 'https://maps.apple.com/?q=IIUM+Gombak+Campus&ll=3.0717,101.7182');
+
+  // Homework 1: Kuantan campus (Bandar Indera Mahkota)
+  void _openKuantanMap() => _open(Platform.isAndroid
+      ? 'geo:3.8435,103.3037?q=IIUM+Kuantan+Campus+Indera+Mahkota'
+      : 'https://maps.apple.com/?q=IIUM+Kuantan+Campus&ll=3.8435,103.3037');
 
   @override
   Widget build(BuildContext context) {
@@ -55,33 +81,49 @@ class LinksScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          // Homework 2: the switch at the top
+          SwitchListTile(
+            secondary: const Icon(Icons.open_in_browser),
+            title: const Text('Open in-app'),
+            subtitle: Text(_openInApp
+                ? 'Websites open inside Campus Buddy'
+                : 'Websites open in your browser'),
+            value: _openInApp,
+            onChanged: (v) => setState(() => _openInApp = v),
+          ),
           ..._links.map((l) => Card(
                 child: ListTile(
                   leading: Icon(l.icon),
                   title: Text(l.title),
                   subtitle: Text(l.subtitle),
                   trailing: const Icon(Icons.open_in_new),
-                  onTap: () => _open(context, l.uri),
+                  onTap: () => _openWebsite(l.uri),
                 ),
               )),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.map),
-            title: const Text('Campus map'),
-            subtitle: const Text('IIUM Gombak on Google Maps'),
-            onTap: () => _openMap(context),
+            title: const Text('Campus map: Gombak'),
+            subtitle: const Text('IIUM Gombak on the maps app'),
+            onTap: _openGombakMap,
+          ),
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('Campus map: Kuantan'),
+            subtitle: const Text('IIUM Kuantan, Bandar Indera Mahkota'),
+            onTap: _openKuantanMap,
           ),
           ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
             subtitle: const Text('+60 3-6196 4000'),
-            onTap: () => _callHotline(context),
+            onTap: _callHotline,
           ),
           ListTile(
             leading: const Icon(Icons.mail),
             title: const Text('Email academic advisor'),
-            subtitle: const Text('Prefilled subject & body'),
-            onTap: () => _emailAdvisor(context),
+            subtitle: const Text('Prefilled subject & body with my matric'),
+            onTap: _emailAdvisor,
           ),
           const Divider(),
           ListTile(
