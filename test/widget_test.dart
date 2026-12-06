@@ -34,6 +34,11 @@ void main() {
     expect(find.text('KICT'), findsOneWidget);
     expect(find.text('Campus map'), findsOneWidget);
     expect(find.text('Call university hotline'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Email academic advisor'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Email academic advisor'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Share Campus Buddy KICT'),

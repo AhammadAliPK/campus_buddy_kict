@@ -15,6 +15,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
   bool _editing = false;
+  int _ringIndex = 0;
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+
   @override
   void initState() {
     super.initState();
@@ -63,13 +66,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-              child: SizedBox(
-                width: 96,
-                height: 96,
-                child: ClipOval(
-                  child: Image.asset(
-                    'assets/zheng he.png',
-                    fit: BoxFit.cover,
+              child: GestureDetector(
+                key: const ValueKey('profile-avatar'),
+                onDoubleTap: () => setState(
+                  () => _ringIndex = (_ringIndex + 1) % _ringColors.length,
+                ),
+                child: CircleAvatar(
+                  radius: 52,
+                  backgroundColor: _ringColors[_ringIndex],
+                  child: CircleAvatar(
+                    radius: 48,
+                    backgroundImage: const AssetImage('assets/zheng he.png'),
                   ),
                 ),
               ),

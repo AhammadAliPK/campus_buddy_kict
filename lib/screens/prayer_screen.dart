@@ -3,7 +3,9 @@ import 'package:campus_buddy_kict/services/prayer_service.dart';
 import 'package:flutter/material.dart';
 
 class PrayerScreen extends StatefulWidget {
-  const PrayerScreen({super.key});
+  const PrayerScreen({super.key, this.loadPrayerTimes});
+
+  final Future<PrayerTimes> Function()? loadPrayerTimes;
 
   @override
   State<PrayerScreen> createState() => _PrayerScreenState();
@@ -16,12 +18,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes();
+    _future = _fetchPrayerTimes();
   }
+
+  Future<PrayerTimes> _fetchPrayerTimes() =>
+      widget.loadPrayerTimes?.call() ?? _service.fetchKlTimes();
 
   void _reload() {
     setState(() {
-      _future = _service.fetchKlTimes();
+      _future = _fetchPrayerTimes();
     });
   }
 
@@ -103,39 +108,39 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ];
           final nextPrayerIndex = _nextPrayerIndex(rows);
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  '${times.gregorianDate} · Malaysia method',
-                  style: Theme.of(context).textTheme.titleMedium,
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (var index = 0; index < rows.length; index++)
-                      Card(
-                        color: index == nextPrayerIndex
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : null,
-                        child: ListTile(
-                          leading: Icon(rows[index].$3),
-                          title: Text(rows[index].$1),
-                          trailing: Text(
-                            rows[index].$2,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
+                for (var index = 0; index < rows.length; index++)
+                  Card(
+                    color: index == nextPrayerIndex
+                        ? Theme.of(context).colorScheme.primaryContainer
+                        : null,
+                    child: ListTile(
+                      leading: Icon(rows[index].$3),
+                      title: Text(rows[index].$1),
+                      trailing: Text(
+                        rows[index].$2,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                  ],
-                ),
-              ),
-            ],
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),
