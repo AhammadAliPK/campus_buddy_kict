@@ -179,24 +179,31 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 }
                 final times = snapshot.data!;
                 final next = _nextPrayer(times);
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        '${times.gregorianDate} · Malaysia method',
-                        style: Theme.of(context).textTheme.titleMedium,
+                // ← CHANGED (Week 9 Step 1): Column + Expanded are gone, the
+                // header moved inside the ListView, all wrapped in a
+                // RefreshIndicator so pulling anywhere on the list refreshes
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _reload(); // fetch again — same as the ⟳ button
+                    await _future; // spinner stays until data/error is back
+                  },
+                  child: ListView(
+                    // lets you pull even when the rows don't fill the screen
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          '${times.gregorianDate} · Malaysia method',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final (name, time, icon) in _rows(times))
-                            _prayerRow(name, time, icon, isNext: name == next),
-                        ],
-                      ),
-                    ),
-                  ],
+                      // the lab's plain ListTile, kept as _prayerRow so the
+                      // Week 8 "next prayer" highlight still works
+                      for (final (name, time, icon) in _rows(times))
+                        _prayerRow(name, time, icon, isNext: name == next),
+                    ],
+                  ),
                 );
               },
             ),

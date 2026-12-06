@@ -13,6 +13,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
   bool _editing = false;
+  int _ringIndex = 0; // ← NEW (Week 9 Step 5)
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple]; // ← NEW
+
   @override
   void initState() {
     super.initState();
@@ -56,9 +59,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const CircleAvatar(
-              radius: 48,
-              backgroundImage: AssetImage('assets/me.jpg'),
+            // ← CHANGED (Week 9 Step 5): double-tap cycles the ring colour
+            GestureDetector(
+              onDoubleTap: () =>
+                  setState(() => _ringIndex = (_ringIndex + 1) % 3),
+              child: Center(
+                // Center: the Column stretches its children, so without it
+                // the whole row (not just the circle) would catch taps
+                child: CircleAvatar(
+                  radius: 52,
+                  backgroundColor: _ringColors[_ringIndex], // the ring
+                  child: const CircleAvatar(
+                    radius: 48,
+                    backgroundImage: AssetImage('assets/me.jpg'),
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             if (_editing) ...[

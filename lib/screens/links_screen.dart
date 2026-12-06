@@ -132,6 +132,18 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _openMap('IIUM Gombak Campus', '3.0717,101.7182'),
           ),
           ListTile(
+            // ← NEW (Week 9 Step 8): a picture of the map, works offline
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            subtitle: const Text('Pinch to zoom, drag with two fingers'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
             // ← NEW (homework 1)
             leading: const Icon(Icons.map_outlined),
             title: const Text('Campus map — Kuantan'),
@@ -157,6 +169,51 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: shareApp,
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ← NEW (Week 9 Step 8). Stateful only for the bonus "reset zoom" button.
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  // Bonus: a new key makes Flutter throw the old viewer away and build a
+  // fresh one, so the zoom/pan goes back to the start. UniqueKey() is
+  // "a new Key()" — plain Key() needs a string and would be the same key.
+  Key _viewerKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        key: _viewerKey,
+        maxScale: 5,
+        child: Center(
+          child: Image.asset(
+            'assets/campus_map.png',
+            // shown instead of a red error if the picture isn't there yet
+            errorBuilder: (context, error, stack) => const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'No map yet — save a screenshot as assets/campus_map.png, '
+                'then stop the app and flutter run again.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ),
+      ),
+      floatingActionButton: FilledButton.icon(
+        onPressed: () => setState(() => _viewerKey = UniqueKey()),
+        icon: const Icon(Icons.zoom_out_map),
+        label: const Text('Reset zoom'),
       ),
     );
   }

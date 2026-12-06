@@ -12,6 +12,7 @@ const List<Course> sampleCourses = [
     '14:00–15:30',
     'LR13',
     Icons.phone_iphone,
+    enrolled: true, // ← NEW (Week 9 Step 3): to test the confirm dialog
   ),
   Course(
     'CSCI 4343',
