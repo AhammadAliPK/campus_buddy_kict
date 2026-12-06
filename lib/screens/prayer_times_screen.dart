@@ -26,6 +26,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   bool _restoringCity = true;
   bool _savingCity = false;
 
+  bool _keepRowsWhileLoading = false;
   late Future<PrayerTimes> _future;
   Timer? _clockTimer;
 
@@ -83,6 +84,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     setState(() {
       _selectedCity = city;
       _savingCity = true;
+      _keepRowsWhileLoading = false;
       _future = _service.fetchTimes(city: city);
     });
 
@@ -107,12 +109,20 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     }
   }
 
-  void _reload() {
+  Future<void> _reload({bool keepRows = false}) async {
     if (_restoringCity) return;
-
+    final request = _service.fetchTimes(city: _selectedCity);
     setState(() {
-      _future = _service.fetchTimes(city: _selectedCity);
+      _keepRowsWhileLoading = keepRows;
+      _future = request;
     });
+
+    try {
+      await request;
+    } catch (error) {
+      // FutureBuilder shows the error and Retry button for this request.
+      debugPrint('Prayer time refresh failed: $error');
+    }
   }
 
   DateTime? _timeToday(String value, DateTime now) {
@@ -186,54 +196,52 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         ? '$nextPrayer in ${_countdown(nextTime, now)}'
         : 'All prayers for today have passed.';
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Column(
-            children: [
-              Text(
-                countdownText,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colours.primary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '${times.gregorianDate} · $_selectedCity',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ],
-          ),
-        ),
-        const Divider(),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              for (final (name, time, icon) in rows)
-                Card(
-                  color: name == nextPrayer ? colours.primaryContainer : null,
-                  child: ListTile(
-                    leading: Icon(icon),
-                    title: Text(name),
-                    subtitle: name == nextPrayer
-                        ? const Text('Next prayer')
-                        : null,
-                    trailing: Text(
-                      time,
-                      style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
+    return RefreshIndicator(
+      onRefresh: () => _reload(keepRows: true),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(12),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(
+              children: [
+                Text(
+                  countdownText,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: colours.primary,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-            ],
+                const SizedBox(height: 6),
+                Text(
+                  '${times.gregorianDate} · $_selectedCity',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+          const Divider(),
+          for (final (name, time, icon) in rows)
+            Card(
+              color: name == nextPrayer ? colours.primaryContainer : null,
+              child: ListTile(
+                leading: Icon(icon),
+                title: Text(name),
+                subtitle: name == nextPrayer
+                    ? const Text('Next prayer')
+                    : null,
+                trailing: Text(
+                  time,
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -314,7 +322,8 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
             child: FutureBuilder<PrayerTimes>(
               future: _future,
               builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
+                if (snapshot.connectionState != ConnectionState.done &&
+                    !(_keepRowsWhileLoading && snapshot.hasData)) {
                   return const Center(child: CircularProgressIndicator());
                 }
 

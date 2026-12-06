@@ -170,6 +170,14 @@ class _CampusLinksScreenState extends State<CampusLinksScreen> {
             onTap: _openGombakMap,
           ),
           ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const MapViewerScreen()),
+            ),
+          ),
+          ListTile(
             leading: const Icon(Icons.map),
             title: const Text('Kuantan campus map'),
             subtitle: const Text('Find IIUM Kuantan Campus'),
@@ -194,6 +202,21 @@ class _CampusLinksScreenState extends State<CampusLinksScreen> {
             onTap: _share,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatelessWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
       ),
     );
   }
