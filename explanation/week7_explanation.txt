@@ -1,0 +1,4 @@
+When the emulator was set to Airplane mode, all four website links opened Chrome but displayed the offline dinosaur page because the internet connection was unavailable. 
+The map application and Gmail opened, but the map could not load and Gmail could not prepare the email draft properly while offline. 
+The dialer opened successfully because it is a device application that can be launched without an internet connection. 
+The app could check internet connectivity in the `LinksScreen` before displaying or allowing users to open the website links.

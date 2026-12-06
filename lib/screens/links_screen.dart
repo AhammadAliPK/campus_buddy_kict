@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/services/link_opener.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 // Model for each campus link
 class LinkItem {
@@ -39,14 +40,32 @@ const _links = [
     Icons.computer,
     'https://www.iium.edu.my/kict',
   ),
+  LinkItem(
+    'CELPAD',
+    'Centre for Languages & Pre-University Academic Development',
+    Icons.language,
+    'https://centre.iium.edu.my/celpad/',
+  ),
 ];
 
-class LinksScreen extends StatelessWidget {
+class LinksScreen extends StatefulWidget {
   const LinksScreen({super.key});
+
+  @override
+  State<LinksScreen> createState() => _LinksScreenState();
+}
+
+class _LinksScreenState extends State<LinksScreen> {
+  bool _openInApp = false;
 
   // Open a URI and show a message if it fails
   Future<void> _open(BuildContext context, String uri) async {
-    final ok = await LinkOpener.open(uri);
+    final ok = await LinkOpener.open(
+      uri,
+      mode: _openInApp
+          ? LaunchMode.inAppBrowserView
+          : LaunchMode.externalApplication,
+    );
 
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -60,12 +79,14 @@ class LinksScreen extends StatelessWidget {
     _open(context, 'tel:+60361964000');
   }
 
+  // Open email app with personalized subject and body
   // Open email app with prefilled subject and body
   void _emailAdvisor(BuildContext context) {
-    _open(
-      context,
-      'mailto:advisor@iium.edu.my?subject=Advising%20session'
-      '&body=Assalamualaikum%2C%20I%20would%20like%20to%20book%20a%20slot.',
+    LinkOpener.open(
+      'mailto:nadhrah@iium.edu.my?subject=Advising%20session'
+      '&body=Assalamualaikum%2C%20I%20would%20like%20to%20book%20a%20slot.'
+      '%20My%20matric%20number%20is%202315926.',
+      mode: LaunchMode.externalApplication,
     );
   }
 
@@ -77,6 +98,17 @@ class LinksScreen extends StatelessWidget {
           ? 'geo:3.0717,101.7182?q=IIUM+Gombak+Campus'
           : 'https://maps.apple.com/?q=IIUM+Gombak+Campus'
                 '&ll=3.0717,101.7182',
+    );
+  }
+
+  // Open Kuantan campus location
+  void _openKuantanMap(BuildContext context) {
+    _open(
+      context,
+      Platform.isAndroid
+          ? 'geo:3.84618,103.30821?q=IIUM+Kuantan+Campus'
+          : 'https://maps.apple.com/?q=IIUM+Kuantan+Campus'
+                '&ll=3.84618,103.30821',
     );
   }
 
@@ -94,6 +126,21 @@ class LinksScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          // Open website links in-app or externally
+          SwitchListTile(
+            title: const Text('Open in-app'),
+            subtitle: Text(
+              _openInApp
+                  ? 'Websites open inside Campus Buddy'
+                  : 'Websites open in external browser',
+            ),
+            value: _openInApp,
+            onChanged: (value) {
+              setState(() {
+                _openInApp = value;
+              });
+            },
+          ),
           // Campus websites
           ..._links.map(
             (link) => Card(
@@ -115,6 +162,14 @@ class LinksScreen extends StatelessWidget {
             title: const Text('Campus map'),
             subtitle: const Text('IIUM Gombak on Google Maps'),
             onTap: () => _openMap(context),
+          ),
+
+          // Kuantan campus map
+          ListTile(
+            leading: const Icon(Icons.location_on),
+            title: const Text('Kuantan campus map'),
+            subtitle: const Text('IIUM Kuantan on Maps'),
+            onTap: () => _openKuantanMap(context),
           ),
 
           // University hotline
