@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:campus_buddy_kict/screens/links_screen.dart';
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -36,15 +36,15 @@ class HomeScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           Card(
-            child: ListTile(
-    leading: const Icon(Icons.link),
-    title: const Text('Campus links'),
-    subtitle: const Text('Websites, map, call, email, share'),
-    trailing: const Icon(Icons.chevron_right),
+  child: ListTile(
+    leading: Icon(Icons.wb_twilight),
+    title: Text('Prayer times'),
+    subtitle: Text('Today in Kuala Lumpur'),
+    trailing: Icon(Icons.chevron_right),
     onTap: () async {
       await Navigator.push<bool>(
         context,
-        MaterialPageRoute(builder: (_) => LinksScreen()),
+        MaterialPageRoute(builder: (_) => PrayerScreen()),
       );
     },
   ),
