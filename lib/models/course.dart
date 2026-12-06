@@ -8,6 +8,7 @@ class Course {
   final String day;
   final IconData icon;
   final bool isFavorite;
+  final bool enrolled;
 
   const Course(
     this.code,
@@ -15,12 +16,14 @@ class Course {
     this.creditHours,
     this.day,
     this.icon, {
-      this.isFavorite = false,
-    }
-  );
+    this.isFavorite = false,
+    this.enrolled = false,
+  });
 
-  Course copyWith({ bool? isFavorite }) {
-   
+  Course copyWith({
+    bool? isFavorite,
+    bool? enrolled,
+  }) {
     return Course(
       code,
       name,
@@ -28,6 +31,7 @@ class Course {
       day,
       icon,
       isFavorite: isFavorite ?? this.isFavorite,
+      enrolled: enrolled ?? this.enrolled,
     );
   }
 }

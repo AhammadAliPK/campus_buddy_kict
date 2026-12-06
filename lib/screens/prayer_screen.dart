@@ -21,17 +21,25 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   String _selectedCity = 'Kuala Lumpur';
 
+  // Assignment 7: Pinned prayer for today
+  String? _pinnedPrayer;
+  DateTime? _pinnedDate;
+
   @override
   void initState() {
     super.initState();
 
-    // Retrieve previously selected city
     _loadSavedCity();
 
-    // Update countdown every minute
     _timer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) {
-        setState(() {});
+        setState(() {
+          if (_pinnedDate != null &&
+              !DateUtils.isSameDay(_pinnedDate, DateTime.now())) {
+            _pinnedPrayer = null;
+            _pinnedDate = null;
+          }
+        });
       }
     });
   }
@@ -80,6 +88,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
     });
   }
 
+  // Week 9: Pull-to-refresh
+  Future<void> _refresh() async {
+    _reload();
+
+    try {
+      await _future;
+    } catch (_) {
+      // FutureBuilder handles the error.
+    }
+  }
+
   void _changeCity(String? city) {
     if (city == null || city == _selectedCity) return;
 
@@ -89,6 +108,33 @@ class _PrayerScreenState extends State<PrayerScreen> {
     });
 
     _saveCity(city);
+  }
+
+  // Assignment 7: Pin or unpin a prayer
+  void _togglePin(String name) {
+    final alreadyPinned =
+        _pinnedPrayer == name &&
+        DateUtils.isSameDay(_pinnedDate, DateTime.now());
+
+    setState(() {
+      if (alreadyPinned) {
+        _pinnedPrayer = null;
+        _pinnedDate = null;
+      } else {
+        _pinnedPrayer = name;
+        _pinnedDate = DateTime.now();
+      }
+    });
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          alreadyPinned ? '$name unpinned' : '$name pinned for today',
+        ),
+      ),
+    );
   }
 
   int? _toMinutes(String time) {
@@ -190,7 +236,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   child: FutureBuilder<PrayerTimes>(
                     future: _future,
                     builder: (context, snapshot) {
-                      if (snapshot.connectionState != ConnectionState.done) {
+                      if (snapshot.connectionState != ConnectionState.done &&
+                          !snapshot.hasData) {
                         return const Center(child: CircularProgressIndicator());
                       }
 
@@ -220,6 +267,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
                       final now = DateTime.now();
                       final nextPrayer = _nextPrayer(times, now);
 
+                      final activePin = DateUtils.isSameDay(_pinnedDate, now)
+                          ? _pinnedPrayer
+                          : null;
+
                       final rows = [
                         ('Imsak', times.imsak, Icons.access_time),
                         ('Fajr', times.fajr, Icons.nightlight),
@@ -231,49 +282,126 @@ class _PrayerScreenState extends State<PrayerScreen> {
                         ('Isha', times.isha, Icons.dark_mode),
                       ];
 
-                      return Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Text(
-                              _selectedCity,
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          ),
+                      // Assignment 7: Move pinned row to top
+                      if (activePin != null) {
+                        final pinnedIndex = rows.indexWhere(
+                          (row) => row.$1 == activePin,
+                        );
 
-                          Text(
-                            '${times.gregorianDate} · AlAdhan API',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
+                        if (pinnedIndex != -1) {
+                          final pinnedRow = rows.removeAt(pinnedIndex);
 
-                          if (nextPrayer == null)
-                            const Padding(
-                              padding: EdgeInsets.all(12),
+                          rows.insert(0, pinnedRow);
+                        }
+                      }
+
+                      // Week 9: Pull-to-refresh
+                      return RefreshIndicator(
+                        onRefresh: _refresh,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(8),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(8),
                               child: Text(
-                                'No more prayers scheduled for today.',
+                                _selectedCity,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleLarge,
                               ),
                             ),
 
-                          Expanded(
-                            child: ListView(
-                              padding: const EdgeInsets.all(8),
-                              children: [
-                                for (final (name, time, icon) in rows)
-                                  Card(
+                            Text(
+                              '${times.gregorianDate} · AlAdhan API',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+
+                            const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: Text(
+                                'Swipe right to pin or unpin a prayer',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            ),
+
+                            if (snapshot.connectionState !=
+                                ConnectionState.done)
+                              const LinearProgressIndicator(),
+
+                            if (snapshot.connectionState ==
+                                ConnectionState.done) ...[
+                              if (nextPrayer == null)
+                                const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: Text(
+                                    'No more prayers scheduled for today.',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+
+                              for (final (name, time, icon) in rows)
+                                Dismissible(
+                                  key: ValueKey(name),
+
+                                  // Swipe from left to right
+                                  direction: DismissDirection.startToEnd,
+
+                                  background: Container(
+                                    color: Colors.teal,
+                                    alignment: Alignment.centerLeft,
+                                    padding: const EdgeInsets.only(left: 24),
+                                    child: Icon(
+                                      activePin == name
+                                          ? Icons.push_pin_outlined
+                                          : Icons.push_pin,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+
+                                  // Pin instead of deleting
+                                  confirmDismiss: (_) async {
+                                    _togglePin(name);
+                                    return false;
+                                  },
+
+                                  child: Card(
                                     elevation: 0,
                                     color: name == nextPrayer
                                         ? Theme.of(context)
                                               .colorScheme
                                               .primaryContainer
                                         : Colors.transparent,
+
                                     child: ListTile(
                                       leading: Icon(icon),
-                                      title: Text(name),
+
+                                      title: Row(
+                                        children: [
+                                          Flexible(child: Text(name)),
+                                          if (activePin == name) ...[
+                                            const SizedBox(width: 8),
+                                            const Icon(
+                                              Icons.push_pin,
+                                              color: Colors.teal,
+                                              size: 18,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+
                                       subtitle: name == nextPrayer
                                           ? Text(
                                               'Next prayer · ${_countdown(time, now)}',
                                             )
+                                          : activePin == name
+                                          ? const Text('Pinned for today')
                                           : null,
+
                                       trailing: Text(
                                         time,
                                         style: Theme.of(context)
@@ -285,10 +413,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
                                       ),
                                     ),
                                   ),
-                              ],
-                            ),
-                          ),
-                        ],
+                                ),
+                            ],
+                          ],
+                        ),
                       );
                     },
                   ),

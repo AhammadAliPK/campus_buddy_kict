@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/services/link_opener.dart';
 import 'package:share_plus/share_plus.dart';
@@ -11,12 +10,7 @@ class LinkItem {
   final IconData icon;
   final String uri;
 
-  const LinkItem(
-    this.title,
-    this.subtitle,
-    this.icon,
-    this.uri,
-  );
+  const LinkItem(this.title, this.subtitle, this.icon, this.uri);
 }
 
 // IIUM website links
@@ -72,16 +66,11 @@ class _LinksScreenState extends State<LinksScreen> {
         ? LaunchMode.inAppBrowserView
         : LaunchMode.externalApplication;
 
-    final bool success = await LinkOpener.open(
-      uri,
-      mode: mode,
-    );
+    final bool success = await LinkOpener.open(uri, mode: mode);
 
     if (!success && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Cannot open $uri on this device'),
-        ),
+        SnackBar(content: Text('Cannot open $uri on this device')),
       );
     }
   }
@@ -91,9 +80,8 @@ class _LinksScreenState extends State<LinksScreen> {
     _open(context, 'tel:+60361964000');
   }
 
-  // Email academic advisor with matric number
+  // Email academic advisor
   void _emailAdvisor(BuildContext context) {
-    // Replace this with your real advisor email later
     const String advisorEmail = 'kict_academic@iium.edu.my';
 
     final String subject = Uri.encodeComponent(
@@ -107,10 +95,7 @@ class _LinksScreenState extends State<LinksScreen> {
       'Thank you.',
     );
 
-    _open(
-      context,
-      'mailto:$advisorEmail?subject=$subject&body=$body',
-    );
+    _open(context, 'mailto:$advisorEmail?subject=$subject&body=$body');
   }
 
   // Open IIUM Gombak Campus in Google Maps
@@ -131,13 +116,19 @@ class _LinksScreenState extends State<LinksScreen> {
     );
   }
 
+  // Week 9: Open offline campus map
+  void _openOfflineMap(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+    );
+  }
+
   // Share Campus Buddy KICT
   Future<void> _share() async {
     try {
       await SharePlus.instance.share(
-        ShareParams(
-          text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.',
-        ),
+        ShareParams(text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.'),
       );
     } catch (e) {
       if (!mounted) return;
@@ -153,9 +144,7 @@ class _LinksScreenState extends State<LinksScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Campus links'),
-      ),
+      appBar: AppBar(title: const Text('Campus links')),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -163,9 +152,7 @@ class _LinksScreenState extends State<LinksScreen> {
           SwitchListTile(
             secondary: const Icon(Icons.open_in_browser),
             title: const Text('Open in-app'),
-            subtitle: const Text(
-              'Open websites inside Campus Buddy',
-            ),
+            subtitle: const Text('Open websites inside Campus Buddy'),
             value: _openInApp,
             onChanged: (value) {
               setState(() {
@@ -195,19 +182,24 @@ class _LinksScreenState extends State<LinksScreen> {
           ListTile(
             leading: const Icon(Icons.map),
             title: const Text('Campus map'),
-            subtitle: const Text(
-              'IIUM Gombak on Google Maps',
-            ),
+            subtitle: const Text('IIUM Gombak on Google Maps'),
             onTap: () => _openGombakMap(context),
+          ),
+
+          // Week 9: Offline campus map
+          ListTile(
+            leading: const Icon(Icons.map_outlined, color: Colors.teal),
+            title: const Text('View offline map'),
+            subtitle: const Text('IIUM Gombak — pinch to zoom'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openOfflineMap(context),
           ),
 
           // IIUM Kuantan Campus
           ListTile(
             leading: const Icon(Icons.location_on),
             title: const Text('IIUM Kuantan Campus'),
-            subtitle: const Text(
-              'Open Kuantan Campus on Google Maps',
-            ),
+            subtitle: const Text('Open Kuantan Campus on Google Maps'),
             onTap: () => _openKuantanMap(context),
           ),
 
@@ -225,9 +217,7 @@ class _LinksScreenState extends State<LinksScreen> {
           ListTile(
             leading: const Icon(Icons.mail),
             title: const Text('Email academic advisor'),
-            subtitle: const Text(
-              'Prefilled subject & matric number',
-            ),
+            subtitle: const Text('Prefilled subject & matric number'),
             onTap: () => _emailAdvisor(context),
           ),
 
@@ -237,10 +227,105 @@ class _LinksScreenState extends State<LinksScreen> {
           ListTile(
             leading: const Icon(Icons.share),
             title: const Text('Share Campus Buddy KICT'),
-            subtitle: const Text(
-              'Share this app with your friends',
-            ),
+            subtitle: const Text('Share this app with your friends'),
             onTap: _share,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Week 9: Offline campus map viewer
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  final TransformationController _controller = TransformationController();
+
+  // Bonus: Reset map zoom and position
+  void _resetZoom() {
+    _controller.value = Matrix4.identity();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Campus map'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Reset zoom',
+            onPressed: _resetZoom,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            color: Theme.of(context).colorScheme.primaryContainer,
+            child: const Column(
+              children: [
+                Text(
+                  'IIUM Gombak Campus',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Pinch to zoom • Drag to explore',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+
+          Expanded(
+            child: InteractiveViewer(
+              transformationController: _controller,
+              minScale: 1,
+              maxScale: 5,
+              panEnabled: true,
+              scaleEnabled: true,
+              child: Center(
+                child: Image.asset(
+                  'assets/campus_map.png',
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Center(
+                      child: Text('Campus map image not found.'),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+
+          const SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.all(12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.offline_pin, color: Colors.teal, size: 18),
+                  SizedBox(width: 8),
+                  Text('Available offline'),
+                ],
+              ),
+            ),
           ),
         ],
       ),
