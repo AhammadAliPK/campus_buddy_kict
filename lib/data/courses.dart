@@ -11,6 +11,7 @@ const List<Course> sampleCourses = [
     'LR13 Level 2D',
     Icons.phone_iphone,
     instructor: 'Dr. Poyilikandiyil Ahammad Ali',
+    enrolled: true,
   ),
   Course(
     'CSCI 4320',

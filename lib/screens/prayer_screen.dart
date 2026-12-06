@@ -133,39 +133,34 @@ class _PrayerScreenState extends State<PrayerScreen> {
       ('Isha', times.isha, Icons.dark_mode),
       ];
       final next = rows.where((r) => _minsUntil(r.$2) > 0).firstOrNull;
-      return Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text('${times.gregorianDate} · Malaysia method',
-              style: Theme.of(context).textTheme.titleMedium),
-      ),
-        Expanded(
-          child: ListView(
-            children: [
-              for (final (name, time, icon) in rows)
-                () {
-                  final tile = ListTile(
-                    leading: Icon(icon),
-                    title: Text(name),
-                    trailing: Text(time,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold)),
-                  );
-                  return name == next?.$1
-                      ? Card(
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          child: tile,
-                        )
-                      : tile;
-                }(),
+      return RefreshIndicator(
+          onRefresh: () async {
+          _reload(); // fetch again — same as the ■ button
+          await _future; // spinner stays until data/error is back
+        },
+        child: ListView(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+              '${times.gregorianDate} · Malaysia method',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          for (final (name, time, icon) in rows)
+            ListTile(
+              selected: name == next?.$1, // highlight the next prayer
+              leading: Icon(icon),
+              title: Text(name),
+              trailing: Text(
+              time,
+              style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          ),
           ],
-        ),
-      ),
-      ],
-      );
+          ),
+          );
       },
       ),
       );
