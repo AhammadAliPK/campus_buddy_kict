@@ -197,7 +197,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
           const SizedBox(height: 8),
 
           Expanded(
-            child: shown.isEmpty
+            child: _courses.isEmpty                               // ← NEW (HW 2)
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'No courses — add one below',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _addCourse, // the Week 5 add popup
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add course'),
+                        ),
+                      ],
+                    ),
+                  )                                                // ← NEW (HW 2)
+                : shown.isEmpty
                 ? const Center(
                     child: Text(
                       'No classes! Alhamdulillah :)',
@@ -205,6 +223,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     ),
                   )
                 : _isGrid
+                    // Swipe-to-remove (Dismissible) is list view only; it doesn't work well in a grid.
                     ? GridView.builder(
                         padding: const EdgeInsets.all(8),
                         gridDelegate:
@@ -240,12 +259,76 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           );
                         },
                       )
-                    : ListView.builder(
+                    : ReorderableListView.builder(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         itemCount: shown.length,
+                        onReorderItem: (oldIndex, newIndex) {
+                          // oldIndex/newIndex are positions in `shown` (filtered),
+                          // so reorder `shown`, then write it back into the same
+                          // slots of _courses that those courses occupied.
+                          setState(() {
+                            final slots =
+                                shown.map((c) => _courses.indexOf(c)).toList();
+                            final reordered = List.of(shown);
+                            final moved = reordered.removeAt(oldIndex);
+                            reordered.insert(newIndex, moved);
+                            for (var k = 0; k < slots.length; k++) {
+                              _courses[slots[k]] = reordered[k];
+                            }
+                          });
+                        },
                         itemBuilder: (context, index) {
                           final course = shown[index];
-                          return ListTile(
+                          return Dismissible(
+                            key: ValueKey(course.code),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              color: Colors.red.shade400,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 24),
+                              child: const Icon(Icons.delete, color: Colors.white),
+                            ),
+                            confirmDismiss: (_) async {
+                              if (!course.enrolled) {
+                                return true; // not enrolled -> just remove it
+                              }
+                              return await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) => AlertDialog(
+                                      title: const Text('Remove enrolled course?'),
+                                      content: Text(
+                                          '${course.code} is enrolled — remove anyway?'),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, false),
+                                          child: const Text('Keep'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, true),
+                                          child: const Text('Remove'),
+                                        ),
+                                      ],
+                                    ),
+                                  ) ??
+                                  false; // dialog closed by tapping outside -> "Keep"
+                            },
+                            onDismissed: (_) {
+                              // position in _courses, not in the filtered `shown`
+                              final i = _courses.indexOf(course);
+                              final removed = _courses.removeAt(i); // remember WHAT you removed
+                              setState(() {});
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text('${removed.code} removed'),
+                                action: SnackBarAction(
+                                  label: 'UNDO',
+                                  onPressed: () =>
+                                      setState(() => _courses.insert(i, removed)),
+                                ),
+                              ));
+                            },
+                            child: ListTile(
                             leading: CircleAvatar(
                               backgroundColor:
                                   Theme.of(context).colorScheme.primaryContainer,
@@ -275,7 +358,33 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                   _toggleFavorite(_courses.indexOf(course)),
                             ),
                             onTap: () => _openDetail(course),
-                            onLongPress: () => _removeCourse(course),
+                            onLongPress: () => showModalBottomSheet(
+                              context: context,
+                              builder: (context) => SafeArea(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ListTile(
+                                      leading: const Icon(Icons.star),
+                                      title: const Text('Toggle favourite'),
+                                      onTap: () {
+                                        _toggleFavorite(_courses.indexOf(course));
+                                        Navigator.pop(context); // close the menu
+                                      },
+                                    ),
+                                    ListTile(
+                                      leading: const Icon(Icons.delete),
+                                      title: const Text('Remove'),
+                                      onTap: () {
+                                        setState(() => _courses.remove(course));
+                                        Navigator.pop(context); // close the menu
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            ),
                           );
                         },
                       ),

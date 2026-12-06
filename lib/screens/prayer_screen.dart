@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // ← NEW (HW 3)
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
-// ← NEW (HW 1): the cities the dropdown offers
 const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
-const _cityKey = 'prayer_city'; // ← NEW (HW 3): shared_preferences key
+const _cityKey = 'prayer_city';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -16,17 +15,17 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
-  String _city = _cities.first; // ← NEW (HW 1): screen state remembers the choice
+  String _city = _cities.first;
   late Future<PrayerTimes> _future;
+  final List<String> _pinned = []; // ← NEW (HW 1): pinned row names, newest pin first
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchTimes(_city); // ← CHANGED (HW 1)
-    _loadSavedCity(); // ← NEW (HW 3)
+    _future = _service.fetchTimes(_city);
+    _loadSavedCity();
   }
 
-  // ← NEW (HW 3): after a restart, switch to the city saved last time
   Future<void> _loadSavedCity() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_cityKey);
@@ -38,7 +37,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
     });
   }
 
-  // ← NEW (HW 1 + 3): change city, refetch, and save the choice
   Future<void> _changeCity(String? city) async {
     if (city == null || city == _city) return;
     setState(() {
@@ -49,22 +47,28 @@ class _PrayerScreenState extends State<PrayerScreen> {
     await prefs.setString(_cityKey, city);
   }
 
+  // ← NEW (HW 1): swipe right pins a row to the top; swipe a pinned row again to unpin
+  void _togglePin(String name) => setState(() {
+        if (_pinned.remove(name)) return; // was pinned -> unpin
+        _pinned.insert(0, name);
+      });
+
   void _reload() => setState(() {
-        _future = _service.fetchTimes(_city); // ← CHANGED (HW 1)
+        _future = _service.fetchTimes(_city);
       });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Prayer times · $_city'), // ← CHANGED (HW 1)
+        title: Text('Prayer times · $_city'),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
-      body: Column(                                               // ← NEW (HW 1)
+      body: Column(
         children: [
-          Padding(                                                // ← NEW (HW 1)
+          Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Row(
               children: [
@@ -84,7 +88,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
               ],
             ),
           ),
-          Expanded(                                               // ← NEW (HW 1)
+          Expanded(
             child: FutureBuilder<PrayerTimes>(
               future: _future,
               builder: (context, snapshot) {
@@ -112,39 +116,70 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 }
                 final times = snapshot.data!;
                 final rows = [
-                  ('Imsak', times.imsak, Icons.bedtime), // ← NEW (HW 2)
+                  ('Imsak', times.imsak, Icons.bedtime),
                   ('Fajr', times.fajr, Icons.nightlight),
                   ('Sunrise', times.sunrise, Icons.wb_sunny),
                   ('Dhuhr', times.dhuhr, Icons.wb_sunny),
                   ('Asr', times.asr, Icons.wb_cloudy),
-                  ('Sunset', times.sunset, Icons.wb_twilight), // ← NEW (HW 2)
+                  ('Sunset', times.sunset, Icons.wb_twilight),
                   ('Maghrib', times.maghrib, Icons.brightness_3),
                   ('Isha', times.isha, Icons.dark_mode),
                 ];
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text('${times.gregorianDate} · Malaysia method',
-                          style: Theme.of(context).textTheme.titleMedium),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final (name, time, icon) in rows)
-                            ListTile(
-                              leading: Icon(icon),
-                              title: Text(name),
-                              trailing: Text(time,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(fontWeight: FontWeight.bold)),
-                            ),
-                        ],
+                // ← NEW (HW 1): pinned rows first (in pin order), then the rest
+                final ordered = [
+                  for (final n in _pinned) ...rows.where((r) => r.$1 == n),
+                  ...rows.where((r) => !_pinned.contains(r.$1)),
+                ];
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _reload(); // fetch again — same as the refresh button
+                    await _future; // spinner stays until data/error is back
+                  },
+                  child: ListView(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          '${times.gregorianDate} · Malaysia method',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-                    ),
-                  ],
+                      for (final (name, time, icon) in ordered)   // ← CHANGED (HW 1): was rows
+                        Dismissible(                              // ← NEW (HW 1)
+                          key: ValueKey(name),
+                          direction: DismissDirection.startToEnd, // swipe left -> right
+                          background: Container(
+                            color: Colors.teal.shade400,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.only(left: 24),
+                            child: Icon(
+                              _pinned.contains(name)
+                                  ? Icons.push_pin_outlined
+                                  : Icons.push_pin,
+                              color: Colors.white,
+                            ),
+                          ),
+                          confirmDismiss: (_) async {
+                            _togglePin(name);
+                            return false; // never remove the row, just move it
+                          },
+                          child: ListTile(
+                            leading: Icon(icon),
+                            title: Text(name),
+                            subtitle: _pinned.contains(name)    // ← NEW (HW 1)
+                                ? const Text('Pinned')
+                                : null,
+                            trailing: Text(
+                              time,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),                                        // ← NEW (HW 1)
+                    ],
+                  ),
                 );
               },
             ),
