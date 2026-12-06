@@ -119,7 +119,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
     if (!mounted || course == null) return;
 
-    setState(() => _courses.add(course));
+    setState(() {
+      _courses.add(course);
+      _favoritesOnly = false;
+    });
   }
 
   Future<void> _confirmClearFavourites() async {
@@ -199,7 +202,22 @@ class _CoursesScreenState extends State<CoursesScreen> {
               ),
             ),
           Expanded(
-            child: _isGrid
+            child: _courses.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No courses — add one below'),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _addCourse,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add course'),
+                        ),
+                      ],
+                    ),
+                  )
+                : _isGrid
                 ? GridView.builder(
                     padding: const EdgeInsets.all(8),
                     gridDelegate:
@@ -237,7 +255,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     },
                   )
                 : shown.isEmpty
-                ? const Center(child: Text('No classes! Alhamdulillah :)'))
+                ? const Center(child: Text('No favourite courses.'))
                 : ReorderableListView.builder(
                     buildDefaultDragHandles: false,
                     onReorderItem: (oldIndex, newIndex) {

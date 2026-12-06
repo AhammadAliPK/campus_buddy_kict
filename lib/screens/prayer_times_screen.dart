@@ -19,6 +19,10 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 
   static const _prayerNames = {'Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'};
 
+  static const _pinKey = 'prayer_times_daily_pin';
+  String? _pinnedName;
+  String? _pinnedDay;
+
   final _service = PrayerService();
   final _preferences = SharedPreferencesAsync();
 
@@ -52,6 +56,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 
   Future<PrayerTimes> _restoreCityAndFetchTimes() async {
     var city = 'Kuala Lumpur';
+    String? savedPin;
 
     try {
       final savedCity = await _preferences.getString(_cityKey);
@@ -59,6 +64,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       if (savedCity != null && _cities.contains(savedCity)) {
         city = savedCity;
       }
+      savedPin = await _preferences.getString(_pinKey);
     } catch (error) {
       debugPrint('Could not restore the saved city: $error');
     }
@@ -67,6 +73,11 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       setState(() {
         _selectedCity = city;
         _restoringCity = false;
+        final parts = savedPin?.split('|');
+        if (parts != null && parts.length == 2) {
+          _pinnedDay = parts.first;
+          _pinnedName = parts.last;
+        }
       });
     }
 
@@ -159,6 +170,23 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     return '${hours}h ${minutes}m';
   }
 
+  String _dayKey(DateTime day) => '${day.year}-${day.month}-${day.day}';
+
+  Future<bool> _pinForToday(String name) async {
+    final day = _dayKey(DateTime.now());
+    setState(() {
+      _pinnedDay = day;
+      _pinnedName = name;
+    });
+    try {
+      await _preferences.setString(_pinKey, '$day|$name');
+    } catch (error) {
+      debugPrint('Could not save the pinned row: $error');
+    }
+    // This swipe moves a row within the list, so cancel the dismissal.
+    return false;
+  }
+
   Widget _buildTimes(PrayerTimes times) {
     final now = DateTime.now();
     final colours = Theme.of(context).colorScheme;
@@ -196,6 +224,13 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         ? '$nextPrayer in ${_countdown(nextTime, now)}'
         : 'All prayers for today have passed.';
 
+    // Find the next prayer chronologically before moving the pinned row.
+    final pinned = _pinnedDay == _dayKey(now) ? _pinnedName : null;
+    final pinnedIndex = rows.indexWhere((row) => row.$1 == pinned);
+    if (pinnedIndex > 0) {
+      rows.insert(0, rows.removeAt(pinnedIndex));
+    }
+
     return RefreshIndicator(
       onRefresh: () => _reload(keepRows: true),
       child: ListView(
@@ -225,18 +260,29 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
           ),
           const Divider(),
           for (final (name, time, icon) in rows)
-            Card(
-              color: name == nextPrayer ? colours.primaryContainer : null,
-              child: ListTile(
-                leading: Icon(icon),
-                title: Text(name),
-                subtitle: name == nextPrayer
-                    ? const Text('Next prayer')
-                    : null,
-                trailing: Text(
-                  time,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.bold),
+            Dismissible(
+              key: ValueKey(name),
+              direction: DismissDirection.startToEnd,
+              background: Container(
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.only(left: 24),
+                color: colours.primaryContainer,
+                child: const Icon(Icons.push_pin),
+              ),
+              confirmDismiss: (_) => _pinForToday(name),
+              child: Card(
+                color: name == nextPrayer ? colours.primaryContainer : null,
+                child: ListTile(
+                  leading: Icon(name == pinned ? Icons.push_pin : icon),
+                  title: Text(name),
+                  subtitle: name == nextPrayer
+                      ? const Text('Next prayer')
+                      : null,
+                  trailing: Text(
+                    time,
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ),
