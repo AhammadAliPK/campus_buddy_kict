@@ -22,6 +22,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   String _selectedCity = 'Kuala Lumpur';
 
+    // Week 9: Pinned prayer times
+    final List<String> _pinnedPrayers = [];
+    String? _pinnedDate;
+
     @override
     void initState() {
       super.initState();
@@ -69,6 +73,26 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
     return hour * 60 + minute;
   }
+
+    // Week 9: Pin a prayer to the top
+    void _pinPrayer(String name, String date) {
+      setState(() {
+        if (_pinnedDate != date) {
+          _pinnedPrayers.clear();
+          _pinnedDate = date;
+        }
+
+        _pinnedPrayers.remove(name);
+        _pinnedPrayers.insert(0, name);
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$name pinned to the top'),
+        ),
+      );
+    }
+
 
   @override
   Widget build(BuildContext context) {
@@ -194,6 +218,22 @@ class _PrayerScreenState extends State<PrayerScreen> {
           final hours = remainingMinutes ~/ 60;
           final minutes = remainingMinutes % 60;
 
+          // Week 9: Display pinned prayers first
+          final displayRows = [...rows];
+
+          if (_pinnedDate == times.gregorianDate) {
+            for (final pinnedName in _pinnedPrayers.reversed) {
+              final index = displayRows.indexWhere(
+                (row) => row.$1 == pinnedName,
+              );
+
+              if (index != -1) {
+                final pinnedRow = displayRows.removeAt(index);
+                displayRows.insert(0, pinnedRow);
+              }
+            }
+          }
+
           return RefreshIndicator(
             onRefresh: () async {
               _reload();
@@ -242,31 +282,75 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   ),
                 ),
 
-                // Prayer times list
-                for (final (name, time, icon) in rows)
-                  Card(
-                    color: name == nextPrayer
-                        ? Theme.of(context)
-                            .colorScheme
-                            .primaryContainer
-                        : null,
-                    child: ListTile(
-                      leading: Icon(icon),
-                      title: Text(name),
-                      subtitle: name == nextPrayer
-                          ? const Text('Next prayer')
-                          : null,
-                      trailing: Text(
-                        time,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(
-                              fontWeight: FontWeight.bold,
+                
+            for (final (name, time, icon) in displayRows)
+              Dismissible(
+                key: ValueKey(name),
+
+                // Swipe from left to right
+                direction: DismissDirection.startToEnd,
+
+                background: Container(
+                  color: Colors.teal,
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.only(left: 24),
+                  child: const Icon(
+                    Icons.push_pin,
+                    color: Colors.white,
+                  ),
+                ),
+
+                confirmDismiss: (_) async {
+                  _pinPrayer(name, times.gregorianDate);
+
+                  // Do not delete the prayer
+                  return false;
+                },
+
+                child: Card(
+                  color: name == nextPrayer
+                      ? Theme.of(context)
+                          .colorScheme
+                          .primaryContainer
+                      : null,
+
+                  child: ListTile(
+                    leading: Icon(icon),
+
+                    title: Row(
+                      children: [
+                        Text(name),
+
+                        if (_pinnedDate == times.gregorianDate &&
+                            _pinnedPrayers.contains(name))
+                          const Padding(
+                            padding: EdgeInsets.only(left: 8),
+                            child: Icon(
+                              Icons.push_pin,
+                              size: 16,
+                              color: Colors.teal,
                             ),
-                      ),
+                          ),
+                      ],
+                    ),
+
+                    subtitle: name == nextPrayer
+                        ? const Text('Next prayer')
+                        : null,
+
+                    trailing: Text(
+                      time,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                     ),
                   ),
+                ),
+              ),
+
               ],
             ),
           );

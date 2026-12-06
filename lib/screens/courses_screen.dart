@@ -267,15 +267,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
           0,
           (sum, course) => sum + course.creditHours,
         );
-
-    // List View: Monday courses + favourites filter
-    final shown = _courses.where((course) {
-      final matchesDay = course.day == 'Monday';
-      final matchesFavorite =
-          !_favoritesOnly || course.isFavorite;
-
-      return matchesDay && matchesFavorite;
-    }).toList();
+    
+      // List View: All days + favourites filter
+      final shown = _courses.where((course) {
+        return !_favoritesOnly || course.isFavorite;
+      }).toList();
 
     // Grid View: all days + favourites filter
     final gridShown = _courses.where((course) {
@@ -437,23 +433,70 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   )
 
                 // List View empty message
-                : shown.isEmpty
-                    ? Center(
-                        child: Text(
-                          _favoritesOnly
-                              ? 'No favourite Monday courses yet.'
-                              : 'No classes! Alhamdulillah :)',
+                
+            // Week 9: Empty course list
+            : shown.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.menu_book_outlined,
+                          size: 64,
+                          color: Colors.grey.shade400,
                         ),
-                      )
 
-                    // List View
-                    : ListView.builder(
+                        const SizedBox(height: 16),
+
+                        Text(
+                          _courses.isEmpty
+                              ? 'No courses — add one below'
+                              : 'No favourite courses yet.',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        FilledButton.icon(
+                          onPressed: _addCourse,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Course'),
+                        ),
+                      ],
+                    ),
+                  )
+           
+                    // Week 9: Reorderable List View
+                    : ReorderableListView.builder(
                         padding: const EdgeInsets.symmetric(
                           vertical: 8,
                         ),
                         itemCount: shown.length,
+
+                        onReorderItem: (oldIndex, newIndex) {
+                          setState(() {
+                            final reordered = List<Course>.of(shown);
+
+                            final moved = reordered.removeAt(oldIndex);
+                            reordered.insert(newIndex, moved);
+
+                            int visibleIndex = 0;
+
+                            for (int i = 0; i < _courses.length; i++) {
+                              if (shown.contains(_courses[i])) {
+                                _courses[i] = reordered[visibleIndex];
+                                visibleIndex++;
+                              }
+                            }
+                          });
+                        },
+
                         itemBuilder: (context, index) {
                           final course = shown[index];
+
 
                           // Week 9: Swipe-remove is supported
                           // in list view only.
