@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -30,24 +31,27 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.link),
               title: const Text('Campus links'),
-              subtitle: const Text('Websites, map, call, email, share'),  // ‹ NEW
+              subtitle: const Text('Websites, map, call, email, share'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () async{              // ‹ NEW
-                await Navigator.push<bool>( // ‹ NEW
-                  context,                  // ‹ NEW
-                  MaterialPageRoute(builder: (_) => const LinksScreen()), // ‹ NEW
-                );                          // ‹ NEW
-              },                            // ‹ NEW
+              onTap: () async{
+                await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const LinksScreen()),
+                );
+              },
             ),
           ),
           Card(
             child: ListTile(
               leading: const Icon(Icons.wb_twilight),
               title: const Text('Prayer times'),
-              subtitle: const Text('Arrives in Week 8'),
+              subtitle: const Text('Today in Kuala Lumpur'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                // Placeholder for Week 8
+              onTap: () async {
+                await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PrayerScreen()),
+                );
               },
             ),
           ),
