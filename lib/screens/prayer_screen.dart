@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -11,23 +12,40 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+
+  String _selectedCity = 'Kuala Lumpur';
+
   late Future<PrayerTimes> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes();
+    _loadSavedCity();
+  }
+
+  Future<void> _loadSavedCity() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final savedCity = prefs.getString('selectedCity');
+
+    if (savedCity != null) {
+      _selectedCity = savedCity;
+    }
+
+    setState(() {
+      _future = _service.fetchTimes(_selectedCity);
+    });
   }
 
   void _reload() => setState(() {
-    _future = _service.fetchKlTimes();
+    _future = _service.fetchTimes(_selectedCity);
   });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Prayer times · KL'),
+        title: Text('Prayer times · $_selectedCity'),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
@@ -64,10 +82,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
           final times = snapshot.data!;
 
           final rows = [
+            ('Imsak', times.imsak, Icons.nightlight),
             ('Fajr', times.fajr, Icons.nightlight),
             ('Sunrise', times.sunrise, Icons.wb_sunny),
             ('Dhuhr', times.dhuhr, Icons.wb_sunny),
             ('Asr', times.asr, Icons.wb_cloudy),
+            ('Sunset', times.sunset, Icons.wb_sunny),
             ('Maghrib', times.maghrib, Icons.brightness_3),
             ('Isha', times.isha, Icons.dark_mode),
           ];
@@ -117,6 +137,39 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
           return Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: DropdownButton<String>(
+                  value: _selectedCity,
+                  isExpanded: true,
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'Kuala Lumpur',
+                      child: Text('Kuala Lumpur'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Shah Alam',
+                      child: Text('Shah Alam'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Putrajaya',
+                      child: Text('Putrajaya'),
+                    ),
+                  ],
+
+                  onChanged: (city) async {
+                    if (city == null) return;
+
+                    setState(() {
+                      _selectedCity = city;
+                      _future = _service.fetchTimes(_selectedCity);
+                    });
+
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString('selectedCity', city);
+                  },
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(

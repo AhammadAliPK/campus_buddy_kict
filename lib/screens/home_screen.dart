@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/screens/prayer_times_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favorites_screen.dart';
 import 'package:share_plus/share_plus.dart';
