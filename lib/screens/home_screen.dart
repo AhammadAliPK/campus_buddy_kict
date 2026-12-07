@@ -6,7 +6,7 @@ import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  void _shareApp() => SharePlus.instance.share(
+  void _share() => SharePlus.instance.share(
         ShareParams(text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.'),
       );
 
@@ -16,31 +16,28 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
-          // Week 6 — About page (named route)
+          IconButton(
+            icon: const Icon(Icons.share),
+            tooltip: 'Share Campus Buddy KICT',
+            onPressed: _share,
+          ),
           IconButton(
             icon: const Icon(Icons.info_outline),
             tooltip: 'About',
             onPressed: () => Navigator.pushNamed(context, '/about'),
-          ),
-          // Week 7 — share
-          IconButton(
-            icon: const Icon(Icons.share),
-            tooltip: 'Share Campus Buddy KICT',
-            onPressed: _shareApp,
           ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // ---- Week 8: Prayer times, now working ----
           Card(
             child: ListTile(
-              leading: const Icon(Icons.access_time),
+              leading: const Icon(Icons.wb_twilight),
               title: const Text('Prayer times'),
-              subtitle: const Text('Today in Kuala Lumpur'), // ← NEW
+              subtitle: const Text('Today in Kuala Lumpur'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () async {                                // ← NEW
+              onTap: () async {
                 await Navigator.push<bool>(
                   context,
                   MaterialPageRoute(builder: (_) => const PrayerScreen()),
@@ -48,8 +45,6 @@ class HomeScreen extends StatelessWidget {
               },
             ),
           ),
-
-          // ---- Week 7: Campus links ----
           Card(
             child: ListTile(
               leading: const Icon(Icons.link),
@@ -64,12 +59,11 @@ class HomeScreen extends StatelessWidget {
               },
             ),
           ),
-
-          // ---- Week 6: About ----
           Card(
             child: ListTile(
               leading: const Icon(Icons.info_outline),
               title: const Text('About Campus Buddy KICT'),
+              subtitle: const Text('Version, developer and course'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.pushNamed(context, '/about'),
             ),

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart'; // Change to material import (or keep both if needed)
-import 'package:campus_buddy_kict/screens/shell_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:campus_buddy_kict/shell_screen.dart';
 import 'package:campus_buddy_kict/screens/about_screen.dart';
 
 void main() => runApp(const CampusBuddyKictApp());
@@ -9,11 +9,12 @@ class CampusBuddyKictApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp( // Change CupertinoApp to MaterialApp
+    return MaterialApp(
       title: 'Campus Buddy KICT',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        brightness: Brightness.light,
-        primarySwatch: Colors.blue,
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
       home: const ShellScreen(),
       routes: {
