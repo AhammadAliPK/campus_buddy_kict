@@ -257,7 +257,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
             ),
           ),
           Expanded(
-            child: shown.isEmpty
+            child: _courses.isEmpty
+                // Homework 2: every course removed (swiped away) -> empty state.
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.school_outlined, size: 56),
+                        const SizedBox(height: 12),
+                        const Text('No courses — add one below'),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _addCourse, // the Week 5 add popup
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add course'),
+                        ),
+                      ],
+                    ),
+                  )
+                : shown.isEmpty
                 ? const Center(child: Text('No classes! Alhamdulillah :)'))
                 : _isGrid
                     // Note: swipe-to-remove (Dismissible) is list view only; it

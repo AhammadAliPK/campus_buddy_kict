@@ -20,6 +20,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
   String _city = _cities.first;
   late Future<PrayerTimes> _future;
 
+  // Homework 1: prayers the user pinned to the top "for today" (newest first).
+  // Screen state only, so it resets when the screen is closed.
+  final List<String> _pinned = [];
+
   @override
   void initState() {
     super.initState();
@@ -148,6 +152,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
       }
     }
 
+    // Highlight follows the prayer by NAME, because pinning reorders the rows.
+    final nextName = nextIndex >= 0 ? rows[nextIndex].$1 : null;
+    // Pinned rows first (most recently pinned on top), the rest in time order.
+    final ordered = [
+      for (final name in _pinned)
+        for (final r in rows)
+          if (r.$1 == name) r,
+      for (final r in rows)
+        if (!_pinned.contains(r.$1)) r,
+    ];
+
     String? countdown;
     if (nextIndex >= 0) {
       final diff = _minutes(rows[nextIndex].$2)! - nowMin;
@@ -175,17 +190,52 @@ class _PrayerScreenState extends State<PrayerScreen> {
               ],
             ),
           ),
-          for (var i = 0; i < rows.length; i++)
-            Card(
-              color: i == nextIndex ? scheme.primaryContainer : null,
-              child: ListTile(
-                leading: Icon(rows[i].$3),
-                title: Text(rows[i].$1),
-                trailing: Text(rows[i].$2,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleLarge
-                        ?.copyWith(fontWeight: FontWeight.bold)),
+          for (final (name, time, icon) in ordered)
+            // Homework 1: swipe a row RIGHT to pin it (or unpin it again).
+            // confirmDismiss returns false, so the row snaps back instead of
+            // being removed; the reorder comes from the state change.
+            Dismissible(
+              key: ValueKey(name),
+              direction: DismissDirection.startToEnd,
+              background: Container(
+                color: Colors.teal.shade400,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.only(left: 24),
+                child: Icon(
+                    _pinned.contains(name)
+                        ? Icons.push_pin_outlined
+                        : Icons.push_pin,
+                    color: Colors.white),
+              ),
+              confirmDismiss: (_) async {
+                setState(() {
+                  if (_pinned.contains(name)) {
+                    _pinned.remove(name);
+                  } else {
+                    _pinned.insert(0, name);
+                  }
+                });
+                return false;
+              },
+              child: Card(
+                color: name == nextName ? scheme.primaryContainer : null,
+                child: ListTile(
+                  leading: Icon(icon),
+                  title: Row(
+                    children: [
+                      Text(name),
+                      if (_pinned.contains(name)) ...[
+                        const SizedBox(width: 6),
+                        const Icon(Icons.push_pin, size: 16),
+                      ],
+                    ],
+                  ),
+                  trailing: Text(time,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold)),
+                ),
               ),
             ),
         ],
