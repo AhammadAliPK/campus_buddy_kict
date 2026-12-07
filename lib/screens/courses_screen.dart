@@ -14,15 +14,9 @@ class CoursesScreen extends StatefulWidget {
 
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _favoritesOnly = false;
-  late List<Course> _courses;
+  bool _isGrid = false;
 
-  /*void _toggleEnrolled(int index) {
-    setState(() {
-      _courses[index] = _courses[index].copyWith(
-        enrolled: !_courses[index].enrolled,
-      );
-    });
-  }*/
+  late List<Course> _courses;
 
   void _toggleFavorite(int index) {
     setState(() {
@@ -61,35 +55,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
       builder: (_) =>
           AddCourseDialog(existingCodes: _courses.map((c) => c.code).toList()),
     );
+
     if (course == null) return;
-    setState(() => _courses.add(course));
+
+    setState(() {
+      _courses.add(course);
+    });
   }
-
-  /*Future<void> _removeCourse(int index) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove course?'),
-        content: const Text('Are you sure you want to remove this course?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true) {
-      setState(() {
-        _courses.removeAt(index);
-      });
-    }
-  }*/
 
   @override
   void initState() {
@@ -97,21 +69,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
     _courses = List.of(sampleCourses);
   }
 
-  bool _isGrid = false;
   @override
   Widget build(BuildContext context) {
     int totalCh = 0;
 
-    for (final c in _courses) {
-      totalCh += c.creditHours;
+    for (final course in _courses) {
+      totalCh += course.creditHours;
     }
-
-    /*final enrolledCh = _courses
-        .where((c) => c.enrolled)
-        .fold<int>(0, (sum, c) => sum + c.creditHours);
-*/
-    //final shown = _courses.toList();
-    //final shown = sampleCourses.where((c) => c.day == 'Monday').toList();
 
     final shown = _courses.where((course) {
       if (_favoritesOnly && !course.isFavorite) {
@@ -120,7 +84,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
       return true;
     }).toList();
+
     shown.sort((a, b) => dayOrder[a.day]!.compareTo(dayOrder[b.day]!));
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Courses'),
@@ -134,7 +100,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
           IconButton(
             icon: _isGrid ? const Icon(Icons.grid_on) : const Icon(Icons.list),
             tooltip: 'Grid view',
-            onPressed: () => setState(() => _isGrid = !_isGrid),
+            onPressed: () {
+              setState(() {
+                _isGrid = !_isGrid;
+              });
+            },
           ),
         ],
       ),
@@ -147,6 +117,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
               child: Text('${_courses.length} courses · $totalCh credit hours'),
             ),
           ),
+
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
@@ -163,8 +134,36 @@ class _CoursesScreenState extends State<CoursesScreen> {
               ],
             ),
           ),
+
           Expanded(
-            child: _isGrid
+            child: _courses.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.menu_book,
+                          size: 56,
+                          color: Colors.grey,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'No courses — add one below',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: _addCourse,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add course'),
+                        ),
+                      ],
+                    ),
+                  )
+                : _isGrid
                 ? GridView.builder(
                     padding: const EdgeInsets.all(8),
                     gridDelegate:
@@ -208,27 +207,34 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     },
                   )
                 : shown.isEmpty
-                ? const Center(child: Text('No classes! Alhamdulillah :)'))
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                ? const Center(child: Text('No favourite courses!'))
+                : ReorderableListView.builder(
+                    padding: const EdgeInsets.all(12),
                     itemCount: shown.length,
+                    onReorderItem: (oldIndex, newIndex) {
+                      setState(() {
+                        final moved = _courses.removeAt(oldIndex);
+                        _courses.insert(newIndex, moved);
+                      });
+                    },
                     itemBuilder: (context, index) {
                       final course = shown[index];
                       final actualIndex = _courses.indexOf(course);
+
                       return Dismissible(
                         key: ValueKey(course.code),
-                        direction: DismissDirection
-                            .endToStart, // swipe right -> left only
+                        direction: DismissDirection.endToStart,
                         background: Container(
-                          color: Colors.red.shade400, // revealed behind the row
+                          color: Colors.red.shade400,
                           alignment: Alignment.centerRight,
                           padding: const EdgeInsets.only(right: 24),
                           child: const Icon(Icons.delete, color: Colors.white),
                         ),
                         confirmDismiss: (_) async {
                           if (!course.enrolled) {
-                            return true; // not enrolled -> just remove it
+                            return true;
                           }
+
                           return await showDialog<bool>(
                                 context: context,
                                 builder: (context) => AlertDialog(
@@ -250,21 +256,28 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                   ],
                                 ),
                               ) ??
-                              false; // dialog closed by tapping outside -> treat as "Keep"
+                              false;
                         },
                         onDismissed: (_) {
-                          final removed = _courses.removeAt(
-                            index,
-                          ); // remember WHAT you removed
+                          final removed = _courses.removeAt(actualIndex);
+
                           setState(() {});
+
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('${removed.code} removed'),
                               action: SnackBarAction(
                                 label: 'UNDO',
-                                onPressed: () => setState(
-                                  () => _courses.insert(index, removed),
-                                ),
+                                onPressed: () {
+                                  setState(() {
+                                    final restoreIndex = actualIndex.clamp(
+                                      0,
+                                      _courses.length,
+                                    );
+
+                                    _courses.insert(restoreIndex, removed);
+                                  });
+                                },
                               ),
                             ),
                           );
@@ -294,7 +307,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             '${course.day} ${course.time.split('–')[0]} · ${course.venue}\n'
                             '${course.instructor ?? 'TBA'}',
                           ),
-
                           onTap: () async {
                             final result = await Navigator.push<Object?>(
                               context,
@@ -320,7 +332,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               });
                             }
                           },
-
                           onLongPress: () => showModalBottomSheet(
                             context: context,
                             builder: (context) => SafeArea(
@@ -331,24 +342,24 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     leading: const Icon(Icons.star),
                                     title: const Text('Toggle favourite'),
                                     onTap: () {
-                                      _toggleFavorite(index);
-                                      Navigator.pop(context); // close the menu
+                                      _toggleFavorite(actualIndex);
+                                      Navigator.pop(context);
                                     },
                                   ),
                                   ListTile(
                                     leading: const Icon(Icons.delete),
                                     title: const Text('Remove'),
                                     onTap: () {
-                                      _courses.removeAt(index);
-                                      setState(() {});
-                                      Navigator.pop(context); // close the menu
+                                      setState(() {
+                                        _courses.removeAt(actualIndex);
+                                      });
+                                      Navigator.pop(context);
                                     },
                                   ),
                                 ],
                               ),
                             ),
                           ),
-
                           trailing: IconButton(
                             icon: Icon(
                               course.isFavorite
@@ -356,7 +367,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                   : Icons.star_border,
                               color: course.isFavorite ? Colors.amber : null,
                             ),
-                            onPressed: () => _toggleFavorite(actualIndex),
+                            onPressed: () {
+                              _toggleFavorite(actualIndex);
+                            },
                           ),
                         ),
                       );

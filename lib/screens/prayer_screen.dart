@@ -17,6 +17,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final List<String> _cities = ['Kuala Lumpur', 'Shah Alam', 'Johor Bahru'];
 
   String _selectedCity = 'Kuala Lumpur';
+  String? _pinnedPrayer;
 
   late Future<PrayerTimes> _future;
 
@@ -39,7 +40,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   Future<void> _loadSavedCity() async {
     final prefs = await SharedPreferences.getInstance();
-
     final savedCity = prefs.getString('selected_city');
 
     if (savedCity != null && _cities.contains(savedCity)) {
@@ -56,12 +56,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
     setState(() {
       _selectedCity = city;
       _future = _service.fetchPrayerTimes(city);
+      _pinnedPrayer = null;
     });
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('selected_city', city);
   }
-
 
   void _reload() {
     setState(() {
@@ -119,7 +119,14 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ('Isha', times.isha, Icons.dark_mode),
         ];
 
+        if (_pinnedPrayer != null) {
+          final index = rows.indexWhere((row) => row.$1 == _pinnedPrayer);
 
+          if (index != -1) {
+            final pinned = rows.removeAt(index);
+            rows.insert(0, pinned);
+          }
+        }
 
         final now = DateTime.now();
 
@@ -136,6 +143,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
           return isPrayer && prayerDateTime.isAfter(now);
         }).toList();
+
+        upcomingPrayers.sort((a, b) {
+          return _getPrayerDateTime(
+            a.$2,
+            now,
+          ).compareTo(_getPrayerDateTime(b.$2, now));
+        });
 
         final nextPrayer = upcomingPrayers.isNotEmpty
             ? upcomingPrayers.first
@@ -209,29 +223,66 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 ),
 
                 for (final (name, time, icon) in rows)
-                  Card(
-                    color: nextPrayer != null && name == nextPrayer.$1
-                        ? Colors.green.shade100
-                        : null,
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    child: ListTile(
-                      leading: Icon(icon),
-                      title: Text(
-                        name,
-                        style: TextStyle(
-                          fontWeight:
-                              nextPrayer != null && name == nextPrayer.$1
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
+                  Dismissible(
+                    key: ValueKey(name),
+                    direction: DismissDirection.startToEnd,
+                    background: Container(
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.only(left: 20),
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
                       ),
-                      trailing: Text(
-                        time,
-                        style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                      color: Colors.green.shade100,
+                      child: const Icon(Icons.push_pin, color: Colors.green),
+                    ),
+                    confirmDismiss: (direction) async {
+                      setState(() {
+                        _pinnedPrayer = name;
+                      });
+
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('$name pinned to the top')),
+                      );
+
+                      return false;
+                    },
+                    child: Card(
+                      color: nextPrayer != null && name == nextPrayer.$1
+                          ? Colors.green.shade100
+                          : null,
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      child: ListTile(
+                        leading: Icon(icon),
+                        title: Row(
+                          children: [
+                            Text(
+                              name,
+                              style: TextStyle(
+                                fontWeight:
+                                    nextPrayer != null && name == nextPrayer.$1
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                            if (_pinnedPrayer == name) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.push_pin,
+                                size: 16,
+                                color: Colors.green.shade700,
+                              ),
+                            ],
+                          ],
+                        ),
+                        trailing: Text(
+                          time,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                   ),
