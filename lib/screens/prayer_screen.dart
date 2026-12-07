@@ -3,6 +3,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
+/// Shared with the Home card so its subtitle shows the chosen city.
+const kPrayerCityPref = 'prayer_city';
+
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
 
@@ -12,7 +15,6 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
-  static const _prefKey = 'prayer_city';
 
   final _service = PrayerService();
   String _city = _cities.first;
@@ -28,7 +30,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Future<PrayerTimes> _loadSavedCityThenFetch() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(_prefKey);
+      final saved = prefs.getString(kPrayerCityPref);
       if (saved != null && _cities.contains(saved) && mounted) {
         setState(() => _city = saved); // so title + dropdown show it too
       }
@@ -50,7 +52,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     });
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefKey, city);
+      await prefs.setString(kPrayerCityPref, city);
     } catch (_) {}
   }
 
@@ -153,39 +155,51 @@ class _PrayerScreenState extends State<PrayerScreen> {
     }
 
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            children: [
-              Text('${times.gregorianDate} · Malaysia method',
-                  style: Theme.of(context).textTheme.titleMedium),
-              if (countdown != null)
-                Text(countdown, style: Theme.of(context).textTheme.bodyMedium),
-            ],
+    // Week 9: pull down to reload. RefreshIndicator must wrap the scrollable
+    // itself, so the header lives inside the ListView (not above it).
+    return RefreshIndicator(
+      onRefresh: _pullRefresh,
+      child: ListView(
+        // Always scrollable, so the pull works even if the list fits on screen.
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                Text('${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium),
+                if (countdown != null)
+                  Text(countdown,
+                      style: Theme.of(context).textTheme.bodyMedium),
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: ListView(
-            children: [
-              for (var i = 0; i < rows.length; i++)
-                Card(
-                  color: i == nextIndex ? scheme.primaryContainer : null,
-                  child: ListTile(
-                    leading: Icon(rows[i].$3),
-                    title: Text(rows[i].$1),
-                    trailing: Text(rows[i].$2,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold)),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
+          for (var i = 0; i < rows.length; i++)
+            Card(
+              color: i == nextIndex ? scheme.primaryContainer : null,
+              child: ListTile(
+                leading: Icon(rows[i].$3),
+                title: Text(rows[i].$1),
+                trailing: Text(rows[i].$2,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold)),
+              ),
+            ),
+        ],
+      ),
     );
+  }
+
+  /// The spinner shows until this Future completes. A failure is swallowed
+  /// here on purpose: the FutureBuilder above already draws the error screen.
+  Future<void> _pullRefresh() async {
+    final next = _service.fetchTimes(_city);
+    setState(() => _future = next);
+    try {
+      await next;
+    } catch (_) {}
   }
 }

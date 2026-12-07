@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
@@ -14,6 +15,9 @@ class CoursesScreen extends StatefulWidget {
 
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
+
+  // Week 9: reorder mode swaps the list for a drag-to-reorder list.
+  bool _reorder = false;
 
   // sampleCourses is const (frozen), so work on a copy we may change.
   List<Course> _courses = List.of(sampleCourses);
@@ -60,6 +64,116 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }
   }
 
+  // Remove a swiped course but keep it so UNDO can put it back. The list may
+  // be filtered, so find the position in _courses (not in `shown`).
+  void _removeWithUndo(Course course) {
+    final index = _courses.indexWhere((c) => identical(c, course));
+    if (index < 0) return;
+    setState(() => _courses.removeAt(index));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('${course.code} removed'),
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () => setState(
+              () => _courses.insert(min(index, _courses.length), course)),
+        ),
+        duration: const Duration(seconds: 4),
+      ));
+  }
+
+  // Week 9: long-press a row for a menu of quick actions.
+  Future<void> _showMenu(Course course) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(course.code,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(course.name),
+            ),
+            ListTile(
+              leading: Icon(course.starred ? Icons.star_border : Icons.star),
+              title: Text(course.starred ? 'Remove star' : 'Star'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _replace(course, course.copyWith(starred: !course.starred));
+              },
+            ),
+            ListTile(
+              leading: Icon(course.enrolled
+                  ? Icons.check_box_outline_blank
+                  : Icons.check_box),
+              title: Text(course.enrolled ? 'Unenrol' : 'Enrol'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _replace(course, course.copyWith(enrolled: !course.enrolled));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete),
+              title: const Text('Remove'),
+              enabled: !course.enrolled,
+              subtitle: course.enrolled ? const Text('Unenrol first') : null,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _removeWithUndo(course);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _toggleReorder() {
+    if (!_reorder && _dayFilter != null) {
+      // The order of a filtered subset isn't meaningful.
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+            content: Text('Clear the day filter (All) to reorder')));
+      return;
+    }
+    setState(() => _reorder = !_reorder);
+  }
+
+  // Week 9: ReorderableListView — long-press a row, then drag it.
+  Widget _buildReorderList() {
+    return ReorderableListView.builder(
+      padding: const EdgeInsets.only(bottom: 88),
+      itemCount: _courses.length,
+      // We draw our own handle (below), so turn off the default long-press.
+      buildDefaultDragHandles: false,
+      // onReorderItem is the current API: unlike the older onReorder it already
+      // applies the handout's `if (newIndex > oldIndex) newIndex--` fix.
+      onReorderItem: (oldIndex, newIndex) {
+        setState(() {
+          final moved = _courses.removeAt(oldIndex);
+          _courses.insert(newIndex, moved);
+        });
+      },
+      itemBuilder: (context, index) {
+        final course = _courses[index];
+        return ListTile(
+          key: ObjectKey(course), // every child needs a key
+          leading: Icon(course.icon),
+          title: Text(course.code),
+          subtitle: Text(course.name),
+          // Dragging this handle starts the reorder straight away.
+          trailing: ReorderableDragStartListener(
+            index: index,
+            child: const Icon(Icons.drag_handle),
+          ),
+        );
+      },
+    );
+  }
+
   // Exercise: confirmation is a whole screen that pops true / false.
   Future<void> _clearFavourites() async {
     final yes = await Navigator.push<bool>(
@@ -104,6 +218,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
             icon: const Icon(Icons.star_border_purple500),
             tooltip: 'Clear all favourites',
             onPressed: _clearFavourites,
+          ),
+          IconButton(
+            icon: Icon(_reorder ? Icons.done : Icons.swap_vert),
+            tooltip: _reorder ? 'Done reordering' : 'Reorder',
+            onPressed: _toggleReorder,
           ),
           IconButton(
             icon: _isGrid ? const Icon(Icons.grid_on) : const Icon(Icons.list),
@@ -160,6 +279,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
           Expanded(
             child: shown.isEmpty
                 ? const Center(child: Text('No classes! Alhamdulillah :)'))
+                : (_reorder && !_isGrid)
+                ? _buildReorderList()
                 : _isGrid
                     ? GridView.builder(
                         padding: const EdgeInsets.all(8),
@@ -220,18 +341,26 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         itemCount: shown.length,
                         itemBuilder: (context, index) {
                           final course = shown[index];
-                          return ListTile(
+                          final tile = ListTile(
                             tileColor: index.isOdd
                                 ? Colors.black.withValues(alpha: 0.03)
                                 : null,
-                            leading: CircleAvatar(
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer,
-                              child: Icon(course.icon,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimaryContainer),
+                            // Week 9: double-tap the avatar to star. (Not on the
+                            // whole row: its own onTap would win the arena.)
+                            leading: GestureDetector(
+                              onDoubleTap: () => _replace(
+                                course,
+                                course.copyWith(starred: !course.starred),
+                              ),
+                              child: CircleAvatar(
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer,
+                                child: Icon(course.icon,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onPrimaryContainer),
+                              ),
                             ),
                             title: Text(course.code),
                             subtitle: Text(
@@ -274,6 +403,36 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               ],
                             ),
                             onTap: () => _openDetail(course),
+                            onLongPress: () => _showMenu(course),
+                          );
+                          // Week 9: swipe left to remove, with UNDO.
+                          return Dismissible(
+                            // Course codes may repeat (Add course allows it),
+                            // so key by the object itself, not the code.
+                            key: ObjectKey(course),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              color: Colors.red,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 20),
+                              child:
+                                  const Icon(Icons.delete, color: Colors.white),
+                            ),
+                            confirmDismiss: (_) async {
+                              if (course.enrolled) {
+                                // Guard: enrolled courses can't be swiped away.
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(SnackBar(
+                                    content: Text(
+                                        '${course.code} is enrolled — untick it first'),
+                                  ));
+                                return false;
+                              }
+                              return true;
+                            },
+                            onDismissed: (_) => _removeWithUndo(course),
+                            child: tile,
                           );
                         },
                       ),
