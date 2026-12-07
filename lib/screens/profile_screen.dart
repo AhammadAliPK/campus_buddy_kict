@@ -44,8 +44,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _bio = _bioCtrl.text.trim();
         _matric = _matricCtrl.text.trim();
       }
+      _editing = !_editing;
     });
-    _editing = !_editing;
   }
 
   void _resetProfile() {

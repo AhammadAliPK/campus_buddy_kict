@@ -124,7 +124,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     ],
                   ),
                 )
-                : _isGrid
+                : shown.isEmpty
+                    ? Center(
+                        child: Text(
+                          _favOnly
+                              ? 'No favourite courses yet — tap ★ on any course'
+                              : 'No classes! Alhamdulillah :)',
+                        ),
+                      )
+                    : _isGrid
                     ? GridView.builder(
                         padding: const EdgeInsets.all(8),
                         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -132,7 +140,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           mainAxisSpacing: 8,
                           crossAxisSpacing: 8,
                         ),
-                        // itemCount: shown.length,
                         itemCount: shown.length,
                         itemBuilder: (context, index) {
                           final course = shown[index];
