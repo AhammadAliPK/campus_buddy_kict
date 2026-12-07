@@ -106,57 +106,59 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 : '$name in ${h}h ${m}m';
           }
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                child: Text('${times.gregorianDate} · Malaysia method',
-                    style: Theme.of(context).textTheme.titleMedium),
-              ),
-              if (countdown.isNotEmpty)
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload(); // fetch again — same as the refresh button
+              await _future; // spinner stays until data/error is back
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(countdown,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: Theme.of(context).colorScheme.primary)),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: Text('${times.gregorianDate} · Malaysia method',
+                      style: Theme.of(context).textTheme.titleMedium),
                 ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (var i = 0; i < rows.length; i++)
-                      if (i == nextIndex)
-                        Card(
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          margin: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 4),
-                          child: ListTile(
-                            leading: Icon(rows[i].$3),
-                            title: Text(rows[i].$1,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold)),
-                            trailing: Text(rows[i].$2,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.bold)),
-                          ),
-                        )
-                      else
-                        ListTile(
-                          leading: Icon(rows[i].$3),
-                          title: Text(rows[i].$1),
-                          trailing: Text(rows[i].$2,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold)),
-                        ),
-                  ],
-                ),
-              ),
-            ],
+                if (countdown.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(countdown,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary)),
+                  ),
+                for (var i = 0; i < rows.length; i++)
+                  if (i == nextIndex)
+                    Card(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      margin: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 4),
+                      child: ListTile(
+                        leading: Icon(rows[i].$3),
+                        title: Text(rows[i].$1,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
+                        trailing: Text(rows[i].$2,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.bold)),
+                      ),
+                    )
+                  else
+                    ListTile(
+                      leading: Icon(rows[i].$3),
+                      title: Text(rows[i].$1),
+                      trailing: Text(rows[i].$2,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                    ),
+              ],
+            ),
           );
         },
       ),

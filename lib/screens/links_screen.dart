@@ -77,6 +77,16 @@ class LinksScreen extends StatelessWidget {
             onTap: () => _openMap(context),
           ),
           ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
             subtitle: const Text('+60 3-6196 4000'),
@@ -93,6 +103,46 @@ class LinksScreen extends StatelessWidget {
             leading: const Icon(Icons.share),
             title: const Text('Share Campus Buddy KICT'),
             onTap: () => _share(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  Key _viewerKey = UniqueKey();
+
+  void _resetZoom() => setState(() => _viewerKey = UniqueKey());
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: Column(
+        children: [
+          Expanded(
+            child: InteractiveViewer(
+              key: _viewerKey,
+              maxScale: 5,
+              child:
+                  Center(child: Image.asset('assets/campus_map.png')),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: FilledButton.icon(
+              onPressed: _resetZoom,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Reset zoom'),
+            ),
           ),
         ],
       ),

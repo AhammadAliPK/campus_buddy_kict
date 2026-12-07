@@ -208,45 +208,128 @@ class _CoursesScreenState extends State<CoursesScreen> {
   Widget _buildList() {
     final courses = _visibleCourses;
 
+    // Note: Dismissible swipe-remove is kept in the list view only —
+    // it does not work well in the grid view.
+    // Exercise answer: drag-to-reorder (ReorderableListView) conflicts with the
+    // long-press bottom sheet because both listen for the same long-press gesture.
     return ListView.builder(
       itemCount: courses.length,
       itemBuilder: (context, index) {
         final course = courses[index];
 
-        return ListTile(
-          leading: Icon(
-            course.enrolled ? Icons.check_circle : course.icon,
-            color: course.enrolled
-                ? Colors.green
-                : Theme.of(context).colorScheme.primary,
+        return Dismissible(
+          key: ValueKey(course.code),
+          direction: DismissDirection.endToStart, // swipe right -> left only
+          background: Container(
+            color: Colors.red.shade400, // revealed behind the row
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 24),
+            child: const Icon(Icons.delete, color: Colors.white),
           ),
-          title: Text(course.code),
-          subtitle: Text(
-            '${course.name} · ${course.day} · ${course.lecturer}',
-          ),
-          trailing: IconButton(
-            icon: Icon(
-              course.isFavorite ? Icons.star : Icons.star_border,
-              color: course.isFavorite ? Colors.amber : null,
-            ),
-            onPressed: () => _toggleFavorite(course),
-          ),
-          onTap: () async {
-            final tapped = course;
-            final result = await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => CourseDetailScreen(course: tapped),
-              ),
-            );
-            if (result == true) {
-              setState(() => _courses.removeWhere((c) => c.code == tapped.code));
-            } else if (result is Course) {
-              final i = _courses.indexWhere((c) => c.code == tapped.code);
-              if (i != -1) setState(() => _courses[i] = result);
+          confirmDismiss: (_) async {
+            if (!course.enrolled) {
+              return true; // not enrolled -> just remove it
             }
+            return await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Remove enrolled course?'),
+                    content:
+                        Text('${course.code} is enrolled — remove anyway?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Keep'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Remove'),
+                      ),
+                    ],
+                  ),
+                ) ??
+                false; // dialog closed by tapping outside -> treat as "Keep"
           },
-          onLongPress: () => _confirmRemove(course),
+          onDismissed: (_) {
+            final removed = course;
+            final actualIndex =
+                _courses.indexWhere((c) => c.code == course.code);
+            if (actualIndex != -1) {
+              _courses.removeAt(actualIndex);
+            }
+            setState(() {});
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text('${removed.code} removed'),
+              action: SnackBarAction(
+                label: 'UNDO',
+                onPressed: () => setState(() => _courses.insert(
+                    actualIndex.clamp(0, _courses.length), removed)),
+              ),
+            ));
+          },
+          child: ListTile(
+            leading: Icon(
+              course.enrolled ? Icons.check_circle : course.icon,
+              color: course.enrolled
+                  ? Colors.green
+                  : Theme.of(context).colorScheme.primary,
+            ),
+            title: Text(course.code),
+            subtitle: Text(
+              '${course.name} · ${course.day} · ${course.lecturer}',
+            ),
+            trailing: IconButton(
+              icon: Icon(
+                course.isFavorite ? Icons.star : Icons.star_border,
+                color: course.isFavorite ? Colors.amber : null,
+              ),
+              onPressed: () => _toggleFavorite(course),
+            ),
+            onTap: () async {
+              final tapped = course;
+              final result = await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CourseDetailScreen(course: tapped),
+                ),
+              );
+              if (result == true) {
+                setState(
+                    () => _courses.removeWhere((c) => c.code == tapped.code));
+              } else if (result is Course) {
+                final i = _courses.indexWhere((c) => c.code == tapped.code);
+                if (i != -1) setState(() => _courses[i] = result);
+              }
+            },
+            onLongPress: () => showModalBottomSheet(
+              context: context,
+              builder: (context) => SafeArea(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  ListTile(
+                    leading: const Icon(Icons.star),
+                    title: const Text('Toggle favourite'),
+                    onTap: () {
+                      _toggleFavorite(course);
+                      Navigator.pop(context); // close the menu
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.delete),
+                    title: const Text('Remove'),
+                    onTap: () {
+                      final i =
+                          _courses.indexWhere((c) => c.code == course.code);
+                      if (i != -1) {
+                        _courses.removeAt(i);
+                        setState(() {});
+                      }
+                      Navigator.pop(context); // close the menu
+                    },
+                  ),
+                ]),
+              ),
+            ),
+          ),
         );
       },
     );

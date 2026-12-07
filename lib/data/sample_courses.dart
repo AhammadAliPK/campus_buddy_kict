@@ -9,6 +9,7 @@ const sampleCourses = [
     day: 'Monday',
     time: '08:00 - 10:00',
     icon: Icons.phone_iphone,
+    enrolled: true,
   ),
   Course(
     code: 'CSCI 4321',
