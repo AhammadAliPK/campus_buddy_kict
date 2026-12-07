@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -10,20 +11,51 @@ class PrayerScreen extends StatefulWidget {
 }
 
 class _PrayerScreenState extends State<PrayerScreen> {
+  static const _cityKey = 'selected_prayer_city';
+  static const _cities = [
+    'Kuala Lumpur',
+    'Kuantan',
+    'Batu Pahat',
+    'Shah Alam',
+  ];
+
   final _service = PrayerService();
+  String _selectedCity = _cities.first;
   late Future<PrayerTimes> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes();
+    _future = _loadSavedCityAndFetch();
+  }
+
+  Future<PrayerTimes> _loadSavedCityAndFetch() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_cityKey);
+    final city = (saved != null && _cities.contains(saved))
+        ? saved
+        : _selectedCity;
+
+    if (mounted && city != _selectedCity) {
+      setState(() => _selectedCity = city);
+    }
+    return _service.fetchTimes(city);
+  }
+
+  Future<void> _onCityChanged(String? newCity) async {
+    if (newCity == null || newCity == _selectedCity) return;
+    setState(() {
+      _selectedCity = newCity;
+      _future = _service.fetchTimes(newCity);
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_cityKey, newCity);
   }
 
   void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
+        _future = _service.fetchTimes(_selectedCity);
       });
 
-  /// Returns the index of the first prayer still ahead of [now], or -1 if all passed.
   int _nextPrayerIndex(List<(String, String, IconData)> rows, DateTime now) {
     final nowMinutes = now.hour * 60 + now.minute;
     for (int i = 0; i < rows.length; i++) {
@@ -56,115 +88,146 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Prayer times KL'),
+        title: const Text('Prayer times'),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
-      body: FutureBuilder<PrayerTimes>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.wifi_off, size: 56),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Could not load times\n${snapshot.error}',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: _reload,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Retry'),
-                    ),
-                  ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'City',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ),
-            );
-          }
+                DropdownButton<String>(
+                  value: _selectedCity,
+                  items: _cities
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .toList(),
+                  onChanged: _onCityChanged,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<PrayerTimes>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
-          final times = snapshot.data!;
-          final rows = [
-            ('Fajr', times.fajr, Icons.nightlight),
-            ('Sunrise', times.sunrise, Icons.wb_sunny),
-            ('Dhuhr', times.dhuhr, Icons.wb_sunny),
-            ('Asr', times.asr, Icons.wb_cloudy),
-            ('Maghrib', times.maghrib, Icons.brightness_3),
-            ('Isha', times.isha, Icons.dark_mode),
-          ];
-
-          final now = DateTime.now();
-          final nextIdx = _nextPrayerIndex(rows, now);
-          final countdown = nextIdx != -1
-              ? _countdownText(rows[nextIdx].$1, rows[nextIdx].$2, now)
-              : null;
-
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    Text(
-                      '${times.gregorianDate} · Malaysia method',
-                      style: Theme.of(context).textTheme.titleMedium,
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.wifi_off, size: 56),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Could not load times\n${snapshot.error}',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: _reload,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Retry'),
+                          ),
+                        ],
+                      ),
                     ),
-                    if (countdown != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        countdown,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.w600,
+                  );
+                }
+
+                final times = snapshot.data!;
+                final rows = [
+                  ('Imsak', times.imsak, Icons.bedtime_outlined),
+                  ('Fajr', times.fajr, Icons.nightlight),
+                  ('Sunrise', times.sunrise, Icons.wb_sunny),
+                  ('Dhuhr', times.dhuhr, Icons.wb_sunny),
+                  ('Asr', times.asr, Icons.wb_cloudy),
+                  ('Sunset', times.sunset, Icons.wb_twilight),
+                  ('Maghrib', times.maghrib, Icons.brightness_3),
+                  ('Isha', times.isha, Icons.dark_mode),
+                ];
+
+                final now = DateTime.now();
+                final nextIdx = _nextPrayerIndex(rows, now);
+                final countdown = nextIdx != -1
+                    ? _countdownText(rows[nextIdx].$1, rows[nextIdx].$2, now)
+                    : null;
+
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Column(
+                        children: [
+                          Text(
+                            '${times.gregorianDate} · $_selectedCity',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (countdown != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              countdown,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                             ),
+                          ],
+                        ],
                       ),
-                    ],
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: rows.length,
-                  itemBuilder: (context, index) {
-                    final (name, time, icon) = rows[index];
-                    final isNext = index == nextIdx;
-                    final tile = ListTile(
-                      leading: Icon(icon),
-                      title: Text(name),
-                      trailing: Text(
-                        time,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                    );
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        itemCount: rows.length,
+                        itemBuilder: (context, index) {
+                          final (name, time, icon) = rows[index];
+                          final isNext = index == nextIdx;
+                          final tile = ListTile(
+                            leading: Icon(icon),
+                            title: Text(name),
+                            trailing: Text(
+                              time,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          );
 
-                    return isNext
-                        ? Card(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer,
-                            child: tile,
-                          )
-                        : tile;
-                  },
-                ),
-              ),
-            ],
-          );
-        },
+                          return isNext
+                              ? Card(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primaryContainer,
+                                  child: tile,
+                                )
+                              : tile;
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
