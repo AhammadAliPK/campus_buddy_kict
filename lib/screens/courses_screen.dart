@@ -192,6 +192,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         ? 'No starred courses here yet'
                         : 'No classes! Alhamdulillah :)'))
                 : _isGrid
+                    // Swipe-to-remove is list view only: Dismissible doesn't work well in a grid.
                     ? GridView.builder(
                         padding: const EdgeInsets.all(8),
                         gridDelegate:
@@ -239,7 +240,57 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         itemCount: shown.length,
                         itemBuilder: (context, index) {
                           final course = shown[index];
-                          return ListTile(
+                          return Dismissible(
+                            key: ValueKey(course.code),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              color: Colors.red.shade400,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 24),
+                              child: const Icon(Icons.delete,
+                                  color: Colors.white),
+                            ),
+                            confirmDismiss: (_) async {
+                              if (!course.enrolled) return true;
+                              return await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) => AlertDialog(
+                                      title:
+                                          const Text('Remove enrolled course?'),
+                                      content: Text(
+                                          '${course.code} is enrolled — remove anyway?'),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, false),
+                                          child: const Text('Keep'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, true),
+                                          child: const Text('Remove'),
+                                        ),
+                                      ],
+                                    ),
+                                  ) ??
+                                  false; // tapped outside = Keep
+                            },
+                            onDismissed: (_) {
+                              // shown[index] != _courses[index] when filtered,
+                              // so find the course's real position first
+                              final i = _courses.indexOf(course);
+                              final removed = _courses.removeAt(i);
+                              setState(() {});
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text('${removed.code} removed'),
+                                action: SnackBarAction(
+                                  label: 'UNDO',
+                                  onPressed: () => setState(() => _courses
+                                      .insert(i.clamp(0, _courses.length), removed)),
+                                ),
+                              ));
+                            },
+                            child: ListTile(
                             tileColor: index.isOdd
                                 ? Colors.black.withValues(alpha: 0.03)
                                 : null,
@@ -279,7 +330,32 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               onPressed: () => _toggleFavorite(course),
                             ),
                             onTap: () => _openDetail(course),
-                            onLongPress: () => _confirmRemove(course),
+                            onLongPress: () => showModalBottomSheet(
+                              context: context,
+                              builder: (sheetContext) => SafeArea(
+                                child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ListTile(
+                                        leading: const Icon(Icons.star),
+                                        title: const Text('Toggle favourite'),
+                                        onTap: () {
+                                          _toggleFavorite(course);
+                                          Navigator.pop(sheetContext);
+                                        },
+                                      ),
+                                      ListTile(
+                                        leading: const Icon(Icons.delete),
+                                        title: const Text('Remove'),
+                                        onTap: () {
+                                          Navigator.pop(sheetContext);
+                                          _confirmRemove(course); // keeps the Week 5 confirm
+                                        },
+                                      ),
+                                    ]),
+                              ),
+                            ),
+                          ),
                           );
                         },
                       ),

@@ -114,6 +114,17 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: _openKuantanMap,
           ),
           ListTile(
+            leading: const Icon(Icons.zoom_in_map),
+            title: const Text('View offline map'),
+            subtitle: const Text('Pinch to zoom, two fingers to move'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
             subtitle: const Text('+60 3-6196 4000'),
@@ -132,6 +143,34 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: AppShare.shareApp,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  Key _viewerKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        key: _viewerKey, // a new key = rebuilt from scratch = zoom reset
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
+      ),
+      floatingActionButton: FilledButton.icon(
+        icon: const Icon(Icons.zoom_out_map),
+        label: const Text('Reset zoom'),
+        onPressed: () => setState(() => _viewerKey = UniqueKey()),
       ),
     );
   }

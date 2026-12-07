@@ -103,39 +103,42 @@ class _PrayerScreenState extends State<PrayerScreen> {
           final next = _nextIndex(rows);
           final scheme = Theme.of(context).colorScheme;
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                child: Text('${times.gregorianDate} · Malaysia method',
-                    style: Theme.of(context).textTheme.titleMedium),
-              ),
-              Text(_countdown(rows, next),
-                  style: TextStyle(color: scheme.primary)),
-              const SizedBox(height: 8),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  children: [
-                    for (int i = 0; i < rows.length; i++)
-                      Card(
-                        // Step 7: only the next prayer gets the colour
-                        color: i == next ? scheme.primaryContainer : null,
-                        elevation: i == next ? 2 : 0,
-                        child: ListTile(
-                          leading: Icon(rows[i].$3),
-                          title: Text(rows[i].$1),
-                          trailing: Text(rows[i].$2,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                  ],
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload(); // fetch again, same as the ↻ button
+              await _future; // spinner stays until data/error is back
+            },
+            child: ListView(
+              // lets you pull even when all 6 rows fit on screen
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+                  child: Text('${times.gregorianDate} · Malaysia method',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium),
                 ),
-              ),
-            ],
+                Text(_countdown(rows, next),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: scheme.primary)),
+                const SizedBox(height: 8),
+                for (int i = 0; i < rows.length; i++)
+                  Card(
+                    color: i == next ? scheme.primaryContainer : null,
+                    elevation: i == next ? 2 : 0,
+                    child: ListTile(
+                      leading: Icon(rows[i].$3),
+                      title: Text(rows[i].$1),
+                      trailing: Text(rows[i].$2,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),
