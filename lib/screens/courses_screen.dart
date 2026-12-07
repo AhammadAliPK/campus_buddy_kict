@@ -13,6 +13,9 @@ class CoursesScreen extends StatefulWidget {
 
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false; 
+  bool _favOnly = false;
+  String _selectedDay = 'All'; // NEW
+  static const _days = ['All', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']; // NEW
 
   late List<Course> _courses;
 
@@ -29,13 +32,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
   }
   
   Future<void> _addCourse() async {
-    final course = await showDialog<Course>(
-      context: context,
-      builder: (context) => const AddCourseDialog(),
-    );
-    if (course == null) return;
-    setState(() => _courses.add(course));
-  }
+  final course = await showDialog<Course>(
+    context: context,
+    builder: (context) => AddCourseDialog(
+      existingCodes: _courses.map((c) => c.code).toList(),
+    ),
+  );
+  if (course == null) return;
+  setState(() => _courses.add(course));
+}
 
   void _toggleEnrolled(int index) {
     setState(() {
@@ -53,8 +58,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
       .where((c) => c.enrolled)
       .fold<int>(0, (sum, c) => sum + c.creditHours);
 
-    // final shown = sampleCourses.where((c) => c.day == 'Monday').toList();
-
+    final shown = _courses.where((c) {
+      if (_favOnly && !c.isFavorite) return false;
+      if (_selectedDay != 'All' && c.day != _selectedDay) return false;
+      return true;
+    }).toList(); // NEW
+            
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Courses'),
@@ -77,6 +86,26 @@ class _CoursesScreenState extends State<CoursesScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text('${_courses.length} courses, $totalCh credit hours\nEnrolled: $enrolledCh CH'),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                FilterChip(
+                  label: const Text('★ Favourites only'),
+                  selected: _favOnly,
+                  onSelected: (v) => setState(() => _favOnly = v),
+                ),
+                DropdownButton<String>( // NEW
+                  value: _selectedDay,
+                  items: _days
+                      .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _selectedDay = v!),
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -104,9 +133,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           crossAxisSpacing: 8,
                         ),
                         // itemCount: shown.length,
-                        itemCount: _courses.length,
+                        itemCount: shown.length,
                         itemBuilder: (context, index) {
-                          final course = _courses[index];
+                          final course = shown[index];
                           return Card(
                             child: Center(
                               child: Column(
@@ -130,11 +159,24 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           );
                         },
                       )
-                    : ListView.builder(
+                      : ReorderableListView.builder(
+                        buildDefaultDragHandles: false, // NEW
                         padding: const EdgeInsets.symmetric(vertical: 8),
-                        itemCount: _courses.length,
+                        itemCount: shown.length,
+                        onReorder: (oldIndex, newIndex) {
+                          setState(() {
+                            if (newIndex > oldIndex) newIndex--;
+                            final moved = shown[oldIndex];
+                            final target = shown[newIndex];
+                            final oldReal = _courses.indexOf(moved);
+                            final newReal = _courses.indexOf(target);
+                            _courses.removeAt(oldReal);
+                            _courses.insert(newReal, moved);
+                          });
+                        },
                         itemBuilder: (context, index) {
-                          final course = _courses[index];
+                          final course = shown[index];
+                          final realIndex = _courses.indexOf(course);
                           // Swipe-remove is kept in the list view only; Dismissible does not fit the grid view.
                           return Dismissible(
                             key: ValueKey(course.code),
@@ -167,14 +209,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                   false;
                             },
                             onDismissed: (_) {
-                              final removed = _courses.removeAt(index);
+                              final removed = _courses.removeAt(realIndex);
                               setState(() {});
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text('${removed.code} removed'),
                                   action: SnackBarAction(
                                     label: 'UNDO',
-                                    onPressed: () => setState(() => _courses.insert(index, removed)),
+                                    onPressed: () => setState(() => _courses.insert(realIndex, removed)),
                                   ),
                                 ),
                               );
@@ -183,38 +225,50 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               tileColor: index.isOdd
                                   ? Colors.black.withValues(alpha: 0.03)
                                   : null,
-                              leading: CircleAvatar(
-                                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                                child: Icon(
-                                  course.enrolled ? Icons.check_circle : course.icon,
-                                  color: course.enrolled
-                                      ? Colors.green
-                                      : Theme.of(context).colorScheme.onPrimaryContainer,
+                              leading: GestureDetector(
+                                onTap: () => _toggleEnrolled(realIndex),
+                                child: CircleAvatar(
+                                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                                  child: Icon(
+                                    course.enrolled ? Icons.check_circle : course.icon,
+                                    color: course.enrolled
+                                        ? Colors.green
+                                        : Theme.of(context).colorScheme.onPrimaryContainer,
+                                  ),
                                 ),
                               ),
                               title: Text(course.code),
                               subtitle: Text(
                                 '${course.day} ${course.time} • ${course.venue ?? 'TBA'}\n${course.instructor ?? 'TBA'}',
                               ),
-                              trailing: IconButton(
-                                icon: Icon(
-                                  course.isFavorite ? Icons.star : Icons.star_border,
-                                  color: course.isFavorite ? Colors.amber : null,
-                                ),
-                                onPressed: () => _toggleFavorite(index),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: Icon(
+                                      course.isFavorite ? Icons.star : Icons.star_border,
+                                      color: course.isFavorite ? Colors.amber : null,
+                                    ),
+                                    onPressed: () => _toggleFavorite(realIndex),
+                                  ),
+                                  ReorderableDragStartListener(
+                                    index: index,
+                                    child: const Icon(Icons.drag_handle),
+                                  ),
+                                ],
                               ),
                               onTap: () async {
                                 final result = await Navigator.push<Object?>(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) => CourseDetailScreen(course: _courses[index]),
+                                    builder: (context) => CourseDetailScreen(course: course),
                                   ),
                                 );
 
                                 if (result == true) {
-                                  setState(() => _courses.removeAt(index));
+                                  setState(() => _courses.removeAt(realIndex));
                                 } else if (result is Course) {
-                                  setState(() => _courses[index] = result);
+                                  setState(() => _courses[realIndex] = result);
                                 }
                               },
                               onLongPress: () => showModalBottomSheet(
@@ -227,7 +281,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                         leading: const Icon(Icons.star),
                                         title: const Text('Toggle favourite'),
                                         onTap: () {
-                                          _toggleFavorite(index);
+                                          _toggleFavorite(realIndex);
                                           Navigator.pop(context);
                                         },
                                       ),
@@ -235,7 +289,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                         leading: const Icon(Icons.delete),
                                         title: const Text('Remove'),
                                         onTap: () {
-                                          _courses.removeAt(index);
+                                          _courses.removeAt(realIndex);
                                           setState(() {});
                                           Navigator.pop(context);
                                         },
