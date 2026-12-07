@@ -165,64 +165,62 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     ? _countdownText(rows[nextIdx].$1, rows[nextIdx].$2, now)
                     : null;
 
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Column(
-                        children: [
-                          Text(
-                            '${times.gregorianDate} · $_selectedCity',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          if (countdown != null) ...[
-                            const SizedBox(height: 4),
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _reload();
+                    await _future;
+                  },
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 8),
+                        child: Column(
+                          children: [
                             Text(
-                              countdown,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                              '${times.gregorianDate} · $_selectedCity',
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
+                            if (countdown != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                countdown,
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      color: Theme.of(context).colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        itemCount: rows.length,
-                        itemBuilder: (context, index) {
-                          final (name, time, icon) = rows[index];
-                          final isNext = index == nextIdx;
-                          final tile = ListTile(
-                            leading: Icon(icon),
-                            title: Text(name),
-                            trailing: Text(
-                              time,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                          );
-
-                          return isNext
-                              ? Card(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primaryContainer,
-                                  child: tile,
-                                )
-                              : tile;
-                        },
-                      ),
-                    ),
-                  ],
+                      for (int index = 0; index < rows.length; index++) ...[
+                        Builder(
+                          builder: (context) {
+                            final (name, time, icon) = rows[index];
+                            final isNext = index == nextIdx;
+                            final tile = ListTile(
+                              leading: Icon(icon),
+                              title: Text(name),
+                              trailing: Text(
+                                time,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            );
+                            return isNext
+                                ? Card(
+                                    color: Theme.of(context).colorScheme.primaryContainer,
+                                    child: tile,
+                                  )
+                                : tile;
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
                 );
               },
             ),
