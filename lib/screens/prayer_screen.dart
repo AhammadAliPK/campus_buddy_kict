@@ -21,6 +21,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   final _service = PrayerService();
   String _selectedCity = _cities.first;
+  String? _pinnedPrayer;
   late Future<PrayerTimes> _future;
 
   @override
@@ -161,9 +162,18 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
                 final now = DateTime.now();
                 final nextIdx = _nextPrayerIndex(rows, now);
+                final nextPrayerName = nextIdx != -1 ? rows[nextIdx].$1 : null;
                 final countdown = nextIdx != -1
                     ? _countdownText(rows[nextIdx].$1, rows[nextIdx].$2, now)
                     : null;
+
+                if (_pinnedPrayer != null) {
+                  final pinIdx = rows.indexWhere((r) => r.$1 == _pinnedPrayer);
+                  if (pinIdx > 0) {
+                    final pinned = rows.removeAt(pinIdx);
+                    rows.insert(0, pinned);
+                  }
+                }
 
                 return RefreshIndicator(
                   onRefresh: () async {
@@ -194,31 +204,66 @@ class _PrayerScreenState extends State<PrayerScreen> {
                           ],
                         ),
                       ),
-                      for (int index = 0; index < rows.length; index++) ...[
-                        Builder(
-                          builder: (context) {
-                            final (name, time, icon) = rows[index];
-                            final isNext = index == nextIdx;
-                            final tile = ListTile(
-                              leading: Icon(icon),
-                              title: Text(name),
-                              trailing: Text(
-                                time,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.bold),
+                      for (final (name, time, icon) in rows)
+                        Dismissible(
+                          key: ValueKey(name),
+                          direction: DismissDirection.startToEnd,
+                          background: Container(
+                            color: Theme.of(context).colorScheme.secondaryContainer,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.only(left: 24),
+                            child: const Icon(Icons.push_pin),
+                          ),
+                          confirmDismiss: (_) async {
+                            setState(() {
+                              _pinnedPrayer = (_pinnedPrayer == name) ? null : name;
+                            });
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  _pinnedPrayer == name
+                                      ? '$name pinned to top'
+                                      : '$name unpinned',
+                                ),
+                                duration: const Duration(seconds: 2),
                               ),
                             );
-                            return isNext
-                                ? Card(
-                                    color: Theme.of(context).colorScheme.primaryContainer,
-                                    child: tile,
-                                  )
-                                : tile;
+                            return false; // Snap back instead of deleting the row
                           },
+                          child: Builder(
+                            builder: (context) {
+                              final isNext = name == nextPrayerName;
+                              final isPinned = name == _pinnedPrayer;
+                              final tile = ListTile(
+                                leading: Icon(icon),
+                                title: Row(
+                                  children: [
+                                    Text(name),
+                                    if (isPinned) ...[
+                                      const SizedBox(width: 6),
+                                      const Icon(Icons.push_pin, size: 16),
+                                    ],
+                                  ],
+                                ),
+                                trailing: Text(
+                                  time,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                              );
+                              return isNext
+                                  ? Card(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primaryContainer,
+                                      child: tile,
+                                    )
+                                  : tile;
+                            },
+                          ),
                         ),
-                      ],
                     ],
                   ),
                 );
