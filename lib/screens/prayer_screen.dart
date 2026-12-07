@@ -1,33 +1,73 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
+
   @override
   State<PrayerScreen> createState() => _PrayerScreenState();
 }
 
 class _PrayerScreenState extends State<PrayerScreen> {
+  final _service = PrayerService();
+
+  final List<String> _cities = ['Kuala Lumpur', 'Shah Alam', 'Johor Bahru'];
+
+  String _selectedCity = 'Kuala Lumpur';
+
+  late Future<PrayerTimes> _future;
+
   DateTime _getPrayerDateTime(String time, DateTime date) {
-    final parts = time.split(':');
+    final cleanTime = time.split(' ').first;
+    final parts = cleanTime.split(':');
+
     final hour = int.parse(parts[0]);
     final minute = int.parse(parts[1]);
 
     return DateTime(date.year, date.month, date.day, hour, minute);
   }
 
-  final _service = PrayerService();
-  late Future<PrayerTimes> _future;
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes(); // in a FIELD — see tip below
+    _future = _service.fetchPrayerTimes(_selectedCity);
+    _loadSavedCity();
   }
 
-  void _reload() => setState(() {
-    _future = _service.fetchKlTimes();
-  });
+  Future<void> _loadSavedCity() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final savedCity = prefs.getString('selected_city');
+
+    if (savedCity != null && _cities.contains(savedCity)) {
+      if (!mounted) return;
+
+      setState(() {
+        _selectedCity = savedCity;
+        _future = _service.fetchPrayerTimes(_selectedCity);
+      });
+    }
+  }
+
+  Future<void> _changeCity(String city) async {
+    setState(() {
+      _selectedCity = city;
+      _future = _service.fetchPrayerTimes(city);
+    });
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('selected_city', city);
+  }
+
+
+  void _reload() {
+    setState(() {
+      _future = _service.fetchPrayerTimes(_selectedCity);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,14 +76,14 @@ class _PrayerScreenState extends State<PrayerScreen> {
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Prayer times · KL')),
+            appBar: AppBar(title: Text('Prayer times · $_selectedCity')),
             body: const Center(child: CircularProgressIndicator()),
           );
         }
 
         if (snapshot.hasError) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Prayer times · KL')),
+            appBar: AppBar(title: Text('Prayer times · $_selectedCity')),
             body: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -69,19 +109,32 @@ class _PrayerScreenState extends State<PrayerScreen> {
         final times = snapshot.data!;
 
         final rows = [
+          ('Imsak', times.imsak, Icons.bedtime),
           ('Fajr', times.fajr, Icons.nightlight),
           ('Sunrise', times.sunrise, Icons.wb_sunny),
           ('Dhuhr', times.dhuhr, Icons.wb_sunny),
           ('Asr', times.asr, Icons.wb_cloudy),
+          ('Sunset', times.sunset, Icons.wb_twilight),
           ('Maghrib', times.maghrib, Icons.brightness_3),
           ('Isha', times.isha, Icons.dark_mode),
         ];
 
+
+
         final now = DateTime.now();
 
         final upcomingPrayers = rows.where((row) {
+          final isPrayer = [
+            'Fajr',
+            'Dhuhr',
+            'Asr',
+            'Maghrib',
+            'Isha',
+          ].contains(row.$1);
+
           final prayerDateTime = _getPrayerDateTime(row.$2, now);
-          return prayerDateTime.isAfter(now);
+
+          return isPrayer && prayerDateTime.isAfter(now);
         }).toList();
 
         final nextPrayer = upcomingPrayers.isNotEmpty
@@ -105,7 +158,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Prayer times · KL'),
+                Text('Prayer times · $_selectedCity'),
                 if (nextPrayer != null)
                   Text(
                     '${nextPrayer.$1} in ${countdownHours}h ${countdownMinutes}m',
@@ -121,18 +174,43 @@ class _PrayerScreenState extends State<PrayerScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.all(12),
+                child: DropdownButtonFormField<String>(
+                  initialValue: _selectedCity,
+                  decoration: const InputDecoration(
+                    labelText: 'Select city',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.location_city),
+                  ),
+                  items: _cities.map((city) {
+                    return DropdownMenuItem<String>(
+                      value: city,
+                      child: Text(city),
+                    );
+                  }).toList(),
+                  onChanged: (city) {
+                    if (city != null) {
+                      _changeCity(city);
+                    }
+                  },
+                ),
+              ),
+
+              Padding(
+                padding: const EdgeInsets.all(12),
                 child: Text(
                   '${times.gregorianDate} · Malaysia method',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
+
               Expanded(
                 child: ListView(
                   children: [
                     for (final (name, time, icon) in rows)
+                    
                       Card(
                         color: nextPrayer != null && name == nextPrayer.$1
-                              ? Colors.green.shade100
+                            ? Colors.green.shade100
                             : null,
                         margin: const EdgeInsets.symmetric(
                           horizontal: 12,
