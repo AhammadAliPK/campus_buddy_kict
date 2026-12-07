@@ -10,12 +10,14 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   String _nickname = 'Guest Student';
   String _bio = 'Kuliyyah of ICT Year 2. Loves nasi ayam and clean code.';
-  String _matric = 'G251000'; // Change this to your actual matric number
+  String _matric = 'G251000';
 
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
   bool _editing = false;
+  int _ringIndex = 0;
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
   @override
   void initState() {
@@ -36,7 +38,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _toggleEdit() {
     setState(() {
       if (_editing) {
-        // Homework requirement: If nickname is empty or spaces, keep 'Guest Student'
         String enteredNickname = _nicknameCtrl.text.trim();
         if (enteredNickname.isEmpty) {
           _nickname = 'Guest Student';
@@ -69,15 +70,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Properly fitted custom photo using ClipOval
             Center(
-              child: ClipOval(
-                child: SizedBox(
-                  width: 96,
-                  height: 96,
-                  child: Image.asset(
-                    'assets/me.jpeg',
-                    fit: BoxFit.cover,
+              child: GestureDetector(
+                onDoubleTap: () =>
+                    setState(() => _ringIndex = (_ringIndex + 1) % 3),
+                child: CircleAvatar(
+                  radius: 52,
+                  backgroundColor: _ringColors[_ringIndex],
+                  child: ClipOval(
+                    child: SizedBox(
+                      width: 96,
+                      height: 96,
+                      child: Image.asset(
+                        'assets/me.jpeg',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -93,7 +101,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              // Matric Number text field
               TextField(
                 controller: _matricCtrl,
                 keyboardType: TextInputType.number,
@@ -120,7 +127,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: const Text('Save'),
               ),
               const SizedBox(height: 8),
-              // Reset Button (In-class exercise)
               TextButton.icon(
                 onPressed: () {
                   setState(() {
@@ -143,7 +149,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 4),
-              // Small grey text showing matric number under nickname
               Text(
                 'Matric: $_matric',
                 style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
