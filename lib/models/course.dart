@@ -25,16 +25,27 @@ class Course {
     this.enrolled = false,
 });
   
-  Course copyWith({bool? isFavorite, bool? enrolled}) => Course(
-    code, 
-    name, 
-    creditHours, 
-    day, 
-    icon, 
-    time, 
-    venue, 
-    instructor,
-    isFavorite: isFavorite ?? this.isFavorite,
-    enrolled: enrolled ?? this.enrolled,
-  );
+  Course copyWith({
+    String? code,
+    String? name,
+    int? creditHours,
+    String? day,
+    String? time,
+    String? venue,
+    String? instructor,
+    bool? isFavorite,
+    bool? enrolled,
+  }) =>
+      Course(
+        code ?? this.code,
+        name ?? this.name,
+        creditHours ?? this.creditHours,
+        day ?? this.day,
+        icon,
+        time ?? this.time,
+        venue ?? this.venue,
+        instructor ?? this.instructor,
+        isFavorite: isFavorite ?? this.isFavorite,
+        enrolled: enrolled ?? this.enrolled,
+      );
 }

@@ -204,15 +204,17 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 onPressed: () => _toggleFavorite(index),
                               ),
                               onTap: () async {
-                                final removed = await Navigator.push<bool>(
+                                final result = await Navigator.push<Object?>(
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) => CourseDetailScreen(course: _courses[index]),
                                   ),
                                 );
 
-                                if (removed == true) {
+                                if (result == true) {
                                   setState(() => _courses.removeAt(index));
+                                } else if (result is Course) {
+                                  setState(() => _courses[index] = result);
                                 }
                               },
                               onLongPress: () => showModalBottomSheet(
