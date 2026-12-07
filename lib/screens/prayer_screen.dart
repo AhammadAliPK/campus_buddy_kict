@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -10,18 +11,48 @@ class PrayerScreen extends StatefulWidget {
 }
 
 class _PrayerScreenState extends State<PrayerScreen> {
+  static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
+  static const _prefKey = 'prayer_city';
+
   final _service = PrayerService();
+  String _city = _cities.first;
   late Future<PrayerTimes> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes(); // in a FIELD, never inside build()
+    _future = _loadSavedCityThenFetch(); // in a FIELD, never inside build()
+  }
+
+  /// Homework 3: restore the last chosen city, then fetch its times.
+  Future<PrayerTimes> _loadSavedCityThenFetch() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_prefKey);
+      if (saved != null && _cities.contains(saved) && mounted) {
+        setState(() => _city = saved); // so title + dropdown show it too
+      }
+    } catch (_) {
+      // Storage unavailable: fall back to the default city.
+    }
+    return _service.fetchTimes(_city);
   }
 
   void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
+        _future = _service.fetchTimes(_city);
       });
+
+  Future<void> _selectCity(String? city) async {
+    if (city == null || city == _city) return;
+    setState(() {
+      _city = city;
+      _future = _service.fetchTimes(city);
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefKey, city);
+    } catch (_) {}
+  }
 
   /// 'HH:MM' -> minutes since midnight, or null if not parseable (e.g. '—').
   int? _minutes(String time) {
@@ -37,104 +68,124 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Prayer times · KL'),
+        title: Text('Prayer times · $_city'),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
-      body: FutureBuilder<PrayerTimes>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.wifi_off, size: 56),
-                  const SizedBox(height: 12),
-                  Text('Could not load times\n${snapshot.error}',
-                      textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _reload,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
-                  ),
-                ],
-              ),
-            );
-          }
-          final times = snapshot.data!;
-          final rows = [
-            ('Fajr', times.fajr, Icons.nightlight),
-            ('Sunrise', times.sunrise, Icons.wb_sunny),
-            ('Dhuhr', times.dhuhr, Icons.wb_sunny),
-            ('Asr', times.asr, Icons.wb_cloudy),
-            ('Maghrib', times.maghrib, Icons.brightness_3),
-            ('Isha', times.isha, Icons.dark_mode),
-          ];
-
-          // Step 7: first row still ahead of "now" is the next prayer.
-          final now = DateTime.now();
-          final nowMin = now.hour * 60 + now.minute;
-          int nextIndex = -1;
-          for (var i = 0; i < rows.length; i++) {
-            final m = _minutes(rows[i].$2);
-            if (m != null && m > nowMin) {
-              nextIndex = i;
-              break;
-            }
-          }
-
-          // Step 8: "Asr in 2h 15m"
-          String? countdown;
-          if (nextIndex >= 0) {
-            final diff = _minutes(rows[nextIndex].$2)! - nowMin;
-            countdown = '${rows[nextIndex].$1} in ${diff ~/ 60}h ${diff % 60}m';
-          }
-
-          final scheme = Theme.of(context).colorScheme;
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    Text('${times.gregorianDate} · Malaysia method',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    if (countdown != null)
-                      Text(countdown,
-                          style: Theme.of(context).textTheme.bodyMedium),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (var i = 0; i < rows.length; i++)
-                      Card(
-                        color:
-                            i == nextIndex ? scheme.primaryContainer : null,
-                        child: ListTile(
-                          leading: Icon(rows[i].$3),
-                          title: Text(rows[i].$1),
-                          trailing: Text(rows[i].$2,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: DropdownButton<String>(
+              isExpanded: true,
+              value: _city,
+              items: [
+                for (final c in _cities)
+                  DropdownMenuItem(value: c, child: Text(c)),
+              ],
+              onChanged: _selectCity,
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<PrayerTimes>(
+              future: _future,
+              builder: _buildResult,
+            ),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildResult(
+      BuildContext context, AsyncSnapshot<PrayerTimes> snapshot) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (snapshot.hasError) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.wifi_off, size: 56),
+            const SizedBox(height: 12),
+            Text('Could not load times\n${snapshot.error}',
+                textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _reload,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+    }
+    final times = snapshot.data!;
+    final rows = [
+      ('Imsak', times.imsak, Icons.bedtime),
+      ('Fajr', times.fajr, Icons.nightlight),
+      ('Sunrise', times.sunrise, Icons.wb_sunny),
+      ('Dhuhr', times.dhuhr, Icons.wb_sunny),
+      ('Asr', times.asr, Icons.wb_cloudy),
+      ('Sunset', times.sunset, Icons.wb_twilight),
+      ('Maghrib', times.maghrib, Icons.brightness_3),
+      ('Isha', times.isha, Icons.dark_mode),
+    ];
+
+    // First row still ahead of "now" is the next prayer.
+    final now = DateTime.now();
+    final nowMin = now.hour * 60 + now.minute;
+    int nextIndex = -1;
+    for (var i = 0; i < rows.length; i++) {
+      final m = _minutes(rows[i].$2);
+      if (m != null && m > nowMin) {
+        nextIndex = i;
+        break;
+      }
+    }
+
+    String? countdown;
+    if (nextIndex >= 0) {
+      final diff = _minutes(rows[nextIndex].$2)! - nowMin;
+      countdown = '${rows[nextIndex].$1} in ${diff ~/ 60}h ${diff % 60}m';
+    }
+
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              Text('${times.gregorianDate} · Malaysia method',
+                  style: Theme.of(context).textTheme.titleMedium),
+              if (countdown != null)
+                Text(countdown, style: Theme.of(context).textTheme.bodyMedium),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            children: [
+              for (var i = 0; i < rows.length; i++)
+                Card(
+                  color: i == nextIndex ? scheme.primaryContainer : null,
+                  child: ListTile(
+                    leading: Icon(rows[i].$3),
+                    title: Text(rows[i].$1),
+                    trailing: Text(rows[i].$2,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

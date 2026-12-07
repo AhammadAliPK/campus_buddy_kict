@@ -3,13 +3,17 @@ import 'package:http/http.dart' as http;
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 
 class PrayerService {
-  static const _baseUrl = 'https://api.aladhan.com/v1';
+  static const _host = 'api.aladhan.com';
 
-  Future<PrayerTimes> fetchKlTimes() async {
-    final response = await http
-        .get(Uri.parse('$_baseUrl/timingsByCity'
-            '?city=Kuala%20Lumpur&country=Malaysia&method=8'))
-        .timeout(const Duration(seconds: 10));
+  Future<PrayerTimes> fetchTimes(String city) async {
+    // Uri.https percent-encodes the city for us (space -> %20).
+    final uri = Uri.https(_host, '/v1/timingsByCity', {
+      'city': city,
+      'country': 'Malaysia',
+      'method': '8',
+    });
+    final response =
+        await http.get(uri).timeout(const Duration(seconds: 10));
 
     if (response.statusCode != 200) {
       throw Exception('API error: ${response.statusCode}');
