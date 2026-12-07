@@ -170,74 +170,73 @@ class _PrayerScreenState extends State<PrayerScreen> {
               IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
             ],
           ),
-          body: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: DropdownButtonFormField<String>(
-                  initialValue: _selectedCity,
-                  decoration: const InputDecoration(
-                    labelText: 'Select city',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.location_city),
+          body: RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _selectedCity,
+                    decoration: const InputDecoration(
+                      labelText: 'Select city',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.location_city),
+                    ),
+                    items: _cities.map((city) {
+                      return DropdownMenuItem<String>(
+                        value: city,
+                        child: Text(city),
+                      );
+                    }).toList(),
+                    onChanged: (city) {
+                      if (city != null) {
+                        _changeCity(city);
+                      }
+                    },
                   ),
-                  items: _cities.map((city) {
-                    return DropdownMenuItem<String>(
-                      value: city,
-                      child: Text(city),
-                    );
-                  }).toList(),
-                  onChanged: (city) {
-                    if (city != null) {
-                      _changeCity(city);
-                    }
-                  },
                 ),
-              ),
 
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  '${times.gregorianDate} · Malaysia method',
-                  style: Theme.of(context).textTheme.titleMedium,
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
 
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final (name, time, icon) in rows)
-                    
-                      Card(
-                        color: nextPrayer != null && name == nextPrayer.$1
-                            ? Colors.green.shade100
-                            : null,
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        child: ListTile(
-                          leading: Icon(icon),
-                          title: Text(
-                            name,
-                            style: TextStyle(
-                              fontWeight:
-                                  nextPrayer != null && name == nextPrayer.$1
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                          trailing: Text(
-                            time,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
+                for (final (name, time, icon) in rows)
+                  Card(
+                    color: nextPrayer != null && name == nextPrayer.$1
+                        ? Colors.green.shade100
+                        : null,
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    child: ListTile(
+                      leading: Icon(icon),
+                      title: Text(
+                        name,
+                        style: TextStyle(
+                          fontWeight:
+                              nextPrayer != null && name == nextPrayer.$1
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                         ),
                       ),
-                  ],
-                ),
-              ),
-            ],
+                      trailing: Text(
+                        time,
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
       },

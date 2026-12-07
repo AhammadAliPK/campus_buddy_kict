@@ -65,7 +65,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() => _courses.add(course));
   }
 
-  Future<void> _removeCourse(int index) async {
+  /*Future<void> _removeCourse(int index) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -89,7 +89,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         _courses.removeAt(index);
       });
     }
-  }
+  }*/
 
   @override
   void initState() {
@@ -144,9 +144,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             margin: const EdgeInsets.all(12),
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(
-                '${_courses.length} courses · $totalCh credit hours',
-              ),
+              child: Text('${_courses.length} courses · $totalCh credit hours'),
             ),
           ),
           Padding(
@@ -217,64 +215,149 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     itemBuilder: (context, index) {
                       final course = shown[index];
                       final actualIndex = _courses.indexOf(course);
-
-                      return ListTile(
-                        tileColor: index.isOdd
-                            ? Colors.black.withValues(alpha: 0.03)
-                            : null,
-                        leading: CircleAvatar(
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .primaryContainer,
-                          child: Icon(
-                            course.enrolled ? Icons.check_circle : course.icon,
-                            color: course.enrolled
-                                ? Colors.green
-                                : Theme.of(context)
-                                      .colorScheme
-                                      .onPrimaryContainer,
-                          ),
+                      return Dismissible(
+                        key: ValueKey(course.code),
+                        direction: DismissDirection
+                            .endToStart, // swipe right -> left only
+                        background: Container(
+                          color: Colors.red.shade400, // revealed behind the row
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 24),
+                          child: const Icon(Icons.delete, color: Colors.white),
                         ),
-                        title: Text(course.code),
-                        subtitle: Text(
-                          '${course.name} · ${course.creditHours} CH\n'
-                          '${course.day} ${course.time.split('–')[0]} · ${course.venue}\n'
-                          '${course.instructor ?? 'TBA'}',
-                        ),
-
-                        onTap: () async {
-                          final result = await Navigator.push<Object?>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  CourseDetailScreen(course: course),
+                        confirmDismiss: (_) async {
+                          if (!course.enrolled) {
+                            return true; // not enrolled -> just remove it
+                          }
+                          return await showDialog<bool>(
+                                context: context,
+                                builder: (context) => AlertDialog(
+                                  title: const Text('Remove enrolled course?'),
+                                  content: Text(
+                                    '${course.code} is enrolled — remove anyway?',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, false),
+                                      child: const Text('Keep'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, true),
+                                      child: const Text('Remove'),
+                                    ),
+                                  ],
+                                ),
+                              ) ??
+                              false; // dialog closed by tapping outside -> treat as "Keep"
+                        },
+                        onDismissed: (_) {
+                          final removed = _courses.removeAt(
+                            index,
+                          ); // remember WHAT you removed
+                          setState(() {});
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('${removed.code} removed'),
+                              action: SnackBarAction(
+                                label: 'UNDO',
+                                onPressed: () => setState(
+                                  () => _courses.insert(index, removed),
+                                ),
+                              ),
                             ),
                           );
-
-                          if (!mounted) return;
-
-                          if (result is Course) {
-                            setState(() {
-                              final index = _courses.indexOf(course);
-
-                              if (index != -1) {
-                                _courses[index] = result;
-                              }
-                            });
-                          } else if (result == true) {
-                            setState(() {
-                              _courses.remove(course);
-                            });
-                          }
                         },
-
-                        onLongPress: () => _removeCourse(actualIndex),
-                        trailing: IconButton(
-                          icon: Icon(
-                            course.isFavorite ? Icons.star : Icons.star_border,
-                            color: course.isFavorite ? Colors.amber : null,
+                        child: ListTile(
+                          tileColor: index.isOdd
+                              ? Colors.black.withValues(alpha: 0.03)
+                              : null,
+                          leading: CircleAvatar(
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primaryContainer,
+                            child: Icon(
+                              course.enrolled
+                                  ? Icons.check_circle
+                                  : course.icon,
+                              color: course.enrolled
+                                  ? Colors.green
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .onPrimaryContainer,
+                            ),
                           ),
-                          onPressed: () => _toggleFavorite(actualIndex),
+                          title: Text(course.code),
+                          subtitle: Text(
+                            '${course.name} · ${course.creditHours} CH\n'
+                            '${course.day} ${course.time.split('–')[0]} · ${course.venue}\n'
+                            '${course.instructor ?? 'TBA'}',
+                          ),
+
+                          onTap: () async {
+                            final result = await Navigator.push<Object?>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    CourseDetailScreen(course: course),
+                              ),
+                            );
+
+                            if (!mounted) return;
+
+                            if (result is Course) {
+                              setState(() {
+                                final index = _courses.indexOf(course);
+
+                                if (index != -1) {
+                                  _courses[index] = result;
+                                }
+                              });
+                            } else if (result == true) {
+                              setState(() {
+                                _courses.remove(course);
+                              });
+                            }
+                          },
+
+                          onLongPress: () => showModalBottomSheet(
+                            context: context,
+                            builder: (context) => SafeArea(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ListTile(
+                                    leading: const Icon(Icons.star),
+                                    title: const Text('Toggle favourite'),
+                                    onTap: () {
+                                      _toggleFavorite(index);
+                                      Navigator.pop(context); // close the menu
+                                    },
+                                  ),
+                                  ListTile(
+                                    leading: const Icon(Icons.delete),
+                                    title: const Text('Remove'),
+                                    onTap: () {
+                                      _courses.removeAt(index);
+                                      setState(() {});
+                                      Navigator.pop(context); // close the menu
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          trailing: IconButton(
+                            icon: Icon(
+                              course.isFavorite
+                                  ? Icons.star
+                                  : Icons.star_border,
+                              color: course.isFavorite ? Colors.amber : null,
+                            ),
+                            onPressed: () => _toggleFavorite(actualIndex),
+                          ),
                         ),
                       );
                     },

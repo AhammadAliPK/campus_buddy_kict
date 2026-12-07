@@ -73,7 +73,6 @@ class _LinksScreenState extends State<LinksScreen> {
 
   void _callHotline(BuildContext context) => _open(context, 'tel:+60361964000');
   void _emailAdvisor(BuildContext context) {
-
     final emailUri = Uri.parse(
       'mailto:nadhrah@iium.edu.my'
       '?subject=Advising%20session'
@@ -150,6 +149,16 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _openMapKuantan(context),
           ),
           ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
             subtitle: const Text('+60 3-6196 4000'),
@@ -168,6 +177,20 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _share(context),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatelessWidget {
+  const MapViewerScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
       ),
     );
   }

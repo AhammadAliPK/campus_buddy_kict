@@ -21,6 +21,7 @@ const List<Course> sampleCourses = [
     '14:00–15:20',
     'ICT LR 13 LVL 2D',
     'POYILIKANDIYIL AHAMMAD ALI',
+    enrolled: true,
   ),
   Course(
     'CSCI 4320',
