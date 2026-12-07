@@ -1,26 +1,29 @@
 import 'package:flutter/material.dart';
-
+ 
 const _defaultNickname = 'Guest Student';
-const _defaultBio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
+const _defaultBio = 'Kuliyyah of ICT · Year 4 · Mobile App Development.';
 const _defaultMatric = '2310077';
-
+ 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
-
+ 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
-
+ 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String _nickname = _defaultNickname;
+  String _nickname = 'Zulharizi';
   String _bio = _defaultBio;
   String _matric = _defaultMatric;
-
+ 
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
   bool _editing = false;
-
+  // Week 9 Step 5: double-tap the avatar cycles the ring colour
+  int _ringIndex = 0;
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+ 
   @override
   void initState() {
     super.initState();
@@ -28,7 +31,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
   }
-
+ 
   @override
   void dispose() {
     _nicknameCtrl.dispose();
@@ -36,7 +39,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _matricCtrl.dispose();
     super.dispose();
   }
-
+ 
   void _toggleEdit() {
     setState(() {
       if (_editing) {
@@ -52,7 +55,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _editing = !_editing;
     });
   }
-
+ 
   // Section D exercise: put everything back to the original values
   void _reset() {
     setState(() {
@@ -64,7 +67,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _matricCtrl.text = _matric;
     });
   }
-
+ 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -83,9 +86,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Homework 3: own photo from assets/ instead of the internet
-            const CircleAvatar(
-              radius: 48,
-              backgroundImage: AssetImage('assets/me.jpg'),
+            // Week 9 Step 5: GestureDetector is the OUTERMOST widget.
+            // The outer avatar is the coloured ring (not const: its colour
+            // changes at runtime); the inner one is still your photo.
+            GestureDetector(
+              onDoubleTap: () =>
+                  setState(() => _ringIndex = (_ringIndex + 1) % 3),
+              child: CircleAvatar(
+                radius: 52,
+                backgroundColor: _ringColors[_ringIndex], // the ring
+                child: const CircleAvatar(
+                  radius: 48,
+                  backgroundImage: AssetImage('assets/me.jpg'),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             if (_editing) ...[
@@ -124,10 +138,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: const Icon(Icons.save),
                 label: const Text('Save'),
               ),
-              TextButton(
-                onPressed: _reset,
-                child: const Text('Reset'),
-              ),
+              TextButton(onPressed: _reset, child: const Text('Reset')),
             ] else ...[
               Text(
                 _nickname,
@@ -153,3 +164,4 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 }
+ 

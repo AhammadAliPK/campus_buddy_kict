@@ -2,28 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
-
+ 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
-
+ 
   @override
   State<PrayerScreen> createState() => _PrayerScreenState();
 }
-
+ 
 class _PrayerScreenState extends State<PrayerScreen> {
   static const _cityKey = 'prayer_city'; // Homework 3: the saved key
-
+ 
   final _service = PrayerService();
   final _prefs = SharedPreferencesAsync(); // Homework 3
   String _city = PrayerService.cities.first; // Homework 1: remembered choice
   late Future<PrayerTimes> _future;
-
+ 
+  // Week 9 Homework 1: the pinned row, and the date it was pinned on
+  // ("for today": a new date from the API = nothing pinned).
+  String? _pinned;
+  String? _pinnedDate;
+ 
   @override
   void initState() {
     super.initState();
     _future = _loadSavedCityThenFetch(); // still in a FIELD
   }
-
+ 
   /// Homework 3: read the saved city first, then fetch that city.
   /// initState cannot await, so this whole thing is the Future.
   Future<PrayerTimes> _loadSavedCityThenFetch() async {
@@ -33,11 +38,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
     }
     return _service.fetchTimes(_city);
   }
-
+ 
   void _reload() => setState(() {
-        _future = _service.fetchTimes(_city);
-      });
-
+    _future = _service.fetchTimes(_city);
+  });
+ 
   /// Homework 1 + 3: new choice -> remember it, save it, fetch it.
   void _pickCity(String? city) {
     if (city == null || city == _city) return;
@@ -47,9 +52,21 @@ class _PrayerScreenState extends State<PrayerScreen> {
     });
     _prefs.setString(_cityKey, city);
   }
-
+ 
+  /// Homework 1: swipe right pins a row; swiping the pinned row unpins it.
+  void _togglePin(String name, String date) {
+    setState(() {
+      if (_pinned == name && _pinnedDate == date) {
+        _pinned = null; // swipe it again -> back to its normal place
+      } else {
+        _pinned = name;
+        _pinnedDate = date;
+      }
+    });
+  }
+ 
   // ---------- Step 7 + 8 helpers ----------
-
+ 
   /// "05:42" -> minutes since midnight (342). null if it isn't a time ("—").
   int? _toMinutes(String time) {
     final parts = time.split(':');
@@ -59,18 +76,18 @@ class _PrayerScreenState extends State<PrayerScreen> {
     if (h == null || m == null) return null;
     return h * 60 + m;
   }
-
+ 
   List<(String, String, IconData)> _rowsFor(PrayerTimes times) => [
-        ('Imsak', times.imsak, Icons.bedtime), // Homework 2
-        ('Fajr', times.fajr, Icons.nightlight),
-        ('Sunrise', times.sunrise, Icons.wb_sunny),
-        ('Dhuhr', times.dhuhr, Icons.wb_sunny),
-        ('Asr', times.asr, Icons.wb_cloudy),
-        ('Sunset', times.sunset, Icons.wb_twilight), // Homework 2
-        ('Maghrib', times.maghrib, Icons.brightness_3),
-        ('Isha', times.isha, Icons.dark_mode),
-      ];
-
+    ('Imsak', times.imsak, Icons.bedtime), // Homework 2
+    ('Fajr', times.fajr, Icons.nightlight),
+    ('Sunrise', times.sunrise, Icons.wb_sunny),
+    ('Dhuhr', times.dhuhr, Icons.wb_sunny),
+    ('Asr', times.asr, Icons.wb_cloudy),
+    ('Sunset', times.sunset, Icons.wb_twilight), // Homework 2
+    ('Maghrib', times.maghrib, Icons.brightness_3),
+    ('Isha', times.isha, Icons.dark_mode),
+  ];
+ 
   /// Step 7: index of the first row still ahead of "now", or -1 after Isha.
   int _nextIndex(List<(String, String, IconData)> rows) {
     final now = DateTime.now();
@@ -81,7 +98,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     }
     return -1;
   }
-
+ 
   /// Step 8 (bonus): "Asr in 2h 15m".
   String _countdown(PrayerTimes times) {
     final rows = _rowsFor(times);
@@ -93,7 +110,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     final m = diff % 60;
     return '${rows[i].$1} in ${h > 0 ? '${h}h ' : ''}${m}m';
   }
-
+ 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -109,8 +126,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     !snapshot.hasData) {
                   return const SizedBox.shrink();
                 }
-                return Text(_countdown(snapshot.data!),
-                    style: Theme.of(context).textTheme.bodySmall);
+                return Text(
+                  _countdown(snapshot.data!),
+                  style: Theme.of(context).textTheme.bodySmall,
+                );
               },
             ),
           ],
@@ -159,8 +178,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
                       children: [
                         const Icon(Icons.wifi_off, size: 56),
                         const SizedBox(height: 12),
-                        Text('Could not load times\n${snapshot.error}',
-                            textAlign: TextAlign.center),
+                        Text(
+                          'Could not load times\n${snapshot.error}',
+                          textAlign: TextAlign.center,
+                        ),
                         const SizedBox(height: 12),
                         FilledButton.icon(
                           onPressed: _reload,
@@ -174,55 +195,111 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 // 3. success -> the list
                 final times = snapshot.data!;
                 final rows = _rowsFor(times);
-                final next = _nextIndex(rows); // Step 7
+                // Step 7: work out "next" BEFORE moving any row, because it
+                // depends on the time order. Remember it by NAME.
+                final next = _nextIndex(rows);
+                final nextName = next == -1 ? null : rows[next].$1;
+                // Homework 1: the pinned row goes to the top (today only)
+                final pinned = _pinnedDate == times.gregorianDate
+                    ? _pinned
+                    : null;
+                final p = rows.indexWhere((r) => r.$1 == pinned);
+                if (p > 0) rows.insert(0, rows.removeAt(p));
                 final scheme = Theme.of(context).colorScheme;
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text('${times.gregorianDate} · Malaysia method',
-                          style: Theme.of(context).textTheme.titleMedium),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final (i, (name, time, icon)) in rows.indexed)
-                            if (i == next)
-                              Card(
-                                color: scheme.primaryContainer,
-                                margin: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 4),
-                                child: ListTile(
-                                  leading: Icon(icon,
-                                      color: scheme.onPrimaryContainer),
-                                  title: Text('$name · next',
+                // Week 9 Step 1: pull down to refresh. The header moved
+                // INSIDE the ListView (no more Column + Expanded), so you
+                // can pull from anywhere on the list.
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _reload(); // fetch again, same as the refresh button
+                    await _future; // spinner stays until data/error is back
+                  },
+                  child: ListView(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          '${times.gregorianDate} · Malaysia method',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      for (final (name, time, icon) in rows)
+                        // Homework 1: swipe a row RIGHT (startToEnd) to pin
+                        // it. confirmDismiss pins it and answers false, so
+                        // the row snaps back instead of being removed.
+                        Dismissible(
+                          key: ValueKey(name),
+                          direction: DismissDirection.startToEnd,
+                          background: Container(
+                            color: Colors.green.shade400,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.only(left: 24),
+                            child: Icon(
+                              name == pinned
+                                  ? Icons.push_pin_outlined
+                                  : Icons.push_pin,
+                              color: Colors.white,
+                            ),
+                          ),
+                          confirmDismiss: (_) async {
+                            _togglePin(name, times.gregorianDate);
+                            return false;
+                          },
+                          child: name == nextName
+                              ? Card(
+                                  color: scheme.primaryContainer,
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  child: ListTile(
+                                    leading: Icon(
+                                      icon,
+                                      color: scheme.onPrimaryContainer,
+                                    ),
+                                    title: Text(
+                                      '$name · next',
                                       style: TextStyle(
-                                          color: scheme.onPrimaryContainer)),
-                                  trailing: Text(time,
+                                        color: scheme.onPrimaryContainer,
+                                      ),
+                                    ),
+                                    subtitle: name == pinned
+                                        ? Text(
+                                            'Pinned for today',
+                                            style: TextStyle(
+                                              color: scheme.onPrimaryContainer,
+                                            ),
+                                          )
+                                        : null,
+                                    trailing: Text(
+                                      time,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleLarge
                                           ?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                              color:
-                                                  scheme.onPrimaryContainer)),
-                                ),
-                              )
-                            else
-                              ListTile(
-                                leading: Icon(icon),
-                                title: Text(name),
-                                trailing: Text(time,
+                                            fontWeight: FontWeight.bold,
+                                            color: scheme.onPrimaryContainer,
+                                          ),
+                                    ),
+                                  ),
+                                )
+                              : ListTile(
+                                  leading: Icon(icon),
+                                  title: Text(name),
+                                  subtitle: name == pinned
+                                      ? const Text('Pinned for today')
+                                      : null,
+                                  trailing: Text(
+                                    time,
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleLarge
-                                        ?.copyWith(
-                                            fontWeight: FontWeight.bold)),
-                              ),
-                        ],
-                      ),
-                    ),
-                  ],
+                                        ?.copyWith(fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                        ),
+                    ],
+                  ),
                 );
               },
             ),
@@ -232,3 +309,4 @@ class _PrayerScreenState extends State<PrayerScreen> {
     );
   }
 }
+ 
