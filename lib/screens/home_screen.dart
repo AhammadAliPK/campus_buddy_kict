@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/screens/campus_map_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
@@ -91,18 +90,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
                 _loadPrayerCity(); // city may have changed on that screen
               },
-            ),
-          ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.map),
-              title: const Text('Campus map'),
-              subtitle: const Text('Pinch to zoom'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const CampusMapScreen()),
-              ),
             ),
           ),
           Card(

@@ -16,9 +16,6 @@ class CoursesScreen extends StatefulWidget {
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
 
-  // Week 9: reorder mode swaps the list for a drag-to-reorder list.
-  bool _reorder = false;
-
   // sampleCourses is const (frozen), so work on a copy we may change.
   List<Course> _courses = List.of(sampleCourses);
 
@@ -43,9 +40,17 @@ class _CoursesScreenState extends State<CoursesScreen> {
       context: context,
       builder: (context) => const AddCourseDialog(),
     );
-    if (course != null) {
-      setState(() => _courses = [..._courses, course]);
+    if (course == null) return;
+    // Dismissible/Reorderable rows are keyed by code, so codes must be unique.
+    if (_courses.any((c) => c.code == course.code)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+            SnackBar(content: Text('${course.code} is already in your list')));
+      return;
     }
+    setState(() => _courses = [..._courses, course]);
   }
 
   // Capture the course (not its position) before awaiting: the list may be
@@ -98,7 +103,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             ),
             ListTile(
               leading: Icon(course.starred ? Icons.star_border : Icons.star),
-              title: Text(course.starred ? 'Remove star' : 'Star'),
+              title: const Text('Toggle favourite'),
               onTap: () {
                 Navigator.pop(sheetContext);
                 _replace(course, course.copyWith(starred: !course.starred));
@@ -130,48 +135,28 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
-  void _toggleReorder() {
-    if (!_reorder && _dayFilter != null) {
-      // The order of a filtered subset isn't meaningful.
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-            content: Text('Clear the day filter (All) to reorder')));
-      return;
-    }
-    setState(() => _reorder = !_reorder);
-  }
-
-  // Week 9: ReorderableListView — long-press a row, then drag it.
-  Widget _buildReorderList() {
-    return ReorderableListView.builder(
-      padding: const EdgeInsets.only(bottom: 88),
-      itemCount: _courses.length,
-      // We draw our own handle (below), so turn off the default long-press.
-      buildDefaultDragHandles: false,
-      // onReorderItem is the current API: unlike the older onReorder it already
-      // applies the handout's `if (newIndex > oldIndex) newIndex--` fix.
-      onReorderItem: (oldIndex, newIndex) {
-        setState(() {
-          final moved = _courses.removeAt(oldIndex);
-          _courses.insert(newIndex, moved);
-        });
-      },
-      itemBuilder: (context, index) {
-        final course = _courses[index];
-        return ListTile(
-          key: ObjectKey(course), // every child needs a key
-          leading: Icon(course.icon),
-          title: Text(course.code),
-          subtitle: Text(course.name),
-          // Dragging this handle starts the reorder straight away.
-          trailing: ReorderableDragStartListener(
-            index: index,
-            child: const Icon(Icons.drag_handle),
-          ),
-        );
-      },
-    );
+  // Exercise: ReorderableListView hands us positions in `shown` (the filtered
+  // list). Translate them to positions in _courses so reordering also works
+  // while a day filter is on. onReorderItem already adjusts newIndex for the
+  // removal (the old `if (newIndex > oldIndex) newIndex--` is not needed).
+  void _reorderCourses(List<Course> shown, int oldIndex, int newIndex) {
+    setState(() {
+      final moved = shown[oldIndex];
+      final rest = [
+        for (final c in shown)
+          if (!identical(c, moved)) c,
+      ];
+      _courses.removeWhere((c) => identical(c, moved));
+      if (newIndex < rest.length) {
+        final at = _courses.indexWhere((c) => identical(c, rest[newIndex]));
+        _courses.insert(at, moved);
+      } else if (rest.isEmpty) {
+        _courses.add(moved);
+      } else {
+        final at = _courses.indexWhere((c) => identical(c, rest.last));
+        _courses.insert(at + 1, moved);
+      }
+    });
   }
 
   // Exercise: confirmation is a whole screen that pops true / false.
@@ -218,11 +203,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
             icon: const Icon(Icons.star_border_purple500),
             tooltip: 'Clear all favourites',
             onPressed: _clearFavourites,
-          ),
-          IconButton(
-            icon: Icon(_reorder ? Icons.done : Icons.swap_vert),
-            tooltip: _reorder ? 'Done reordering' : 'Reorder',
-            onPressed: _toggleReorder,
           ),
           IconButton(
             icon: _isGrid ? const Icon(Icons.grid_on) : const Icon(Icons.list),
@@ -279,9 +259,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
           Expanded(
             child: shown.isEmpty
                 ? const Center(child: Text('No classes! Alhamdulillah :)'))
-                : (_reorder && !_isGrid)
-                ? _buildReorderList()
                 : _isGrid
+                    // Note: swipe-to-remove (Dismissible) is list view only; it
+                    // does not work well in the grid.
                     ? GridView.builder(
                         padding: const EdgeInsets.all(8),
                         gridDelegate:
@@ -336,9 +316,18 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           );
                         },
                       )
-                    : ListView.builder(
+                    // Exercise answer: YES, drag-to-reorder conflicts with the
+                    // long-press bottom sheet. Both start from a long-press, and
+                    // the ListTile's own onLongPress sits deeper in the tree, so
+                    // it wins the gesture arena: the sheet opens and the row
+                    // never starts dragging (confirmed in a widget test).
+                    // Swipe-remove does not fight reordering: Dismissible reads
+                    // horizontal drags, reordering reads vertical ones.
+                    : ReorderableListView.builder(
                         padding: const EdgeInsets.only(bottom: 88),
                         itemCount: shown.length,
+                        onReorderItem: (oldIndex, newIndex) =>
+                            _reorderCourses(shown, oldIndex, newIndex),
                         itemBuilder: (context, index) {
                           final course = shown[index];
                           final tile = ListTile(
@@ -407,29 +396,44 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           );
                           // Week 9: swipe left to remove, with UNDO.
                           return Dismissible(
-                            // Course codes may repeat (Add course allows it),
-                            // so key by the object itself, not the code.
-                            key: ObjectKey(course),
+                            // Key by the course code, never the index (_addCourse
+                            // refuses duplicate codes, so it stays unique).
+                            key: ValueKey(course.code),
                             direction: DismissDirection.endToStart,
                             background: Container(
-                              color: Colors.red,
+                              color: Colors.red.shade400,
                               alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: 20),
+                              padding: const EdgeInsets.only(right: 24),
                               child:
                                   const Icon(Icons.delete, color: Colors.white),
                             ),
+                            // Enrolled course -> ask first; others go silently.
                             confirmDismiss: (_) async {
-                              if (course.enrolled) {
-                                // Guard: enrolled courses can't be swiped away.
-                                ScaffoldMessenger.of(context)
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(SnackBar(
-                                    content: Text(
-                                        '${course.code} is enrolled — untick it first'),
-                                  ));
-                                return false;
+                              if (!course.enrolled) {
+                                return true;
                               }
-                              return true;
+                              return await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) => AlertDialog(
+                                      title:
+                                          const Text('Remove enrolled course?'),
+                                      content: Text(
+                                          '${course.code} is enrolled — remove anyway?'),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, false),
+                                          child: const Text('Keep'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, true),
+                                          child: const Text('Remove'),
+                                        ),
+                                      ],
+                                    ),
+                                  ) ??
+                                  false; // tapped outside -> treat as "Keep"
                             },
                             onDismissed: (_) => _removeWithUndo(course),
                             child: tile,

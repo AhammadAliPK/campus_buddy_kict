@@ -115,6 +115,17 @@ class _LinksScreenState extends State<LinksScreen> {
             subtitle: const Text('IIUM Kuantan Campus'),
             onTap: () => _openMap('IIUM Kuantan Campus', 3.8167, 103.3333),
           ),
+          // Week 9: pinch-zoom offline map (assets/campus_map.png).
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
@@ -134,6 +145,40 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: _share,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  // Bonus: a new Key makes Flutter rebuild the viewer from scratch,
+  // which throws away the current zoom/pan.
+  Key _viewerKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Campus map'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => setState(() => _viewerKey = UniqueKey()),
+            icon: const Icon(Icons.zoom_out_map),
+            label: const Text('Reset zoom'),
+          ),
+        ],
+      ),
+      body: InteractiveViewer(
+        key: _viewerKey,
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
       ),
     );
   }
