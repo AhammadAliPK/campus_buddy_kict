@@ -39,12 +39,12 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: Icon(Icons.wb_twilight),
               title: Text('Prayer times'),
-              subtitle: Text('Arrives in Week 8'),
+              subtitle: Text('Today in Kuala Lumpur'),
               trailing: Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.push(
+              onTap: () async {
+                await Navigator.push<bool>(
                   context,
-                  MaterialPageRoute(builder: (context) => const PrayerScreen()),
+                  MaterialPageRoute(builder: (_) => PrayerScreen()),
                 );
               },
             ),
