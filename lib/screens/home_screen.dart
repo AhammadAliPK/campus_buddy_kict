@@ -1,6 +1,6 @@
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
-import 'package:campus_buddy_kict/screens/placeholder_screen.dart';
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:flutter/material.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -52,14 +52,11 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.wb_twilight),
               title: const Text('Prayer times'),
-              subtitle: const Text('Arrives in Week 8'),
+              subtitle: const Text('Today, in the city you pick'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const PlaceholderScreen(
-                      title: 'Prayer times', note: 'Coming in Week 8'),
-                ),
+                MaterialPageRoute(builder: (_) => const PrayerScreen()),
               ),
             ),
           ),

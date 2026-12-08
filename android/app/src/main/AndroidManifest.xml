@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Week 8: internet access (release builds need it written here). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Week 7: Android 11+ must declare which other apps we may open. -->
     <queries>
         <intent>
