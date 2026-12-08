@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/services/link_opener.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class LinkItem {
   final String title, subtitle;
@@ -12,8 +13,15 @@ class LinkItem {
   const LinkItem(this.title, this.subtitle, this.icon, this.uri);
 }
 
-class LinksScreen extends StatelessWidget {
+class LinksScreen extends StatefulWidget {
   const LinksScreen({super.key});
+
+  @override
+  State<LinksScreen> createState() => _LinksScreenState();
+}
+
+class _LinksScreenState extends State<LinksScreen> {
+  bool _openInApp = false;
 
   static const List<LinkItem> _links = [
     LinkItem(
@@ -40,10 +48,31 @@ class LinksScreen extends StatelessWidget {
       Icons.computer,
       'https://www.iium.edu.my/kict',
     ),
+    // Homework Asg 5 to add kuantan campus and celpad links
+    LinkItem(
+      'IIUM Kuantan Campus',
+      'Campus location on map',
+      Icons.map,
+      'geo:3.84345, 103.30389?q=IIUM+Kuantan+Campus',
+    ),
+    LinkItem(
+      'CELPAD',
+      'Centre for Languages and Pre-University Academic Development',
+      Icons.language,
+      'https://centre.iium.edu.my/celpad/',
+    ),
   ];
 
-  Future<void> _open(BuildContext context, String uri) async {
-    final ok = await LinkOpener.open(uri);
+  Future<void> _open(BuildContext context, String uriString) async {
+    final uri = Uri.parse(uriString);
+
+    final isWebsite = uri.scheme == 'http' || uri.scheme == 'https';
+
+    final mode = isWebsite && _openInApp
+        ? LaunchMode.inAppBrowserView
+        : LaunchMode.externalApplication;
+
+    final ok = await LinkOpener.open(uriString, mode: mode);
 
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -56,8 +85,9 @@ class LinksScreen extends StatelessWidget {
 
   void _emailAdvisor(BuildContext context) => _open(
     context,
-    'mailto:advisor@iium.edu.my?subject=Advising%20session'
-    '&body=Assalammualaikum%2C%20I%20would%20like%20to%20book%20a%20slot.',
+    'mailto:nadhrah@iium.edu.my?subject=Advising%20session'
+    '&body=Assalammualaikum%2C%20I%20would%20like%20to%20book%20a%20slot.'
+    '%20My%20matric%20number%20is%202316604.',
   );
 
   void _openMap(BuildContext context) => _open(
@@ -80,6 +110,19 @@ class LinksScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          SwitchListTile(
+            title: const Text('Open in-app'),
+            subtitle: const Text('Open websites inside the app'),
+            value: _openInApp,
+            onChanged: (value) {
+              setState(() {
+                _openInApp = value;
+              });
+            },
+          ),
+
+          const Divider(),
+
           ..._links.map(
             (l) => Card(
               child: ListTile(
