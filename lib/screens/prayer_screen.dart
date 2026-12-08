@@ -46,6 +46,23 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchTimes(_city);
   });
 
+  // Homework: rows pinned to the top, newest first.
+  final List<String> _pinned = [];
+
+  void _togglePin(String name) => setState(() {
+    if (!_pinned.remove(name)) _pinned.insert(0, name);
+  });
+
+  // week 9: stay busy until the new data (or error) is back.
+  Future<void> _refresh() async {
+    _reload();
+    try {
+      await _future;
+    } catch (_) {
+      // The FutureBuilder already shows the error screen.
+    }
+  }
+
   /// 'HH:MM' -> minutes since midnight, or null if it isn't a time ('--').
   static int? _minutes(String time) {
     final parts = time.split(':');
@@ -144,53 +161,74 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 final timeStyle = Theme.of(context).textTheme.titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold);
 
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        children: [
-                          Text(
-                            '${times.gregorianDate} · Malaysia method',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          if (countdown != null) ...[
-                            const SizedBox(height: 4),
+                // Remember the next prayer by name: pinning changes the order.
+                final nextName = nextIndex == -1 ? null : rows[nextIndex].$1;
+                final ordered = [
+                  for (final p in _pinned) rows.firstWhere((r) => r.$1 == p),
+                  ...rows.where((r) => !_pinned.contains(r.$1)),
+                ];
+
+                return RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          children: [
                             Text(
-                              countdown,
-                              style: TextStyle(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              '${times.gregorianDate} · Malaysia method',
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
+                            if (countdown != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                countdown,
+                                style: TextStyle(
+                                  color: scheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        children: [
-                          for (final (i, (name, time, icon)) in rows.indexed)
-                            i == nextIndex
-                                ? Card(
-                                    color: scheme.primaryContainer,
-                                    child: ListTile(
-                                      leading: Icon(icon),
-                                      title: Text(name),
-                                      subtitle: const Text('Next prayer'),
-                                      trailing: Text(time, style: timeStyle),
-                                    ),
-                                  )
-                                : ListTile(
-                                    leading: Icon(icon),
-                                    title: Text(name),
-                                    trailing: Text(time, style: timeStyle),
-                                  ),
-                        ],
-                      ),
-                    ),
-                  ],
+                      for (final (name, time, icon) in ordered)
+                        Dismissible(
+                          key: ValueKey(name),
+                          direction: DismissDirection.startToEnd,
+                          background: Container(
+                            color: scheme.secondaryContainer,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.only(left: 24),
+                            child: const Icon(Icons.push_pin),
+                          ),
+                          // Pin (or unpin), then return false: the row stays.
+                          confirmDismiss: (_) async {
+                            _togglePin(name);
+                            return false;
+                          },
+                          child: Card(
+                            elevation: name == nextName ? 1 : 0,
+                            color: name == nextName
+                                ? scheme.primaryContainer
+                                : Colors.transparent,
+                            child: ListTile(
+                              leading: Icon(
+                                _pinned.contains(name) ? Icons.push_pin : icon,
+                              ),
+                              title: Text(name),
+                              subtitle: name == nextName
+                                  ? const Text('Next prayer')
+                                  : null,
+                              trailing: Text(time, style: timeStyle),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 );
               },
             ),

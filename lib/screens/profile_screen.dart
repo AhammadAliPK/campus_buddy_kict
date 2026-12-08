@@ -13,6 +13,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
  final _bioCtrl = TextEditingController();
  final _matricCtrl = TextEditingController();
  bool _editing = false;
+ int _ringIndex = 0; // week 9: double-tap cycles the ring colour
+ final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
  @override
  void initState() {
@@ -70,10 +72,21 @@ _nicknameCtrl.text = _nickname;
  child: Column(
  crossAxisAlignment: CrossAxisAlignment.stretch,
  children: [
- const CircleAvatar(
- radius: 48,
-backgroundImage: AssetImage('assets/Me.jpeg'), 
-),
+ // Center keeps the ring round inside the stretched Column.
+ Center(
+   child: GestureDetector(
+     onDoubleTap: () =>
+         setState(() => _ringIndex = (_ringIndex + 1) % 3),
+     child: CircleAvatar(
+       radius: 52,
+       backgroundColor: _ringColors[_ringIndex],
+       child: const CircleAvatar(
+         radius: 48,
+         backgroundImage: AssetImage('assets/Me.jpeg'),
+       ),
+     ),
+   ),
+ ),
  const SizedBox(height: 12),
  if (_editing) ...[
  TextField(

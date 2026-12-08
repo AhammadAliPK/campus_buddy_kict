@@ -103,32 +103,143 @@ class _CoursesScreenState extends State<CoursesScreen> {
         onPressed: () => _toggleFavorite(course),
       );
 
+  // week 9: an enrolled course asks before a swipe removes it.
+  Future<bool> _confirmSwipe(Course course) async {
+    if (!course.enrolled) return true;
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Remove enrolled course?'),
+            content: Text('${course.code} is enrolled -- remove anyway?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Keep'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Remove'),
+              ),
+            ],
+          ),
+        ) ??
+        false; // closed by tapping outside = Keep
+  }
+
+  void _removeWithUndo(Course course) {
+    // Position in the full list, not in the filtered one.
+    final index = _courses.indexOf(course);
+    setState(() => _courses.removeAt(index));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${course.code} removed'),
+        persist: false, // still disappears on its own despite the action
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () => setState(
+            () => _courses.insert(index.clamp(0, _courses.length), course),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showCourseMenu(Course course) {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.star),
+              title: const Text('Toggle favourite'),
+              onTap: () {
+                _toggleFavorite(course);
+                Navigator.pop(context);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete),
+              title: const Text('Remove'),
+              onTap: () {
+                setState(() => _courses.remove(course));
+                Navigator.pop(context);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Exercise: drag-to-reorder uses long-press by default, which conflicts with
+  // the long-press bottom sheet because both listen for the same gesture, so
+  // reordering starts from the drag handle instead.
+  void _reorder(List<Course> items, int oldIndex, int newIndex) {
+    // onReorderItem already adjusts newIndex, so no "newIndex--" is needed.
+    final moved = items[oldIndex];
+    final target = items[newIndex];
+    setState(() {
+      final to = _courses.indexOf(target);
+      _courses.remove(moved);
+      _courses.insert(to, moved);
+    });
+  }
+
+  // Swipe-remove is list view only: Dismissible does not work well in a grid.
   Widget _buildList(List<Course> items) {
-    return ListView.separated(
+    return ReorderableListView.builder(
+      buildDefaultDragHandles: false,
       itemCount: items.length,
+      onReorderItem: (oldIndex, newIndex) =>
+          _reorder(items, oldIndex, newIndex),
       itemBuilder: (context, index) {
         final course = items[index];
-        return ListTile(
-          isThreeLine: true,
-          // Tap the icon to enrol; tap the row to open the detail page.
-          leading: IconButton(
-            tooltip: course.enrolled ? 'Unenrol' : 'Enrol',
-            icon: Icon(
-              course.enrolled ? Icons.check_circle : course.icon,
-              color: course.enrolled ? Colors.green : null,
+        return Dismissible(
+          key: ValueKey(course.code),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            color: Colors.red.shade400,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 24),
+            child: const Icon(Icons.delete, color: Colors.white),
+          ),
+          confirmDismiss: (_) => _confirmSwipe(course),
+          onDismissed: (_) => _removeWithUndo(course),
+          child: ListTile(
+            isThreeLine: true,
+            shape: Border(
+              bottom: BorderSide(color: Theme.of(context).dividerColor),
             ),
-            onPressed: () => _toggleEnrolled(course),
+            // Tap the icon to enrol; tap the row to open the detail page.
+            leading: IconButton(
+              tooltip: course.enrolled ? 'Unenrol' : 'Enrol',
+              icon: Icon(
+                course.enrolled ? Icons.check_circle : course.icon,
+                color: course.enrolled ? Colors.green : null,
+              ),
+              onPressed: () => _toggleEnrolled(course),
+            ),
+            title: Text('${course.code} · ${course.name}'),
+            subtitle: Text(
+              '${course.daysLabel} · ${course.time}\n${course.venue}\n${course.lecturer}',
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _starButton(course),
+                ReorderableDragStartListener(
+                  index: index,
+                  child: const Icon(Icons.drag_handle),
+                ),
+              ],
+            ),
+            onTap: () => _openDetail(course),
+            onLongPress: () => _showCourseMenu(course),
           ),
-          title: Text('${course.code} · ${course.name}'),
-          subtitle: Text(
-            '${course.daysLabel} · ${course.time}\n${course.venue}\n${course.lecturer}',
-          ),
-          trailing: _starButton(course),
-          onTap: () => _openDetail(course),
-          onLongPress: () => _confirmRemove(course),
         );
       },
-      separatorBuilder: (_, _) => const Divider(),
     );
   }
 
@@ -274,7 +385,23 @@ class _CoursesScreenState extends State<CoursesScreen> {
             ),
           ),
           Expanded(
-            child: items.isEmpty
+            // Homework: a real empty state once every course is removed.
+            child: _courses.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No courses -- add one below'),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _addCourse,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add course'),
+                        ),
+                      ],
+                    ),
+                  )
+                : items.isEmpty
                 ? const Center(child: Text('No classes to show'))
                 : (_isGrid ? _buildGrid(items) : _buildList(items)),
           ),

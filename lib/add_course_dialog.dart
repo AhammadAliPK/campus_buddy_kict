@@ -13,14 +13,30 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   final _formKey = GlobalKey<FormState>();
   final _codeCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
-  String _day = 'Monday';
-  static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+  final _venueCtrl = TextEditingController();
+  final _lecturerCtrl = TextEditingController();
+  static const _dayOptions = {
+    'Mon - Wed': ['Monday', 'Wednesday'],
+    'Tue - Thu': ['Tuesday', 'Thursday'],
+    'Fri': ['Friday'],
+  };
+  static const _times = [
+    '8:30 AM - 10:00 AM',
+    '10:00 AM - 11:30 AM',
+    '11:30 AM - 1:00 PM',
+    '2:00 PM - 3:30 PM',
+    '3:30 PM - 5:00 PM',
+  ];
+  String _day = _dayOptions.keys.first;
+  String _time = _times.first;
   int _creditHours = 3;
 
   @override
   void dispose() {
     _codeCtrl.dispose();
     _nameCtrl.dispose();
+    _venueCtrl.dispose();
+    _lecturerCtrl.dispose();
     super.dispose();
   }
 
@@ -30,10 +46,10 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
       _codeCtrl.text.trim().toUpperCase(),
       _nameCtrl.text.trim(),
       _creditHours,
-      [_day],
-      'TBA',
-      'TBA',
-      'TBA',
+      _dayOptions[_day]!,
+      _time,
+      _venueCtrl.text.trim(),
+      _lecturerCtrl.text.trim(),
       Icons.auto_stories,
     );
     Navigator.pop(context, course);
@@ -51,8 +67,9 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
             children: [
               TextFormField(
                 controller: _codeCtrl,
-                decoration:
-                    const InputDecoration(labelText: 'Code (e.g. CSCI 4311)'),
+                decoration: const InputDecoration(
+                  labelText: 'Code (e.g. CSCI 4311)',
+                ),
                 validator: (v) {
                   final t = v?.trim() ?? '';
                   if (t.isEmpty) return 'Code is required';
@@ -60,8 +77,9 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                     return 'Format: 4 letters + 4 digits';
                   }
                   final key = t.replaceAll(' ', '');
-                  if (widget.existingCodes
-                      .any((c) => c.replaceAll(' ', '') == key)) {
+                  if (widget.existingCodes.any(
+                    (c) => c.replaceAll(' ', '') == key,
+                  )) {
                     return 'Already added';
                   }
                   return null;
@@ -75,10 +93,31 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
               ),
               DropdownButtonFormField<String>(
                 initialValue: _day,
-                items: _days
+                decoration: const InputDecoration(labelText: 'Days'),
+                items: _dayOptions.keys
                     .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                     .toList(),
                 onChanged: (v) => setState(() => _day = v!),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: _time,
+                decoration: const InputDecoration(labelText: 'Time'),
+                items: _times
+                    .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                    .toList(),
+                onChanged: (v) => setState(() => _time = v!),
+              ),
+              TextFormField(
+                controller: _venueCtrl,
+                decoration: const InputDecoration(labelText: 'Venue'),
+                validator: (v) =>
+                    (v?.trim().isEmpty ?? true) ? 'Venue is required' : null,
+              ),
+              TextFormField(
+                controller: _lecturerCtrl,
+                decoration: const InputDecoration(labelText: 'Lecturer name'),
+                validator: (v) =>
+                    (v?.trim().isEmpty ?? true) ? 'Lecturer is required' : null,
               ),
               const SizedBox(height: 8),
               Row(
