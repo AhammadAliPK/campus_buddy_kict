@@ -13,7 +13,7 @@ class CourseDetailScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(course.code),
         actions: [
-          // edit button
+          // Added edit button. before dont have
           IconButton(
             icon: const Icon(Icons.edit),
             tooltip: 'Edit Course',
