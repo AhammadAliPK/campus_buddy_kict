@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
@@ -19,12 +20,33 @@ class _PrayerScreenState extends State<PrayerScreen> {
   String _city = PrayerService.cities.keys.first;
   Timer? _ticker;
 
+  // Homework 1: rows pinned to the top, newest pin first, for one date only.
+  final List<String> _pinned = [];
+  String? _pinnedDate;
+
+  void _togglePin(String name, String date) {
+    setState(() {
+      if (_pinnedDate != date) {
+        _pinned.clear(); // a new day -> yesterday's pins no longer apply
+        _pinnedDate = date;
+      }
+      if (_pinned.contains(name)) {
+        _pinned.remove(name); // swipe a pinned row again to unpin it
+      } else {
+        _pinned.insert(0, name);
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     _future = _loadSavedCityAndFetch(); // in a FIELD — see tip below
     // Re-check "now" every minute so the highlight and countdown stay current.
-    _ticker = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+    _ticker = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => setState(() {}),
+    );
   }
 
   @override
@@ -117,8 +139,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
               future: _future,
               builder: (context, snapshot) {
                 if (!snapshot.hasData) return const SizedBox.shrink();
-                return Text(_countdown(snapshot.data!),
-                  style: Theme.of(context).textTheme.bodySmall);
+                return Text(
+                  _countdown(snapshot.data!),
+                  style: Theme.of(context).textTheme.bodySmall,
+                );
               },
             ),
           ],
@@ -143,7 +167,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
               ),
               items: [
                 for (final city in PrayerService.cities.keys)
-                DropdownMenuItem(value: city, child: Text(city)),
+                  DropdownMenuItem(value: city, child: Text(city)),
               ],
               onChanged: _changeCity,
             ),
@@ -162,8 +186,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
                       children: [
                         const Icon(Icons.wifi_off, size: 56),
                         const SizedBox(height: 12),
-                        Text('Could not load times\n${snapshot.error}',
-                        textAlign: TextAlign.center),
+                        Text(
+                          'Could not load times\n${snapshot.error}',
+                          textAlign: TextAlign.center,
+                        ),
                         const SizedBox(height: 12),
                         FilledButton.icon(
                           onPressed: _reload,
@@ -180,31 +206,69 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 final nextIndex = _nextPrayerIndex(rows);
                 final colors = Theme.of(context).colorScheme;
 
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text('${times.gregorianDate} · Malaysia method',
-                      style: Theme.of(context).textTheme.titleMedium),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final (i, (name, time, icon, _)) in rows.indexed)
-                          if (i == nextIndex)
-                            Card(
-                              color: colors.primaryContainer,
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                              child: _row(context, name, time, icon,
-                                textColor: colors.onPrimaryContainer),
-                            )
-                          else
-                            _row(context, name, time, icon),
-                        ],
+                // Homework 1: pins only count for the day they were made on.
+                final pinned = _pinnedDate == times.gregorianDate
+                    ? _pinned
+                    : const <String>[];
+                // Pinned rows first (most recent pin on top), then the rest
+                // in their normal order. `i` stays the ORIGINAL index so the
+                // next-prayer highlight still points at the right row.
+                final order = [
+                  for (final name in pinned)
+                    rows.indexWhere((r) => r.$1 == name),
+                  for (final (i, row) in rows.indexed)
+                    if (!pinned.contains(row.$1)) i,
+                ];
+
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _reload(); // fetch again — same as the ⟳ button
+                    try {
+                      await _future; // spinner stays until data/error is back
+                    } catch (_) {
+                      // the error branch of the FutureBuilder shows it
+                    }
+                  },
+                  child: ListView(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          '${times.gregorianDate} · Malaysia method',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-                    ),
-                  ],
+                      for (final i in order)
+                        Dismissible(
+                          key: ValueKey(rows[i].$1),
+                          // Homework 1: swipe left -> right to pin/unpin.
+                          direction: DismissDirection.startToEnd,
+                          background: Container(
+                            color: colors.tertiaryContainer,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.only(left: 24),
+                            child: Icon(
+                              pinned.contains(rows[i].$1)
+                                  ? Icons.push_pin_outlined
+                                  : Icons.push_pin,
+                              color: colors.onTertiaryContainer,
+                            ),
+                          ),
+                          // Return false so the row snaps back instead of
+                          // being removed — we only reorder, never delete.
+                          confirmDismiss: (_) async {
+                            _togglePin(rows[i].$1, times.gregorianDate);
+                            return false;
+                          },
+                          child: _buildRow(
+                            context,
+                            rows[i],
+                            i == nextIndex,
+                            pinned.contains(rows[i].$1),
+                          ),
+                        ),
+                    ],
+                  ),
                 );
               },
             ),
@@ -214,16 +278,54 @@ class _PrayerScreenState extends State<PrayerScreen> {
     );
   }
 
-  Widget _row(BuildContext context, String name, String time, IconData icon,
-      {Color? textColor}) {
+  // One prayer row: highlighted in a Card if it is the next prayer.
+  Widget _buildRow(
+    BuildContext context,
+    (String, String, IconData, bool) row,
+    bool isNext,
+    bool isPinned,
+  ) {
+    final (name, time, icon, _) = row;
+    final colors = Theme.of(context).colorScheme;
+    if (!isNext) return _row(context, name, time, icon, pinned: isPinned);
+    return Card(
+      color: colors.primaryContainer,
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: _row(
+        context,
+        name,
+        time,
+        icon,
+        textColor: colors.onPrimaryContainer,
+        pinned: isPinned,
+      ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    String name,
+    String time,
+    IconData icon, {
+    Color? textColor,
+    bool pinned = false,
+  }) {
     return ListTile(
       leading: Icon(icon, color: textColor),
-      title: Text(name, style: TextStyle(color: textColor)),
-      trailing: Text(time,
-      style: Theme.of(context)
-      .textTheme
-      .titleLarge
-      ?.copyWith(fontWeight: FontWeight.bold, color: textColor)),
+      title: Row(
+        children: [
+          Text(name, style: TextStyle(color: textColor)),
+          if (pinned) ...[
+            const SizedBox(width: 6),
+            Icon(Icons.push_pin, size: 16, color: textColor),
+          ],
+        ],
+      ),
+      trailing: Text(
+        time,
+        style: Theme.of(context).textTheme.titleLarge
+            ?.copyWith(fontWeight: FontWeight.bold, color: textColor),
+      ),
     );
   }
 }

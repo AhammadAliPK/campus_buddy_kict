@@ -103,6 +103,16 @@ class _LinksScreenState extends State<LinksScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
             title: const Text('Kuantan campus map'),
             subtitle: const Text('IIUM Kuantan (Indera Mahkota) on Google Maps'),
             onTap: () => _openMap(context, '3.8462,103.3057', 'IIUM+Kuantan+Campus'),
@@ -126,6 +136,36 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: LinksScreen.share,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  // Bonus: a new Key forces Flutter to rebuild the viewer from scratch,
+  // which throws away the current zoom and pan.
+  Key _viewerKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        key: _viewerKey,
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
+      ),
+      floatingActionButton: FilledButton.icon(
+        onPressed: () => setState(() => _viewerKey = UniqueKey()),
+        icon: const Icon(Icons.zoom_out_map),
+        label: const Text('Reset zoom'),
       ),
     );
   }
