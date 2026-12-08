@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_services.dart';
 
@@ -10,20 +11,39 @@ class PrayerScreen extends StatefulWidget {
 }
 
 class _PrayerScreenState extends State<PrayerScreen> {
+  static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
+
   final _service = PrayerService();
+  final _prefs = SharedPreferencesAsync();
+  String _city = 'Kuala Lumpur'; // screen remembers the choice
   late Future<PrayerTimes> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes();
+    _future = _loadSavedCity();
+  }
+
+  // Read the saved city first, then fetch its times.
+  Future<PrayerTimes> _loadSavedCity() async {
+    final saved = await _prefs.getString('city');
+    if (saved != null && _cities.contains(saved) && mounted) {
+      setState(() => _city = saved);
+    }
+    return _service.fetchTimes(_city);
   }
 
   void _reload() => setState(() {
-    _future = _service.fetchKlTimes();
+    _future = _service.fetchTimes(_city);
   });
 
-  // Minutes from now until 'HH:MM'. Negative means it has passed.
+  void _changeCity(String? city) {
+    if (city == null) return;
+    _city = city;
+    _prefs.setString('city', city); // saved for next restart
+    _reload();
+  }
+
   int? _minutesUntil(String time) {
     final parts = time.split(':');
     if (parts.length != 2) return null;
@@ -34,7 +54,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     return (h * 60 + m) - (now.hour * 60 + now.minute);
   }
 
-  // Next prayer and minutes left. Sunrise is not a prayer, so skip it.
+  // Imsak, Sunrise and Sunset are not prayers, so they are skipped.
   (String, int)? _nextPrayer(PrayerTimes t) {
     final prayers = [
       ('Fajr', t.fajr),
@@ -47,7 +67,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
       final diff = _minutesUntil(time);
       if (diff != null && diff > 0) return (name, diff);
     }
-    // After Isha: tomorrow's Fajr (approximated with today's time).
     final fajr = _minutesUntil(t.fajr);
     return fajr == null ? null : ('Fajr', fajr + 24 * 60);
   }
@@ -67,7 +86,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Prayer times · KL'),
+                const Text('Prayer times'),
                 if (next != null)
                   Text(
                     '${next.$1} in ${next.$2 ~/ 60}h ${next.$2 % 60}m',
@@ -76,6 +95,14 @@ class _PrayerScreenState extends State<PrayerScreen> {
               ],
             ),
             actions: [
+              DropdownButton<String>(
+                value: _city,
+                items: [
+                  for (final c in _cities)
+                    DropdownMenuItem(value: c, child: Text(c)),
+                ],
+                onChanged: _changeCity,
+              ),
               IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
             ],
           ),
@@ -90,11 +117,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
     AsyncSnapshot<PrayerTimes> snapshot,
     String? nextName,
   ) {
-    // 1. Loading
     if (snapshot.connectionState != ConnectionState.done) {
       return const Center(child: CircularProgressIndicator());
     }
-    // 2. Error
     if (snapshot.hasError) {
       return Center(
         child: Column(
@@ -116,22 +141,25 @@ class _PrayerScreenState extends State<PrayerScreen> {
         ),
       );
     }
-    // 3. Data
+
     final times = snapshot.data!;
     final rows = [
+      ('Imsak', times.imsak, Icons.bedtime),
       ('Fajr', times.fajr, Icons.nightlight),
       ('Sunrise', times.sunrise, Icons.wb_sunny),
       ('Dhuhr', times.dhuhr, Icons.wb_sunny),
       ('Asr', times.asr, Icons.wb_cloudy),
+      ('Sunset', times.sunset, Icons.wb_twilight),
       ('Maghrib', times.maghrib, Icons.brightness_3),
       ('Isha', times.isha, Icons.dark_mode),
     ];
+
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-            '${times.gregorianDate} · Malaysia method',
+            '${times.gregorianDate} · $_city',
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),

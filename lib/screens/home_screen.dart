@@ -37,7 +37,7 @@ class HomeScreen extends StatelessWidget {
               child: ListTile(
                 leading: const Icon(Icons.wb_twilight),
                 title: const Text('Prayer times'),
-                subtitle: const Text('Today in Kuala Lumpur'),
+                subtitle: const Text('Today, by city'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   await Navigator.push<bool>(
