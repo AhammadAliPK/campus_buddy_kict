@@ -22,8 +22,8 @@ class _ShellScreenState extends State<ShellScreen> {
         children: const [
           HomeScreen(),
           CoursesScreen(),
-          ProfileScreen(),
           NotesScreen(),
+          ProfileScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
