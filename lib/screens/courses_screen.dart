@@ -1,9 +1,9 @@
-
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
+import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -90,18 +90,76 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }
   }
 
+  // Clear all favourites (opens a full confirmation screen)
+  Future<void> _clearFavourites() async {
+    final yes = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ConfirmScreen(
+          message: 'This will clear all favourites.',
+        ),
+      ),
+    );
+
+    if (yes == true) {
+      setState(() {
+        _courses = _courses
+            .map((c) => c.copyWith(isFavorite: false))
+            .toList();
+      });
+    }
+  }
+
   // Open course detail page
+  // true   -> remove the course
+  // Course -> replace with the edited course
+  // null   -> back pressed, nothing changes
   Future<void> _openCourseDetail(Course course) async {
-    final removed = await Navigator.push<bool>(
+    final result = await Navigator.push<Object?>(
       context,
       MaterialPageRoute(
         builder: (_) => CourseDetailScreen(course: course),
       ),
     );
 
-    if (removed == true) {
-      setState(() => _courses.remove(course));
+    final i = _courses.indexOf(course);
+    if (i == -1) return;
+
+    if (result == true) {
+      setState(() => _courses.removeAt(i));
+    } else if (result is Course) {
+      setState(() => _courses[i] = result);
     }
+  }
+
+    // Week 9 Step 6: menu that slides up from the bottom
+  void _showCourseMenu(Course course) {
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min, // hug the content, don't fill the screen
+          children: [
+            ListTile(
+              leading: const Icon(Icons.star),
+              title: const Text('Toggle favourite'),
+              onTap: () {
+                _toggleFavorite(_courses.indexOf(course));
+                Navigator.pop(sheetContext); // close the menu
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete),
+              title: const Text('Remove'),
+              onTap: () {
+                setState(() => _courses.remove(course));
+                Navigator.pop(sheetContext); // close the menu
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -165,6 +223,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 setState(() => _isGrid = !_isGrid);
               },
             ),
+
+            // Clear all favourites
+            IconButton(
+              icon: const Icon(Icons.star_border),
+              tooltip: 'Clear all favourites',
+              onPressed: _clearFavourites,
+            ),
           ],
 
           bottom: TabBar(
@@ -215,11 +280,30 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
             // Course list or grid
             Expanded(
-              child: shown.isEmpty
-                  ? const Center(
-                      child: Text('No classes! Alhamdulillah :)'),
-                    )
-                  : _isGrid
+                            child: _courses.isEmpty
+                              // Homework 2: nothing left at all
+                              ? Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.school_outlined, size: 56),
+                                      const SizedBox(height: 12),
+                                      const Text('No courses — add one below'),
+                                      const SizedBox(height: 12),
+                                      FilledButton.icon(
+                                        onPressed: _addCourse, // the Week 5 add popup
+                                        icon: const Icon(Icons.add),
+                                        label: const Text('Add course'),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : shown.isEmpty
+                                  // courses exist, just none on this day
+                                  ? const Center(
+                                      child: Text('No classes! Alhamdulillah :)'),
+                                    )
+                                  : _isGrid
                       ? GridView.builder(
                           padding: const EdgeInsets.all(8),
                           gridDelegate:
@@ -283,58 +367,117 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             );
                           },
                         )
-                      : ListView.builder(
+                      : ReorderableListView.builder(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           itemCount: shown.length,
+                          onReorder: (oldIndex, newIndex) {
+                            if (newIndex > oldIndex) newIndex--; // the famous fix
+                            setState(() {
+                              final moved = shown[oldIndex];
+                              final rest = [...shown]..removeAt(oldIndex);
+                              _courses.remove(moved);
+                              // put it before the course now at newIndex,
+                              // or after the last one if dropped at the end
+                              final at = newIndex < rest.length
+                                  ? _courses.indexOf(rest[newIndex])
+                                  : _courses.indexOf(rest.last) + 1;
+                              _courses.insert(at, moved);
+                            });
+                          },
                           itemBuilder: (context, index) {
                             final course = shown[index];
 
-                            return ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme.primaryContainer,
-                                child: Icon(
-                                  course.enrolled
-                                      ? Icons.check_circle
-                                      : course.icon,
-                                  color: course.enrolled
-                                      ? Colors.green
-                                      : Theme.of(context)
-                                          .colorScheme
-                                          .onPrimaryContainer,
-                                ),
+                                                        // Swipe to remove: list view only,
+                            // Dismissible does not work well in the grid view.
+                            return Dismissible(
+                              key: ValueKey(course.code),
+                              direction: DismissDirection.endToStart, // swipe right -> left only
+                              background: Container(
+                                color: Colors.red.shade400, // revealed behind the row
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.only(right: 24),
+                                child: const Icon(Icons.delete, color: Colors.white),
                               ),
-
-                              title: Text(course.code),
-
-                              subtitle: Text(
-                                '${course.name} · ${course.day}',
-                              ),
-
-                              // Favourite button
-                              trailing: IconButton(
-                                icon: Icon(
-                                  course.isFavorite
-                                      ? Icons.star
-                                      : Icons.star_border,
-                                  color: course.isFavorite
-                                      ? Colors.amber
-                                      : null,
+                              // Step 3: ask first if the course is enrolled
+                              confirmDismiss: (_) async {
+                                if (!course.enrolled) return true;
+                                return await showDialog<bool>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                        title: const Text('Remove enrolled course?'),
+                                        content: Text(
+                                            '${course.code} is enrolled, remove anyway?'),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(ctx, false),
+                                            child: const Text('Keep'),
+                                          ),
+                                          FilledButton(
+                                            onPressed: () => Navigator.pop(ctx, true),
+                                            child: const Text('Remove'),
+                                          ),
+                                        ],
+                                      ),
+                                    ) ??
+                                    false; // tapped outside = Keep
+                              },
+                              // Step 4: remove, then offer UNDO
+                                  onDismissed: (_) {
+                                  final at = _courses.indexOf(course); // real position in _courses
+                                  final removed = _courses.removeAt(at);
+                                  setState(() {});
+                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                    content: Text('${removed.code} removed'),
+                                    action: SnackBarAction(
+                                      label: 'UNDO',
+                                      onPressed: () => setState(() => _courses.insert(
+                                          at.clamp(0, _courses.length), removed)),
+                                    ),
+                                  ));
+                                },
+                              // your original ListTile, unchanged
+                              child: ListTile(
+                                leading: CircleAvatar(
+                                  backgroundColor: Theme.of(context)
+                                      .colorScheme.primaryContainer,
+                                  child: Icon(
+                                    course.enrolled
+                                        ? Icons.check_circle
+                                        : course.icon,
+                                    color: course.enrolled
+                                        ? Colors.green
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .onPrimaryContainer,
+                                  ),
                                 ),
-                                onPressed: () => _toggleFavorite(
-                                  _courses.indexOf(course),
+                                title: Text(course.code),
+                                subtitle: Text(
+                                  '${course.name} · ${course.day}',
                                 ),
+                                // Favourite button
+                                trailing: IconButton(
+                                  icon: Icon(
+                                    course.isFavorite
+                                        ? Icons.star
+                                        : Icons.star_border,
+                                    color: course.isFavorite
+                                        ? Colors.amber
+                                        : null,
+                                  ),
+                                  onPressed: () => _toggleFavorite(
+                                    _courses.indexOf(course),
+                                  ),
+                                ),
+                                // Open detail page
+                                onTap: () => _openCourseDetail(course),
+                                // Remove confirmation (Step 6 changes this to a menu)
+                                  onLongPress: () => _showCourseMenu(course),
+                                tileColor: index.isOdd
+                                    ? Colors.black.withValues(alpha: 0.03)
+                                    : null,
+                                
                               ),
-
-                              // Open detail page
-                              onTap: () => _openCourseDetail(course),
-
-                              // Remove confirmation
-                              onLongPress: () => _confirmRemove(course),
-
-                              tileColor: index.isOdd
-                                  ? Colors.black.withValues(alpha: 0.03)
-                                  : null,
                             );
                           },
                         ),

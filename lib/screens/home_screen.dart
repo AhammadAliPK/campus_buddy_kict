@@ -1,5 +1,9 @@
 
 import 'package:flutter/material.dart';
+import 'confirm_screen.dart';
+import 'package:campus_buddy_kict/screens/links_screen.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -15,26 +19,64 @@ class HomeScreen extends StatelessWidget {
             tooltip: 'About',
             onPressed: () => Navigator.pushNamed(context, '/about'),
           ),
+          IconButton(
+              icon: const Icon(Icons.star_border),
+              tooltip: 'Clear all favourites',
+              onPressed: () async {
+                final yes = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ConfirmScreen(
+                        message: 'This will clear all favourites.'),
+                  ),
+                );
+                if (!context.mounted) return;
+                if (yes == true) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text("Can't clear from Home. Use the Courses tab."),
+                  ));
+                }
+              },
+        ),
+           IconButton(
+              icon: const Icon(Icons.share),
+              tooltip: 'Share',
+              onPressed: () => SharePlus.instance.share(
+                ShareParams(text: 'Campus Buddy KICT, built in CSCI 4311 at IIUM.'),
+              ),
+            ),
         ],
       ),
       body: ListView(
   padding: const EdgeInsets.all(16),
   children: [
-    Card(
-      child: ListTile(
-        leading: const Icon(Icons.wb_twilight),
-        title: const Text('Prayer times'),
-        subtitle: const Text('Arrives in Week 8'),
-        trailing: const Icon(Icons.chevron_right),
-      ),
+      Card(
+    child: ListTile(
+      leading: Icon(Icons.wb_twilight),
+      title: Text('Prayer times'),
+      subtitle: Text('Today in Kuala Lumpur'),               // ‹ NEW
+      trailing: Icon(Icons.chevron_right),
+      onTap: () async {                                      // ‹ NEW
+        await Navigator.push<bool>(                          // ‹ NEW
+          context,                                           // ‹ NEW
+          MaterialPageRoute(builder: (_) => PrayerScreen()), // ‹ NEW
+        );                                                   // ‹ NEW
+      },                                                     // ‹ NEW
     ),
+  ),
 
     Card(
       child: ListTile(
-        leading: const Icon(Icons.link),
-        title: const Text('Campus links'),
-        subtitle: const Text('Arrives in Week 7'),
-        trailing: const Icon(Icons.chevron_right),
+        leading: Icon(Icons.link),
+        title: Text('Campus links'),
+        subtitle: Text('Websites, map, call, email, share'), // ‹ NEW
+        trailing: Icon(Icons.chevron_right),
+        onTap: () async {              // ‹ NEW
+          await Navigator.push<bool>(  // ‹ NEW
+            context,                   // ‹ NEW
+            MaterialPageRoute(builder: (_) => LinksScreen()), // ‹ NEW
+          );                           // ‹ NEW
+        },                             // ‹ NEW
       ),
     ),
 

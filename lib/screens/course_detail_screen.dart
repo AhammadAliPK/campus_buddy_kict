@@ -1,19 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
- 
+import 'package:campus_buddy_kict/screens/edit_course_screen.dart';
+
 class CourseDetailScreen extends StatelessWidget {
   const CourseDetailScreen({super.key, required this.course});
- 
+
   final Course course;
- 
+
+  // Open the edit screen. If the user saves, pass the edited
+  // course back to the list. If they press back (null), do nothing.
+  Future<void> _edit(BuildContext context) async {
+    final edited = await Navigator.push<Course>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EditCourseScreen(course: course),
+      ),
+    );
+
+    if (!context.mounted) return;
+
+    if (edited != null) {
+      Navigator.pop(context, edited);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(course.code)),
+      appBar: AppBar(
+        title: Text(course.code),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            tooltip: 'Edit course',
+            onPressed: () => _edit(context),
+          ),
+        ],
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
-           crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
               Icon(course.icon, size: 48,
@@ -33,7 +60,7 @@ class CourseDetailScreen extends StatelessWidget {
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.delete_outline),
                 label: const Text('Remove this course'),
-                onPressed: () => Navigator.pop(context, true),  // the answer
+                onPressed: () => Navigator.pop(context, true), // the answer
               ),
             ),
           ],
