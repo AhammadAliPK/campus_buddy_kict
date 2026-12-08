@@ -104,6 +104,16 @@ class _LinksScreenState extends State<LinksScreen> {
             subtitle: const Text('IIUM Gombak on Google Maps'),
             onTap: () => _openMap(context),
           ),
+          ListTile( // Week 9 Step 8
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
           ListTile( // Homework 1
             leading: const Icon(Icons.map_outlined),
             title: const Text('Kuantan campus map'),
@@ -127,6 +137,43 @@ class _LinksScreenState extends State<LinksScreen> {
             leading: const Icon(Icons.share),
             title: const Text('Share Campus Buddy KICT'),
             onTap: () => _share(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Week 9 Step 8 (+ bonus "reset zoom": a new Key() rebuilds the viewer from scratch)
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  Key _viewerKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: Column(
+        children: [
+          Expanded(
+            child: InteractiveViewer(
+              key: _viewerKey,
+              maxScale: 5,
+              child: Center(child: Image.asset('assets/campus_map.png')),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: FilledButton(
+              onPressed: () => setState(() => _viewerKey = UniqueKey()),
+              child: const Text('Reset zoom'),
+            ),
           ),
         ],
       ),

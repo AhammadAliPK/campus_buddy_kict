@@ -18,6 +18,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
   static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
   String _city = 'Kuala Lumpur';
 
+  String? _pinned; // Week 9 homework 1: the row pinned for today (state only)
+
   @override
   void initState() {
     super.initState();
@@ -132,42 +134,63 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     break;
                   }
                 }
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        children: [
-                          Text('${times.gregorianDate} · Malaysia method',
-                              style: Theme.of(context).textTheme.titleMedium),
-                          if (nextName != null) // Step 8 bonus
-                            Text('$nextName in ${nextIn! ~/ 60}h ${nextIn % 60}m'),
-                        ],
+                // Week 9 homework 1: the pinned row moves to the top
+                final pinnedAt = rows.indexWhere((r) => r.$1 == _pinned);
+                if (pinnedAt > 0) rows.insert(0, rows.removeAt(pinnedAt));
+                // Week 9 Step 1: the whole success branch
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _reload(); // fetch again — same as the ■ button
+                    await _future; // spinner stays until data/error is back
+                  },
+                  child: ListView(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          children: [
+                            Text(
+                              '${times.gregorianDate} · Malaysia method',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            if (nextName != null) // Week 8 Step 8 bonus
+                              Text('$nextName in ${nextIn! ~/ 60}h ${nextIn % 60}m'),
+                          ],
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final (name, time, icon) in rows)
-                            Card( // Step 7: coloured Card on the next one
-                              color: name == nextName
-                                  ? Theme.of(context).colorScheme.primaryContainer
-                                  : Colors.transparent,
-                              elevation: name == nextName ? 1 : 0,
-                              child: ListTile(
-                                leading: Icon(icon),
-                                title: Text(name),
-                                trailing: Text(time,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(fontWeight: FontWeight.bold)),
+                      for (final (name, time, icon) in rows)
+                        Dismissible( // Week 9 homework 1: swipe right to pin
+                          key: ValueKey(name),
+                          direction: DismissDirection.startToEnd,
+                          background: Container(
+                            color: Colors.amber.shade300,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.only(left: 24),
+                            child: const Icon(Icons.push_pin),
+                          ),
+                          confirmDismiss: (_) async {
+                            setState(() => _pinned = name);
+                            return false; // row snaps back, now at the top
+                          },
+                          child: Card( // Week 8 Step 7: coloured Card on the next one
+                            color: name == nextName
+                                ? Theme.of(context).colorScheme.primaryContainer
+                                : Colors.transparent,
+                            elevation: name == nextName ? 1 : 0,
+                            child: ListTile(
+                              leading: Icon(icon),
+                              title: Text(name),
+                              subtitle: name == _pinned ? const Text('Pinned for today') : null,
+                              trailing: Text(
+                                time,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ),
-                        ],
-                      ),
-                    ),
-                  ],
+                          ),
+                        ),
+                    ],
+                  ),
                 );
               },
             ),
