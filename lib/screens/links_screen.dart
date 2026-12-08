@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/services/link_opener.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class LinkItem {
   final String title, subtitle;
@@ -36,39 +37,61 @@ const _links = [
     Icons.computer,
     'https://www.iium.edu.my/kict',
   ),
+  LinkItem(
+    'CELPAD',
+    'Language courses',
+    Icons.translate,
+    'https://centre.iium.edu.my/celpad',
+  ),
 ];
 
-class LinksScreen extends StatelessWidget {
+class LinksScreen extends StatefulWidget {
   const LinksScreen({super.key});
 
-  Future<void> _open(BuildContext context, String uri) async {
-    final ok = await LinkOpener.open(uri);
-    if (!ok && context.mounted) {
+  @override
+  State<LinksScreen> createState() => _LinksScreenState();
+}
+
+class _LinksScreenState extends State<LinksScreen> {
+  bool _inApp = false;
+
+  Future<void> _open(
+    String uri, {
+    LaunchMode mode = LaunchMode.externalApplication,
+  }) async {
+    final ok = await LinkOpener.open(uri, mode: mode);
+    if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Cannot open $uri on this device')),
       );
     }
   }
 
-  void _callHotline(BuildContext context) => _open(context, 'tel:+60361964000');
-
-  void _emailAdvisor(BuildContext context) => _open(
-    context,
-    'mailto:advisor@iium.edu.my?subject=Advising%20session'
-    '&body=Assalamualaikum%2C%20I%20would%20like%20to%20book%20a%20slot.',
+  // Only websites follow the switch.
+  void _openWebsite(String uri) => _open(
+    uri,
+    mode: _inApp ? LaunchMode.inAppBrowserView : LaunchMode.externalApplication,
   );
 
-  void _openMap(BuildContext context) => _open(
-    context,
-    Platform.isAndroid
-        ? 'geo:3.0717,101.7182?q=IIUM+Gombak+Campus'
-        : 'https://maps.apple.com/?q=IIUM+Gombak+Campus'
-              '&ll=3.0717,101.7182',
-  );
+  void _openMap(String name, String coords) {
+    final q = Uri.encodeComponent(name);
+    _open(
+      Platform.isAndroid
+          ? 'geo:$coords?q=$q'
+          : 'https://maps.apple.com/?q=$q&ll=$coords',
+    );
+  }
 
-  void _share(BuildContext context) => SharePlus.instance.share(
-    ShareParams(text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.'),
-  );
+  void _emailAdvisor() {
+    const email = 'advisor@iium.edu.my'; // your real advisor's address
+    const matric = '1234567'; // your matric number
+    final subject = Uri.encodeComponent('Advising session');
+    final body = Uri.encodeComponent(
+      'Assalamualaikum, I would like to book a slot. '
+      'My matric number is $matric.',
+    );
+    _open('mailto:$email?subject=$subject&body=$body');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +100,11 @@ class LinksScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          SwitchListTile(
+            title: const Text('Open in-app'),
+            value: _inApp,
+            onChanged: (value) => setState(() => _inApp = value),
+          ),
           ..._links.map(
             (l) => Card(
               child: ListTile(
@@ -84,34 +112,42 @@ class LinksScreen extends StatelessWidget {
                 title: Text(l.title),
                 subtitle: Text(l.subtitle),
                 trailing: const Icon(Icons.open_in_new),
-                onTap: () => _open(context, l.uri),
+                onTap: () => _openWebsite(l.uri),
               ),
             ),
           ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.map),
-            title: const Text('Campus map'),
-            subtitle: const Text('IIUM Gombak on Google Maps'),
-            onTap: () => _openMap(context),
+            title: const Text('Gombak campus map'),
+            onTap: () => _openMap('IIUM Gombak Campus', '3.0717,101.7182'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.map),
+            title: const Text('Kuantan campus map'),
+            onTap: () => _openMap('IIUM Kuantan Campus', '3.8267,103.2941'),
           ),
           ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
             subtitle: const Text('+60 3-6196 4000'),
-            onTap: () => _callHotline(context),
+            onTap: () => _open('tel:+60361964000'),
           ),
           ListTile(
             leading: const Icon(Icons.mail),
             title: const Text('Email academic advisor'),
             subtitle: const Text('Prefilled subject & body'),
-            onTap: () => _emailAdvisor(context),
+            onTap: _emailAdvisor,
           ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.share),
             title: const Text('Share Campus Buddy KICT'),
-            onTap: () => _share(context),
+            onTap: () => SharePlus.instance.share(
+              ShareParams(
+                text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.',
+              ),
+            ),
           ),
         ],
       ),
