@@ -1,4 +1,5 @@
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
+import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/placeholder_screen.dart';
 import 'package:flutter/material.dart';
 
@@ -33,6 +34,11 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
+          const IconButton(
+            icon: Icon(Icons.share),
+            tooltip: 'Share',
+            onPressed: shareApp,
+          ),
           IconButton(
             icon: const Icon(Icons.info_outline),
             onPressed: () => Navigator.pushNamed(context, '/about'),
@@ -61,14 +67,11 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.link),
               title: const Text('Campus links'),
-              subtitle: const Text('Arrives in Week 7'),
+              subtitle: const Text('Websites, map, call, email, share'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const PlaceholderScreen(
-                      title: 'Campus links', note: 'Coming in Week 7'),
-                ),
+                MaterialPageRoute(builder: (_) => const LinksScreen()),
               ),
             ),
           ),
