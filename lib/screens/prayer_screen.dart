@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
@@ -14,6 +15,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   static const _cityKey = 'prayer_city';
 
   final _service = PrayerService();
+  final _player = AudioPlayer(); // Week 10 — the chime
   late Future<PrayerTimes> _future;
 
   // Assignment 6 — the screen state remembers the chosen city.
@@ -31,6 +33,21 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _loadSavedCityThenFetch();
   }
 
+  @override
+  void dispose() {
+    _player.dispose(); // let go of the audio resources
+    super.dispose();
+  }
+
+  /// Week 10 — fetch, and play a short chime once the times arrive.
+  /// The chime hangs off the FUTURE, not build(), so a rebuild never
+  /// plays it again — only a real (re)load does.
+  Future<PrayerTimes> _fetch(String city) async {
+    final times = await _service.fetchTimes(city);
+    _player.play(AssetSource('sounds/bell.mp3')); // assets/sounds/bell.mp3
+    return times;
+  }
+
   /// Stretch — read the city saved last time (if any), then fetch its times.
   Future<PrayerTimes> _loadSavedCityThenFetch() async {
     final prefs = await SharedPreferences.getInstance();
@@ -38,18 +55,18 @@ class _PrayerScreenState extends State<PrayerScreen> {
     if (saved != null && PrayerService.cities.contains(saved) && mounted) {
       setState(() => _city = saved);
     }
-    return _service.fetchTimes(_city);
+    return _fetch(_city);
   }
 
   void _reload() => setState(() {
-    _future = _service.fetchTimes(_city);
+    _future = _fetch(_city);
   });
 
   Future<void> _changeCity(String? city) async {
     if (city == null || city == _city) return;
     setState(() {
       _city = city;
-      _future = _service.fetchTimes(city);
+      _future = _fetch(city);
     });
     // Stretch — remember the choice after the app restarts.
     final prefs = await SharedPreferences.getInstance();

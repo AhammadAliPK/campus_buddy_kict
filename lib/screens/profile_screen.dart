@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -18,6 +21,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Week 9 Step 5 — double-tap the avatar to cycle its ring colour
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+  // Week 10 — the photo picked from the camera or gallery. Not saved yet:
+  // it is gone after a restart (Week 11 stores it).
+  File? _photo;
 
   @override
   void initState() {
@@ -34,6 +40,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _matricCtrl.dispose();
     super.dispose();
   }
+
+  /// Week 10 — plugin -> permission prompt (first time) -> async result
+  /// -> feed a widget. null means the user backed out without picking.
+  Future<void> _pickPhoto(ImageSource source) async {
+    final photo = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 800, // no need for a 12 MP avatar
+    );
+    if (photo == null) return;
+    setState(() => _photo = File(photo.path));
+  }
+
+  // Same bottom-sheet pattern as the Week 9 long-press menu.
+  void _choosePhotoSource() => showModalBottomSheet(
+    context: context,
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.photo_library),
+            title: const Text('Choose from gallery'),
+            onTap: () {
+              Navigator.pop(context);
+              _pickPhoto(ImageSource.gallery);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_camera),
+            title: const Text('Take a photo'),
+            onTap: () {
+              Navigator.pop(context);
+              _pickPhoto(ImageSource.camera);
+            },
+          ),
+          if (_photo != null)
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Remove photo'),
+              onTap: () {
+                Navigator.pop(context);
+                setState(() => _photo = null);
+              },
+            ),
+        ],
+      ),
+    ),
+  );
 
   void _toggleEdit() {
     setState(() {
@@ -77,13 +131,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: CircleAvatar(
                   radius: 52,
                   backgroundColor: _ringColors[_ringIndex], // the ring
-                  child: const CircleAvatar(
+                  // Week 10 — the picked photo, or my asset photo
+                  child: CircleAvatar(
                     radius: 48,
-                    backgroundImage: AssetImage('assets/me.jpg'),
+                    backgroundImage: _photo != null
+                        ? FileImage(_photo!)
+                        : const AssetImage('assets/me.jpg'),
                   ),
                 ),
               ),
             ),
+            if (_editing)
+              Center(
+                child: TextButton.icon(
+                  onPressed: _choosePhotoSource,
+                  icon: const Icon(Icons.photo_camera),
+                  label: const Text('Change photo'),
+                ),
+              ),
             if (_editing) ...[
               TextField(
                 controller: _nicknameCtrl,

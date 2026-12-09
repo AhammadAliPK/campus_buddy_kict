@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/services/app_share.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 // Week 6 exercise — why Home cannot clear the favourites:
 // The favourites are stored in _courses, a private variable inside
@@ -91,6 +92,38 @@ class HomeScreen extends StatelessWidget {
                   ),
                 );
               },
+            ),
+          ),
+          // Week 10 — try notifications without waiting for a real class.
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.notifications_active),
+                  title: const Text('Test notification now'),
+                  onTap: () => ReminderService.showNow(
+                    'Campus Buddy KICT',
+                    'Notifications are working 🎉',
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.alarm),
+                  title: const Text('Remind me in 1 minute'),
+                  subtitle: const Text('Close the app — it still arrives'),
+                  onTap: () {
+                    ReminderService.showIn(
+                      const Duration(minutes: 1),
+                      'CSCI 4311',
+                      'Test reminder · class starts in 15 minutes',
+                    );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Reminder set — now close the app'),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
           ),
           Card(
