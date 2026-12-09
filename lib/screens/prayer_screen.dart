@@ -157,65 +157,65 @@ class _PrayerScreenState extends State<PrayerScreen> {
             }
           }
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text(
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                  child: Text(
                     '${times.gregorianDate} · $_selectedCity (Malaysia method)',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(
-                  countdownText,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                  child: Text(
+                    countdownText,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: rows.length,
-                  itemBuilder: (context, index) {
-                    final (name, time, icon) = rows[index];
-                    final isNext = index == nextIndex;
-
-                    final tile = ListTile(
-                      leading: Icon(icon),
-                      title: Text(name),
-                      trailing: Text(
-                        time,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                    );
-
-                    if (isNext) {
-                      return Card(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primaryContainer,
-                        child: tile,
+                for (int i = 0; i < rows.length; i++)
+                  Builder(
+                    builder: (context) {
+                      final (name, time, icon) = rows[i];
+                      final isNext = i == nextIndex;
+                      final tile = ListTile(
+                        leading: Icon(icon),
+                        title: Text(name),
+                        trailing: Text(
+                          time,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
                       );
-                    }
-                    return tile;
-                  },
-                ),
-              ),
-            ], 
-            ); 
-          }, 
-        ), 
+                      return isNext
+                          ? Card(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
+                              child: tile,
+                            )
+                          : tile;
+                    }, 
+                  ), 
+              ], 
+            ), 
+          ); 
+        }, 
       ), 
-    ], 
-  ), 
+    ), 
+  ], 
+), 
 ); 
   }
 }

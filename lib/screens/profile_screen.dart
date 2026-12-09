@@ -12,19 +12,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
  String _bio =
     'Kuliyyah of ICT · Year 4 · Computer Science · Data Science and Computational Intelligence ';
 
-// 1. HOMEWORK #1: Add matric state variable
   String _matric = '2316770';
 
- final _nicknameCtrl = TextEditingController();
- final _bioCtrl = TextEditingController();
- final _matricCtrl = TextEditingController();
- bool _editing = false;
+  final _nicknameCtrl = TextEditingController();
+  final _bioCtrl = TextEditingController();
+  final _matricCtrl = TextEditingController();
+  bool _editing = false;
+
+  int _ringIndex = 0;
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
 
   @override
   void initState() {
     super.initState();
-    _nicknameCtrl.text = _nickname; // pre-fill from current state
+    _nicknameCtrl.text = _nickname; 
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
   }
@@ -40,7 +42,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _toggleEdit() {
     setState(() {
       if (_editing) {
-        // leaving edit mode: copy controller values into state
+        
         _nickname = _nicknameCtrl.text.trim().isEmpty 
             ? 'Guest Student' 
             : _nicknameCtrl.text.trim();
@@ -51,7 +53,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
  }
 
- // 3. EXERCISE D: Helper method to reset all values
+ 
   void _resetProfile() {
     setState(() {
       _nickname = 'Guest Student';
@@ -81,9 +83,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const CircleAvatar(
-              radius: 48,
-              backgroundImage: AssetImage('assets/me.jpg'),
+           GestureDetector(
+              onDoubleTap: () => setState(() => _ringIndex = (_ringIndex + 1) % 3),
+              child: CircleAvatar(
+                radius: 52,
+                backgroundColor: _ringColors[_ringIndex],
+                child: const CircleAvatar(
+                  radius: 48,
+                  backgroundImage: NetworkImage('https://picsum.photos/200'),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             if (_editing) ...[
@@ -108,7 +117,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 12),
 
-              // 1. HOMEWORK #1: Matric number input field
+              
               TextField(
                 controller: _matricCtrl,
                 keyboardType: TextInputType.number,
@@ -126,7 +135,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 8),
 
-              // 3. EXERCISE D: Reset Button
+              
               TextButton(
                 onPressed: _resetProfile,
                 child: const Text('Reset'),
@@ -141,7 +150,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   style: const TextStyle(color: Colors.black54)),
               const SizedBox(height: 6),
 
-              // 1. HOMEWORK #1: Matric number grey text display
+              
               Text(_matric,
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.grey)),

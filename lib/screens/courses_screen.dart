@@ -246,13 +246,71 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         },
                       )
                       
-                  : ListView.builder(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        itemCount: displayedCourses.length,
-                        itemBuilder: (context, index) {
-                          final course = displayedCourses[index];
+                  : ReorderableListView.builder(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      itemCount: displayedCourses.length,
+                      onReorderItem: (oldIndex, newIndex) {
+                        setState(() {
+                          final moved = _courses.removeAt(oldIndex);
+                          _courses.insert(newIndex, moved);
+                        });
+                      },
+                      itemBuilder: (context, index) {
+                        final course = displayedCourses[index];
 
-                          return ListTile(
+                        return Dismissible(
+                          key: ValueKey(course.code),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            color: Colors.red.shade400,
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.only(right: 24),
+                            child: const Icon(Icons.delete, color: Colors.white),
+              ),
+                          confirmDismiss: (_) async {
+                            if (!course.enrolled) return true;
+                            return await showDialog<bool>(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
+                                    title: const Text('Remove enrolled course?'),
+                                    content: Text(
+                                      '${course.code} is enrolled — remove anyway?',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, false),
+                                        child: const Text('Keep'),
+                                      ),
+                                      FilledButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, true),
+                                        child: const Text('Remove'),
+                                      ),
+                                    ],
+                                  ),
+                                ) ??
+                                false;
+                          },
+                          onDismissed: (_) {
+                            final realIndex = _courses
+                                .indexWhere((c) => c.code == course.code);
+                            if (realIndex == -1) return;
+                            final removed = _courses.removeAt(realIndex);
+                            setState(() {});
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('${removed.code} removed'),
+                                action: SnackBarAction(
+                                  label: 'UNDO',
+                                  onPressed: () => setState(
+                                    () => _courses.insert(realIndex, removed),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                          child: ListTile(
                             tileColor: index.isOdd
                                 ? Colors.black.withValues(alpha: 0.03)
                                 : null,
@@ -295,30 +353,72 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               final result = await Navigator.push<dynamic>(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => CourseDetailScreen(course: course),
+                                  builder: (context) =>
+                                      CourseDetailScreen(course: course),
                                 ),
                               );
 
                               if (result == 'delete') {
                                 setState(() {
-                                  _courses.removeWhere((c) => c.code == course.code);
+                                  _courses.removeWhere(
+                                      (c) => c.code == course.code);
                                 });
                               } else if (result is Course) {
                                 setState(() {
-                                  final index = _courses.indexWhere((c) => c.code == course.code);
-                                  if (index != -1) {
-                                    _courses[index] = result;
+                                  final idx = _courses.indexWhere(
+                                      (c) => c.code == course.code);
+                                  if (idx != -1) {
+                                    _courses[idx] = result;
                                   }
                                 });
                               }
                             },
-                            onLongPress: () => _confirmDeleteCourse(course),
-                          );
-                        },
-                      )),
+                            onLongPress: () => showModalBottomSheet(
+                              context: context,
+                              builder: (context) => SafeArea(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ListTile(
+                                      leading: const Icon(Icons.star),
+                                      title: const Text('Toggle favourite'),
+                                      onTap: () {
+                                        _toggleFavorite(course);
+                                        Navigator.pop(context);
+                                      },
+                                    ),
+                                    ListTile(
+                                      leading: const Icon(Icons.delete),
+                                      title: const Text('Remove'),
+                                      onTap: () {
+                                        setState(() {
+                                          _courses.removeWhere(
+                                              (c) => c.code == course.code);
+                                        });
+                                        Navigator.pop(context);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    )),
           ),
         ],
       ),
     );
   }
 }
+
+/**
+1. Long-press conflict
+  - Yes, drag-to-reorder conflicts with the long-press bottom sheet because both features listen for the same 
+    long-press gesture, so ReorderableListView grabs the touch to drag the row before the bottom sheet menu can open.
+
+2. Swipe-remove vs reordering
+  - Swiping left to delete still works because it checks for a sideways swipe while reordering checks for an 
+    up-and-down drag after holding down, though swiping at an angle or right after a long press can cause them to clash.
+**/
