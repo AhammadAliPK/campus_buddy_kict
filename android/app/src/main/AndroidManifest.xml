@@ -1,7 +1,10 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Required for opening external websites and sharing -->
+    <!-- Allow the application to access the internet -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Keep Week 7 external application queries -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -40,7 +43,6 @@
 
         </activity>
 
-        <!-- Flutter embedding version -->
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
