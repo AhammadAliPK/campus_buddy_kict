@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
-import 'package:campus_buddy_kict/screens/profile_screen.dart';
+import 'package:campus_buddy_kict/profile_screen.dart';
 import 'package:campus_buddy_kict/screens/notes_screen.dart';
 
 class ShellScreen extends StatefulWidget {
@@ -20,7 +20,7 @@ class _ShellScreenState extends State<ShellScreen> {
     return Scaffold(
       body: IndexedStack(
         index: _tab,
-        children: const [
+        children: [
           HomeScreen(),
           CoursesScreen(),
           ProfileScreen(),

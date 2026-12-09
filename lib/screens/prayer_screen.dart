@@ -23,7 +23,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
   late Future<PrayerTimes> _future;
 
   DateTime _now = DateTime.now();
+
   Timer? _clockTimer;
+
+  final List<String> _pinnedPrayers = [];
 
   @override
   void initState() {
@@ -31,7 +34,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
     _future = _loadInitialTimes();
 
-    // Update countdown every minute.
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) {
         setState(() {
@@ -41,34 +43,30 @@ class _PrayerScreenState extends State<PrayerScreen> {
     });
   }
 
-  // Load the saved city before fetching prayer times.
   Future<PrayerTimes> _loadInitialTimes() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-
       final savedCity = prefs.getString('prayer_city');
 
       if (savedCity != null && _cities.contains(savedCity)) {
         _selectedCity = savedCity;
       }
     } catch (e) {
-      debugPrint('Could not load saved city: $e');
+      debugPrint('Could not load city: $e');
     }
 
     return _service.fetchTimes(city: _selectedCity);
   }
 
-  // Save the selected city.
   Future<void> _saveCity(String city) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('prayer_city', city);
     } catch (e) {
-      debugPrint('Could not save selected city: $e');
+      debugPrint('Could not save city: $e');
     }
   }
 
-  // Change city and request its prayer times.
   void _changeCity(String? city) {
     if (city == null || city == _selectedCity) return;
 
@@ -80,18 +78,21 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _saveCity(city);
   }
 
-  // Refresh prayer times.
-  void _reload() {
-    setState(() {
-      _now = DateTime.now();
-      _future = _service.fetchTimes(city: _selectedCity);
-    });
-  }
+  // Refresh button in the app bar.
+  // The future is retained so FutureBuilder can track the request.
+  Future<void> _reload() async {
+    final future = _service.fetchTimes(city: _selectedCity);
 
-  @override
-  void dispose() {
-    _clockTimer?.cancel();
-    super.dispose();
+    setState(() {
+      _future = future;
+      _now = DateTime.now();
+    });
+
+    try {
+      await future;
+    } catch (e) {
+      debugPrint('Prayer refresh failed: $e');
+    }
   }
 
   // Convert HH:MM into minutes after midnight.
@@ -118,7 +119,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   String _countdown(String time) {
     final minutes = _minutesFromTime(time);
 
-    if (minutes == null) return '';
+    if (minutes == null) return '—';
 
     final target = DateTime(
       _now.year,
@@ -130,10 +131,22 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
     final difference = target.difference(_now);
 
-    final hours = difference.inHours;
-    final remainingMinutes = difference.inMinutes % 60;
+    return '${difference.inHours}h '
+        '${difference.inMinutes % 60}m';
+  }
 
-    return '${hours}h ${remainingMinutes}m';
+  // Pin a prayer to the top.
+  void _pinPrayer(String name) {
+    setState(() {
+      _pinnedPrayers.remove(name);
+      _pinnedPrayers.insert(0, name);
+    });
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -144,24 +157,20 @@ class _PrayerScreenState extends State<PrayerScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh prayer times',
+            tooltip: 'Refresh',
             onPressed: _reload,
           ),
         ],
       ),
       body: Column(
         children: [
-          // City selector.
           Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
                 const Icon(Icons.location_city),
                 const SizedBox(width: 12),
-                const Text(
-                  'City:',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
+                const Text('City:'),
                 const SizedBox(width: 12),
                 Expanded(
                   child: DropdownButton<String>(
@@ -176,26 +185,14 @@ class _PrayerScreenState extends State<PrayerScreen> {
               ],
             ),
           ),
-
           Expanded(
             child: FutureBuilder<PrayerTimes>(
               future: _future,
               builder: (context, snapshot) {
-                // Loading state.
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 16),
-                        Text('Loading prayer times...'),
-                      ],
-                    ),
-                  );
+                  return const Center(child: CircularProgressIndicator());
                 }
 
-                // Error state.
                 if (snapshot.hasError) {
                   return Center(
                     child: Padding(
@@ -203,8 +200,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.wifi_off, size: 64),
-                          const SizedBox(height: 16),
+                          const Icon(Icons.wifi_off, size: 56),
+                          const SizedBox(height: 12),
                           const Text(
                             'Unable to load prayer times',
                             style: TextStyle(
@@ -217,7 +214,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                             '${snapshot.error}',
                             textAlign: TextAlign.center,
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 16),
                           FilledButton.icon(
                             onPressed: _reload,
                             icon: const Icon(Icons.refresh),
@@ -255,30 +252,30 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
                 final nextPrayer = nextIndex >= 0 ? rows[nextIndex] : null;
 
+                // Pinned rows are shown before the remaining rows.
+                final displayRows = [
+                  for (final name in _pinnedPrayers)
+                    for (final row in rows)
+                      if (row.$1 == name) row,
+                  for (final row in rows)
+                    if (!_pinnedPrayers.contains(row.$1)) row,
+                ];
+
                 return RefreshIndicator(
-                  onRefresh: () async {
-                    final future = _service.fetchTimes(city: _selectedCity);
-
-                    setState(() {
-                      _future = future;
-                      _now = DateTime.now();
-                    });
-
-                    await future;
-                  },
+                  onRefresh: _reload,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(12),
                     children: [
-                      Text(
-                        '${times.gregorianDate} · Malaysia method',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleMedium,
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          '${times.gregorianDate} · Malaysia method',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
 
-                      const SizedBox(height: 16),
-
-                      // Additional Assignment 6 timings.
                       Row(
                         children: [
                           Expanded(
@@ -322,9 +319,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
                         ],
                       ),
 
-                      const SizedBox(height: 12),
-
-                      // Next prayer countdown.
                       if (nextPrayer != null)
                         Card(
                           color: Theme.of(context).colorScheme.primaryContainer,
@@ -342,29 +336,53 @@ class _PrayerScreenState extends State<PrayerScreen> {
                               ),
                             ),
                           ),
-                        )
-                      else
-                        const Card(
-                          child: ListTile(
-                            title: Text('No upcoming prayer today'),
-                          ),
                         ),
 
-                      const SizedBox(height: 8),
+                      // Week 9: Swipe right to pin a prayer.
+                      for (int index = 0; index < displayRows.length; index++)
+                        Dismissible(
+                          key: ValueKey(
+                            'prayer-${displayRows[index].$1}-'
+                            '${_pinnedPrayers.contains(displayRows[index].$1) ? 'pinned' : 'normal'}',
+                          ),
 
-                      // Main prayer timings.
-                      for (int index = 0; index < rows.length; index++)
-                        Card(
-                          color: index == nextIndex
-                              ? Theme.of(context).colorScheme.primaryContainer
-                              : null,
-                          child: ListTile(
-                            leading: Icon(rows[index].$3),
-                            title: Text(rows[index].$1),
-                            trailing: Text(
-                              rows[index].$2,
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
+                          direction:
+                              _pinnedPrayers.contains(displayRows[index].$1)
+                              ? DismissDirection.none
+                              : DismissDirection.startToEnd,
+                          background: Container(
+                            color: Colors.teal,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.only(left: 24),
+                            child: const Icon(
+                              Icons.push_pin,
+                              color: Colors.white,
+                            ),
+                          ),
+                          onDismissed: (_) {
+                            final name = displayRows[index].$1;
+                            _pinPrayer(name);
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('$name pinned to top')),
+                            );
+                          },
+                          child: Card(
+                            color:
+                                rows.indexWhere(
+                                      (row) => row.$1 == displayRows[index].$1,
+                                    ) ==
+                                    nextIndex
+                                ? Theme.of(context).colorScheme.primaryContainer
+                                : null,
+                            child: ListTile(
+                              leading: Icon(displayRows[index].$3),
+                              title: Text(displayRows[index].$1),
+                              trailing: Text(
+                                displayRows[index].$2,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
                             ),
                           ),
                         ),

@@ -46,7 +46,7 @@ class _LinksScreenState extends State<LinksScreen> {
     ),
     LinkItem(
       'KICT',
-      'Kuliyyah of Information and Communication Technology',
+      'Kuliyyah of ICT',
       Icons.computer,
       'https://www.iium.edu.my/kict',
     ),
@@ -117,13 +117,7 @@ class _LinksScreenState extends State<LinksScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Campus Links'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.share),
-            tooltip: 'Share Campus Buddy',
-            onPressed: _share,
-          ),
-        ],
+        actions: [IconButton(icon: const Icon(Icons.share), onPressed: _share)],
       ),
       body: ListView(
         padding: const EdgeInsets.all(12),
@@ -184,6 +178,19 @@ class _LinksScreenState extends State<LinksScreen> {
             ),
           ),
 
+          // Week 9: Open the offline campus map viewer.
+          ListTile(
+            leading: const Icon(Icons.zoom_in),
+            title: const Text('View offline map'),
+            subtitle: const Text('Pinch to zoom and pan'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+
           const Divider(),
 
           ListTile(
@@ -196,7 +203,7 @@ class _LinksScreenState extends State<LinksScreen> {
           ListTile(
             leading: const Icon(Icons.mail),
             title: const Text('Email Academic Advisor'),
-            subtitle: const Text('Prefilled email with matric number'),
+            subtitle: const Text('Prefilled email and matric number'),
             onTap: () => _emailAdvisor(context),
           ),
 
@@ -205,8 +212,50 @@ class _LinksScreenState extends State<LinksScreen> {
           ListTile(
             leading: const Icon(Icons.share),
             title: const Text('Share Campus Buddy KICT'),
-            subtitle: const Text('Share through other applications'),
             onTap: _share,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Week 9: Interactive offline campus map.
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  int _resetKey = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus Map')),
+      body: Column(
+        children: [
+          Expanded(
+            child: InteractiveViewer(
+              key: ValueKey(_resetKey),
+              maxScale: 5,
+              minScale: 1,
+              child: Center(child: Image.asset('assets/campus_map.png')),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: FilledButton.icon(
+              onPressed: () {
+                setState(() {
+                  _resetKey++;
+                });
+              },
+              icon: const Icon(Icons.zoom_out_map),
+              label: const Text('Reset zoom'),
+            ),
           ),
         ],
       ),
