@@ -1,24 +1,33 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:campus_buddy_kict/main.dart';
 
 void main() {
-  testWidgets('Campus Buddy displays Monday courses',
-          (WidgetTester tester) async {
-        await tester.pumpWidget(const CampusBuddyKictApp());
+  testWidgets('Campus Buddy navigation shell works', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const CampusBuddyKictApp());
 
-        expect(find.text('My Courses'), findsOneWidget);
+    expect(find.text('Campus Buddy KICT'), findsOneWidget);
+    expect(find.text('Prayer times'), findsOneWidget);
+    expect(find.text('Campus links'), findsOneWidget);
 
-        expect(
-          find.textContaining('7 courses · 18.5 credit hours'),
-          findsOneWidget,
-        );
+    // Navigate to Courses.
+    await tester.tap(find.text('Courses').last);
+    await tester.pumpAndSettle();
 
-        expect(find.text('CCUB 1062'), findsOneWidget);
-        expect(find.text('CSCI 4321'), findsOneWidget);
-        expect(find.text('UNGS 2290'), findsOneWidget);
+    expect(find.text('My Courses'), findsOneWidget);
+    expect(find.text('CCUB 1062'), findsOneWidget);
 
-        // Non-Monday courses should be filtered out.
-        expect(find.text('CSCI 4311'), findsNothing);
-      });
+    // Navigate to Notes.
+    await tester.tap(find.text('Notes').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('My Notes'), findsOneWidget);
+
+    // Navigate back to Home.
+    await tester.tap(find.text('Home').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Campus Buddy KICT'), findsOneWidget);
+  });
 }

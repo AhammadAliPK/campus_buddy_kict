@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/courses_screen.dart';
+
+import 'package:campus_buddy_kict/shell_screen.dart';
+import 'package:campus_buddy_kict/screens/about_screen.dart';
 
 void main() => runApp(const CampusBuddyKictApp());
 
@@ -10,10 +12,13 @@ class CampusBuddyKictApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Campus Buddy KICT',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        useMaterial3: true,
       ),
-      home: const CoursesScreen(),
+      home: const ShellScreen(),
+      routes: {'/about': (context) => const AboutScreen()},
     );
   }
 }

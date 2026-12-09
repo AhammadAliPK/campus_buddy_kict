@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
@@ -47,9 +46,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
   Future<void> _addCourse() async {
     final course = await showDialog<Course>(
       context: context,
-      builder: (_) => AddCourseDialog(
-        existingCodes: _courses.map((c) => c.code).toList(),
-      ),
+      builder: (_) =>
+          AddCourseDialog(existingCodes: _courses.map((c) => c.code).toList()),
     );
 
     if (!mounted || course == null) return;
@@ -67,9 +65,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Remove course?'),
-        content: Text(
-          'Are you sure you want to remove ${course.code}?',
-        ),
+        content: Text('Are you sure you want to remove ${course.code}?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -103,30 +99,28 @@ class _CoursesScreenState extends State<CoursesScreen> {
     // Use num because Usrah carries 0.5 credit hours.
     final num enrolledCh = _courses
         .where((course) => course.enrolled)
-        .fold<num>(
-      0,
-          (sum, course) => sum + course.creditHours,
-    );
+        .fold<num>(0, (sum, course) => sum + course.creditHours);
 
     // Preserve the Week 4 Monday filter.
     const selectedDay = 'Monday';
 
     // Apply both the day filter and favourite filter.
     // Keep original indexes so actions update the correct course.
-    final shownIndices = _courses.asMap().entries
+    final shownIndices = _courses
+        .asMap()
+        .entries
         .where((entry) {
-      final course = entry.value;
+          final course = entry.value;
 
-      final matchesDay = course.day
-          .split('&')
-          .map((day) => day.trim())
-          .contains(selectedDay);
+          final matchesDay = course.day
+              .split('&')
+              .map((day) => day.trim())
+              .contains(selectedDay);
 
-      final matchesFavorite =
-          !_favoritesOnly || course.isFavorite;
+          final matchesFavorite = !_favoritesOnly || course.isFavorite;
 
-      return matchesDay && matchesFavorite;
-    })
+          return matchesDay && matchesFavorite;
+        })
         .map((entry) => entry.key)
         .toList();
 
@@ -140,9 +134,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             onPressed: _addCourse,
           ),
           IconButton(
-            icon: _isGrid
-                ? const Icon(Icons.grid_on)
-                : const Icon(Icons.list),
+            icon: _isGrid ? const Icon(Icons.grid_on) : const Icon(Icons.list),
             tooltip: 'Switch view',
             onPressed: () {
               setState(() {
@@ -162,7 +154,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
               padding: const EdgeInsets.all(12),
               child: Text(
                 '${_courses.length} courses · $totalCh credit hours\n'
-                    'Enrolled: $enrolledCh CH',
+                'Enrolled: $enrolledCh CH',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -188,152 +180,131 @@ class _CoursesScreenState extends State<CoursesScreen> {
           // Display the filtered courses.
           Expanded(
             child: shownIndices.isEmpty
-                ? const Center(
-              child: Text('No courses match these filters.'),
-            )
+                ? const Center(child: Text('No courses match these filters.'))
                 : _isGrid
                 ? GridView.builder(
-              padding: const EdgeInsets.all(8),
-              gridDelegate:
-              const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 1.2,
-              ),
-              itemCount: shownIndices.length,
-              itemBuilder: (context, index) {
-                final courseIndex = shownIndices[index];
-                final course = _courses[courseIndex];
+                    padding: const EdgeInsets.all(8),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          childAspectRatio: 1.2,
+                        ),
+                    itemCount: shownIndices.length,
+                    itemBuilder: (context, index) {
+                      final courseIndex = shownIndices[index];
+                      final course = _courses[courseIndex];
 
-                return Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () =>
-                        _toggleEnrolled(courseIndex),
-                    onLongPress: () =>
-                        _confirmRemove(courseIndex),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Column(
-                        mainAxisAlignment:
-                        MainAxisAlignment.center,
-                        children: [
-                          Row(
-                            mainAxisAlignment:
-                            MainAxisAlignment.spaceBetween,
-                            children: [
-                              Icon(
-                                course.enrolled
-                                    ? Icons.check_circle
-                                    : course.icon,
-                                size: 36,
-                                color: course.enrolled
-                                    ? Colors.green
-                                    : null,
-                              ),
-                              IconButton(
-                                visualDensity:
-                                VisualDensity.compact,
-                                icon: Icon(
-                                  course.isFavorite
-                                      ? Icons.star
-                                      : Icons.star_border,
-                                  color: course.isFavorite
-                                      ? Colors.amber
-                                      : null,
+                      return Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => _toggleEnrolled(courseIndex),
+                          onLongPress: () => _confirmRemove(courseIndex),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Icon(
+                                      course.enrolled
+                                          ? Icons.check_circle
+                                          : course.icon,
+                                      size: 36,
+                                      color: course.enrolled
+                                          ? Colors.green
+                                          : null,
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(
+                                        course.isFavorite
+                                            ? Icons.star
+                                            : Icons.star_border,
+                                        color: course.isFavorite
+                                            ? Colors.amber
+                                            : null,
+                                      ),
+                                      tooltip: 'Toggle favourite',
+                                      onPressed: () =>
+                                          _toggleFavorite(courseIndex),
+                                    ),
+                                  ],
                                 ),
-                                tooltip: 'Toggle favourite',
-                                onPressed: () =>
-                                    _toggleFavorite(courseIndex),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            course.code,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
+                                const SizedBox(height: 4),
+                                Text(
+                                  course.code,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  course.name,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text('${course.creditHours} CH'),
+                              ],
                             ),
                           ),
-                          Text(
-                            course.name,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text('${course.creditHours} CH'),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            )
+                        ),
+                      );
+                    },
+                  )
                 : ListView.builder(
-              padding: const EdgeInsets.symmetric(
-                vertical: 8,
-              ),
-              itemCount: shownIndices.length,
-              itemBuilder: (context, index) {
-                final courseIndex = shownIndices[index];
-                final course = _courses[courseIndex];
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: shownIndices.length,
+                    itemBuilder: (context, index) {
+                      final courseIndex = shownIndices[index];
+                      final course = _courses[courseIndex];
 
-                return ListTile(
-                  tileColor: index.isOdd
-                      ? Colors.black.withValues(alpha: 0.03)
-                      : null,
+                      return ListTile(
+                        tileColor: index.isOdd
+                            ? Colors.black.withValues(alpha: 0.03)
+                            : null,
 
-                  // Green tick when enrolled.
-                  leading: CircleAvatar(
-                    backgroundColor: course.enrolled
-                        ? Colors.green.shade100
-                        : Theme.of(context)
-                        .colorScheme
-                        .primaryContainer,
-                    child: Icon(
-                      course.enrolled
-                          ? Icons.check_circle
-                          : course.icon,
-                      color: course.enrolled
-                          ? Colors.green
-                          : Theme.of(context)
-                          .colorScheme
-                          .onPrimaryContainer,
-                    ),
+                        // Green tick when enrolled.
+                        leading: CircleAvatar(
+                          backgroundColor: course.enrolled
+                              ? Colors.green.shade100
+                              : Theme.of(context).colorScheme.primaryContainer,
+                          child: Icon(
+                            course.enrolled ? Icons.check_circle : course.icon,
+                            color: course.enrolled
+                                ? Colors.green
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .onPrimaryContainer,
+                          ),
+                        ),
+
+                        title: Text(course.code),
+
+                        subtitle: Text('${course.name} · ${course.day}'),
+
+                        // Favourite star.
+                        trailing: IconButton(
+                          icon: Icon(
+                            course.isFavorite ? Icons.star : Icons.star_border,
+                            color: course.isFavorite ? Colors.amber : null,
+                          ),
+                          tooltip: 'Toggle favourite',
+                          onPressed: () => _toggleFavorite(courseIndex),
+                        ),
+
+                        // Tap to enroll or unenroll.
+                        onTap: () => _toggleEnrolled(courseIndex),
+
+                        // Long press to remove.
+                        onLongPress: () => _confirmRemove(courseIndex),
+                      );
+                    },
                   ),
-
-                  title: Text(course.code),
-
-                  subtitle: Text(
-                    '${course.name} · ${course.day}',
-                  ),
-
-                  // Favourite star.
-                  trailing: IconButton(
-                    icon: Icon(
-                      course.isFavorite
-                          ? Icons.star
-                          : Icons.star_border,
-                      color: course.isFavorite
-                          ? Colors.amber
-                          : null,
-                    ),
-                    tooltip: 'Toggle favourite',
-                    onPressed: () =>
-                        _toggleFavorite(courseIndex),
-                  ),
-
-                  // Tap to enroll or unenroll.
-                  onTap: () =>
-                      _toggleEnrolled(courseIndex),
-
-                  // Long press to remove.
-                  onLongPress: () =>
-                      _confirmRemove(courseIndex),
-                );
-              },
-            ),
           ),
         ],
       ),

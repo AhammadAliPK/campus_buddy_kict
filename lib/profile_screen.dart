@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -10,8 +9,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   String _nickname = 'Guest Student';
-  String _bio =
-      'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
+  String _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
 
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
@@ -93,8 +91,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: () {
                   setState(() {
                     _nickname = 'Guest Student';
-                    _bio =
-                        'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
+                    _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
 
                     _nicknameCtrl.text = _nickname;
                     _bioCtrl.text = _bio;

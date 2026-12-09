@@ -1,14 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 
 class AddCourseDialog extends StatefulWidget {
   final List<String> existingCodes;
 
-  const AddCourseDialog({
-    super.key,
-    required this.existingCodes,
-  });
+  const AddCourseDialog({super.key, required this.existingCodes});
 
   @override
   State<AddCourseDialog> createState() => _AddCourseDialogState();
@@ -22,13 +18,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
 
   String _day = 'Monday';
 
-  static const _days = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-  ];
+  static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
   int _creditHours = 3;
 
@@ -42,34 +32,25 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   String? _validateCode(String? value) {
     final code = value?.trim() ?? '';
 
-    if (code.isEmpty) {
-      return 'Code is required';
-    }
+    if (code.isEmpty) return 'Code is required';
 
     if (!RegExp(r'^[A-Z]{4}\s?\d{4}$').hasMatch(code)) {
       return 'Format: 4 letters + 4 digits';
     }
 
-    final normalizedCode =
-    code.replaceAll(RegExp(r'\s+'), '').toUpperCase();
+    final normalized = code.replaceAll(' ', '').toUpperCase();
 
-    final alreadyExists = widget.existingCodes.any(
-          (existing) =>
-      existing.replaceAll(RegExp(r'\s+'), '').toUpperCase() ==
-          normalizedCode,
+    final exists = widget.existingCodes.any(
+      (existing) => existing.replaceAll(' ', '').toUpperCase() == normalized,
     );
 
-    if (alreadyExists) {
-      return 'Already added';
-    }
+    if (exists) return 'Already added';
 
     return null;
   }
 
   void _submit() {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
     final course = Course(
       _codeCtrl.text.trim().toUpperCase(),
@@ -95,34 +76,23 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
               TextFormField(
                 controller: _codeCtrl,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Code (e.g. CSCI 4311)',
-                ),
+                decoration: const InputDecoration(labelText: 'Course code'),
                 validator: _validateCode,
               ),
               TextFormField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Course name',
-                ),
+                decoration: const InputDecoration(labelText: 'Course name'),
                 validator: (value) =>
-                (value?.trim().isEmpty ?? true)
-                    ? 'Name is required'
-                    : null,
+                    (value?.trim().isEmpty ?? true) ? 'Name is required' : null,
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _day,
-                decoration: const InputDecoration(
-                  labelText: 'Day',
-                ),
+                decoration: const InputDecoration(labelText: 'Day'),
                 items: _days
                     .map(
-                      (day) => DropdownMenuItem(
-                    value: day,
-                    child: Text(day),
-                  ),
-                )
+                      (day) => DropdownMenuItem(value: day, child: Text(day)),
+                    )
                     .toList(),
                 onChanged: (value) {
                   if (value != null) {
@@ -139,8 +109,8 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                       min: 1,
                       max: 4,
                       divisions: 3,
-                      label: '$_creditHours',
                       value: _creditHours.toDouble(),
+                      label: '$_creditHours',
                       onChanged: (value) {
                         setState(() {
                           _creditHours = value.round();
@@ -160,10 +130,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Add'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Add')),
       ],
     );
   }

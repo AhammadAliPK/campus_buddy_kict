@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class Course {
@@ -7,30 +6,34 @@ class Course {
   final num creditHours;
   final String day;
   final IconData icon;
-
   final bool isFavorite;
   final bool enrolled;
 
   const Course(
-      this.code,
-      this.name,
-      this.creditHours,
-      this.day,
-      this.icon, {
-        this.isFavorite = false,
-        this.enrolled = false,
-      });
+    this.code,
+    this.name,
+    this.creditHours,
+    this.day,
+    this.icon, {
+    this.isFavorite = false,
+    this.enrolled = false,
+  });
 
   Course copyWith({
+    String? code,
+    String? name,
+    num? creditHours,
+    String? day,
+    IconData? icon,
     bool? isFavorite,
     bool? enrolled,
   }) {
     return Course(
-      code,
-      name,
-      creditHours,
-      day,
-      icon,
+      code ?? this.code,
+      name ?? this.name,
+      creditHours ?? this.creditHours,
+      day ?? this.day,
+      icon ?? this.icon,
       isFavorite: isFavorite ?? this.isFavorite,
       enrolled: enrolled ?? this.enrolled,
     );
