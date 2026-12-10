@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/data/sample_courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -45,6 +46,120 @@ class _CoursesScreenState extends State<CoursesScreen> {
       _courses[i] =
           _courses[i].copyWith(enrolled: !_courses[i].enrolled);
     });
+  }
+
+  int _weekdayNumber(String day) {
+    switch (day.trim().toLowerCase()) {
+      case 'monday':
+        return DateTime.monday;
+      case 'tuesday':
+        return DateTime.tuesday;
+      case 'wednesday':
+        return DateTime.wednesday;
+      case 'thursday':
+        return DateTime.thursday;
+      case 'friday':
+        return DateTime.friday;
+      case 'saturday':
+        return DateTime.saturday;
+      case 'sunday':
+        return DateTime.sunday;
+      default:
+        return -1; // unknown day -> crude fallback below
+    }
+  }
+
+  /// Next real occurrence of a weekly class.
+  ///
+  /// [time] may be 'HH:MM' or a range like '08:00 - 10:00' (start is used).
+  /// Weekday-correct: today if the start time is still ahead, else the
+  /// same weekday next week. Unknown day names fall back to the crude
+  /// lab rule (today if ahead, else tomorrow).
+  ///
+  /// Test examples (as required by the in-class exercise):
+  /// - "Monday 09:00, asked Monday 08:00 -> today 09:00"
+  /// - "Monday 09:00, asked Monday 10:00 -> next Monday 09:00 (+7 days)"
+  /// - "Friday 14:00, asked Monday 10:00 -> this Friday 14:00 (+4 days)"
+  DateTime _nextOccurrence(String day, String time) {
+    // Take the start of a range: '08:00 - 10:00' -> '08:00'.
+    final start = time.split('-')[0].trim().split(' ')[0];
+    final parts = start.split(':');
+    final h = parts.isNotEmpty ? int.tryParse(parts[0]) ?? 8 : 8;
+    final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+
+    final now = DateTime.now();
+    var todayAtClass = DateTime(now.year, now.month, now.day, h, m);
+
+    final target = _weekdayNumber(day);
+    if (target == -1) {
+      // Crude fallback for unknown/empty day: tomorrow if passed.
+      if (!todayAtClass.isAfter(now)) {
+        todayAtClass = todayAtClass.add(const Duration(days: 1));
+      }
+      return todayAtClass;
+    }
+
+    var daysAhead = (target - now.weekday) % 7;
+    if (daysAhead == 0) {
+      // Same weekday: today if still ahead, else next week.
+      if (todayAtClass.isAfter(now)) return todayAtClass;
+      daysAhead = 7;
+    }
+    return todayAtClass.add(Duration(days: daysAhead));
+  }
+
+  Future<void> _toggleReminder(BuildContext context, Course course) async {
+    // Turning off: cancel by the stable per-course id.
+    if (course.reminderOn) {
+      await ReminderService.cancel(course.code.hashCode);
+      final i = _courses.indexWhere((c) => c.code == course.code);
+      if (i != -1 && context.mounted) {
+        setState(() => _courses[i] =
+            _courses[i].copyWith(reminderOn: false));
+      }
+      return;
+    }
+
+    // Turning on: need a parseable class start time.
+    final start = course.time.split('-')[0].trim().split(' ')[0];
+    if (start.isEmpty || !start.contains(':')) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Add a class time first (e.g. 14:00).')),
+        );
+      }
+      return;
+    }
+
+    // Permission-denied UX: never fail silently.
+    final allowed = await ReminderService.areNotificationsEnabled();
+    if (!allowed && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Notifications are off. Switch on: '
+            'Settings > Apps > Campus Buddy KICT > Notifications '
+            '(iPhone: Settings > Notifications > Campus Buddy KICT).',
+          ),
+          duration: Duration(seconds: 5),
+        ),
+      );
+      return;
+    }
+
+    final when = _nextOccurrence(course.day, course.time)
+        .subtract(const Duration(minutes: 15));
+    await ReminderService.schedule(
+      course.code.hashCode, // stable id per course
+      course.code,
+      '${course.name} starts in 15 minutes',
+      when,
+    );
+    final i = _courses.indexWhere((c) => c.code == course.code);
+    if (i != -1 && context.mounted) {
+      setState(
+          () => _courses[i] = _courses[i].copyWith(reminderOn: true));
+    }
   }
 
   Future<void> _addCourse() async {
@@ -198,6 +313,22 @@ class _CoursesScreenState extends State<CoursesScreen> {
   }
 
   Widget _buildContent() {
+    if (_courses.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('No courses - add one below'),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              icon: const Icon(Icons.add),
+              label: const Text('Add course'),
+              onPressed: _addCourse,
+            ),
+          ],
+        ),
+      );
+    }
     if (_visibleCourses.isEmpty) {
       return const Center(child: Text('No classes on this day'));
     }
@@ -268,6 +399,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
             ));
           },
           child: ListTile(
+            tileColor:
+                index.isOdd ? Colors.black.withValues(alpha: 0.03) : null,
             leading: Icon(
               course.enrolled ? Icons.check_circle : course.icon,
               color: course.enrolled
@@ -278,12 +411,29 @@ class _CoursesScreenState extends State<CoursesScreen> {
             subtitle: Text(
               '${course.name} · ${course.day} · ${course.lecturer}',
             ),
-            trailing: IconButton(
-              icon: Icon(
-                course.isFavorite ? Icons.star : Icons.star_border,
-                color: course.isFavorite ? Colors.amber : null,
-              ),
-              onPressed: () => _toggleFavorite(course),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(course.reminderOn
+                      ? Icons.notifications_active
+                      : Icons.notifications_none),
+                  color: course.reminderOn
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
+                  tooltip: course.reminderOn
+                      ? 'Cancel class reminder'
+                      : 'Remind 15 min before class',
+                  onPressed: () => _toggleReminder(context, course),
+                ),
+                IconButton(
+                  icon: Icon(
+                    course.isFavorite ? Icons.star : Icons.star_border,
+                    color: course.isFavorite ? Colors.amber : null,
+                  ),
+                  onPressed: () => _toggleFavorite(course),
+                ),
+              ],
             ),
             onTap: () async {
               final tapped = course;
@@ -310,6 +460,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     title: const Text('Toggle favourite'),
                     onTap: () {
                       _toggleFavorite(course);
+                      Navigator.pop(context); // close the menu
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.school),
+                    title: const Text('Toggle enrolled'),
+                    onTap: () {
+                      _toggleEnrolled(course);
                       Navigator.pop(context); // close the menu
                     },
                   ),
@@ -386,6 +544,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             : Theme.of(context).colorScheme.primary,
                       ),
                       const Spacer(),
+                      IconButton(
+                        iconSize: 20,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        icon: Icon(
+                          course.enrolled
+                              ? Icons.school
+                              : Icons.school_outlined,
+                        ),
+                        color: course.enrolled ? Colors.green : null,
+                        tooltip: 'Toggle enrolled',
+                        onPressed: () => _toggleEnrolled(course),
+                      ),
                       IconButton(
                         iconSize: 20,
                         visualDensity: VisualDensity.compact,

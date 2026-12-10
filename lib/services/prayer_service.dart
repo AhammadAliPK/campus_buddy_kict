@@ -6,10 +6,11 @@ import 'package:campus_buddy_kict/models/prayer_times.dart';
 class PrayerService {
   static const _baseUrl = 'https://api.aladhan.com/v1';
 
-  Future<PrayerTimes> fetchKlTimes() async {
+  Future<PrayerTimes> fetchTimes({required String city}) async {
+    final encodedCity = Uri.encodeComponent(city);
     final response = await http
         .get(Uri.parse('$_baseUrl/timingsByCity'
-            '?city=Kuala%20Lumpur&country=Malaysia&method=8'))
+            '?city=$encodedCity&country=Malaysia&method=8'))
         .timeout(const Duration(seconds: 10));
 
     if (response.statusCode != 200) {
@@ -24,4 +25,7 @@ class PrayerService {
     return PrayerTimes.fromJson(
         timings, gregorian['date'] as String? ?? '');
   }
+
+  /// Back-compat wrapper: Kuala Lumpur is the default city.
+  Future<PrayerTimes> fetchKlTimes() => fetchTimes(city: 'Kuala Lumpur');
 }

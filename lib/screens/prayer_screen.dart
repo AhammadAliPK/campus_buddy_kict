@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -12,16 +16,127 @@ class PrayerScreen extends StatefulWidget {
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   late Future<PrayerTimes> _future;
+  final _chime = AudioPlayer();
+  PrayerTimes? _latest;
+  bool _fajrReminderOn = false;
+  static const _fajrId = 1001; // stable id for the daily Fajr reminder
+  String _city = 'Kuala Lumpur';
+  static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
+  static const _cityKey = 'prayer_city';
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes(); // in a FIELD — see tip below
+    _fetch(); // in a FIELD — see tip below
+    _loadCity();
   }
 
-  void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
-      });
+  @override
+  void dispose() {
+    _chime.dispose();
+    super.dispose();
+  }
+
+  /// Fetch times for [_city]; on fresh data play one clean chime (not in
+  /// build(), so rebuilds never replay it). Errors skip the chime and reach
+  /// the FutureBuilder's error UI.
+  void _fetch() {
+    _future = _service.fetchTimes(city: _city).then((times) {
+      _latest = times;
+      _chime.play(AssetSource('sounds/bell.mp3'));
+      return times;
+    });
+  }
+
+  void _reload() => setState(_fetch);
+
+  /// Load the persisted city (if any), then refetch for it.
+  Future<void> _loadCity() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_cityKey);
+      if (saved != null && _cities.contains(saved) && mounted) {
+        setState(() {
+          _city = saved;
+          _fetch();
+        });
+      }
+    } catch (_) {
+      // Ignore: shared_preferences may be unavailable in widget tests.
+    }
+  }
+
+  Future<void> _onCityChanged(String? city) async {
+    if (city == null || city == _city) return;
+    setState(() {
+      _city = city;
+      _fetch();
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cityKey, city);
+    } catch (_) {
+      // Ignore persistence failures (e.g. plugin missing in tests).
+    }
+  }
+
+  /// Homework 1: daily Fajr reminder, repeating every day at Fajr time.
+  Future<void> _toggleFajrReminder() async {
+    if (_fajrReminderOn) {
+      await ReminderService.cancel(_fajrId);
+      if (mounted) setState(() => _fajrReminderOn = false);
+      return;
+    }
+    final times = _latest;
+    if (times == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Wait for prayer times to load first.')),
+        );
+      }
+      return;
+    }
+    final parts = times.fajr.split(':');
+    final h = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
+    final m = parts.length > 1 ? int.tryParse(parts[1]) : null;
+    if (h == null || m == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Fajr time is unavailable.')),
+        );
+      }
+      return;
+    }
+    final allowed = await ReminderService.areNotificationsEnabled();
+    if (!allowed && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Notifications are off. Switch on: '
+            'Settings > Apps > Campus Buddy KICT > Notifications '
+            '(iPhone: Settings > Notifications > Campus Buddy KICT).',
+          ),
+          duration: Duration(seconds: 5),
+        ),
+      );
+      return;
+    }
+    final now = DateTime.now();
+    final when = DateTime(now.year, now.month, now.day, h, m);
+    await ReminderService.schedule(
+      _fajrId,
+      'Fajr',
+      'Fajr at ${times.fajr}',
+      when,
+      matchComponents: DateTimeComponents.time,
+    );
+    if (mounted) {
+      setState(() => _fajrReminderOn = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Daily Fajr reminder on (${times.fajr}).')),
+      );
+    }
+  }
 
   /// "HH:MM" -> minutes since midnight, null if missing/unparseable.
   int? _toMinutes(String time) {
@@ -38,8 +153,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Prayer times · KL'),
+        title: Text('Prayer times · $_city'),
         actions: [
+          IconButton(
+            icon: Icon(_fajrReminderOn
+                ? Icons.notifications_active
+                : Icons.notifications_none),
+            tooltip: _fajrReminderOn
+                ? 'Cancel daily Fajr reminder'
+                : 'Remind daily at Fajr',
+            onPressed: _toggleFajrReminder,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
@@ -70,10 +194,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
           }
           final times = snapshot.data!;
           final rows = [
+            ('Imsak', times.imsak, Icons.bedtime),
             ('Fajr', times.fajr, Icons.nightlight),
             ('Sunrise', times.sunrise, Icons.wb_sunny),
             ('Dhuhr', times.dhuhr, Icons.wb_sunny),
             ('Asr', times.asr, Icons.wb_cloudy),
+            ('Sunset', times.sunset, Icons.wb_twilight),
             ('Maghrib', times.maghrib, Icons.brightness_3),
             ('Isha', times.isha, Icons.dark_mode),
           ];
@@ -114,6 +240,22 @@ class _PrayerScreenState extends State<PrayerScreen> {
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: Row(
+                    children: [
+                      const Text('City: '),
+                      DropdownButton<String>(
+                        value: _city,
+                        items: [
+                          for (final c in _cities)
+                            DropdownMenuItem(value: c, child: Text(c)),
+                        ],
+                        onChanged: _onCityChanged,
+                      ),
+                    ],
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
                   child: Text('${times.gregorianDate} · Malaysia method',

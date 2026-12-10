@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -16,12 +20,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _editing = false;
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
+  XFile? _photo; // Homework 3 (camera stretch): temp file only.
+  final _picker = ImagePicker();
   @override
   void initState() {
     super.initState();
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _video = VideoPlayerController.networkUrl(Uri.parse(
+      'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+    ));
+    // Test-safe: no native video plugin in widget tests / offline — the
+    // placeholder text stays instead of crashing initState.
+    _video.initialize().then((_) {
+      if (!mounted) return;
+      setState(() => _videoReady = true);
+      _video.play().catchError((Object _) {});
+    }).catchError((Object _) {});
   }
 
   @override
@@ -29,7 +47,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    _video.dispose();
     super.dispose();
+  }
+
+  /// Homework 3: take a real profile photo with the camera.
+  /// NOTE: it vanishes after restart because we only keep the temp-file
+  /// path in memory — nothing is copied to app storage or a database
+  /// (Week 11 fixes this with persistence).
+  Future<void> _takePhoto() async {
+    final photo = await _picker.pickImage(source: ImageSource.camera);
+    if (photo == null) return;
+    setState(() => _photo = photo);
   }
 
   void _toggleEdit() {
@@ -73,17 +102,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            GestureDetector(
-              onDoubleTap: () =>
-                  setState(() => _ringIndex = (_ringIndex + 1) % 3),
-              child: CircleAvatar(
-                radius: 52,
-                backgroundColor: _ringColors[_ringIndex], // the ring
-                child: const CircleAvatar(
-                  radius: 48,
-                  backgroundImage:
-                      AssetImage('assets/images/profile.jpg'),
-                ),
+            Center(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  GestureDetector(
+                    onDoubleTap: () =>
+                        setState(() => _ringIndex = (_ringIndex + 1) % 3),
+                    child: CircleAvatar(
+                      radius: 52,
+                      backgroundColor: _ringColors[_ringIndex], // the ring
+                      child: CircleAvatar(
+                        radius: 48,
+                        backgroundImage: _photo == null
+                            ? const AssetImage('assets/images/profile.jpg')
+                            : FileImage(File(_photo!.path))
+                                as ImageProvider,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: IconButton.filledTonal(
+                      icon: const Icon(Icons.camera_alt, size: 20),
+                      tooltip: 'Take profile photo',
+                      onPressed: _takePhoto,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
@@ -144,6 +191,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black38, fontSize: 12),
               ),
             ],
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...'),
+            ),
           ],
         ),
       ),

@@ -10,6 +10,7 @@ class Course {
   final IconData icon;
   final bool isFavorite;
   final bool enrolled;
+  final bool reminderOn;
 
   const Course({
     required this.code,
@@ -21,12 +22,14 @@ class Course {
     this.icon = Icons.book,
     this.isFavorite = false,
     this.enrolled = false,
+    this.reminderOn = false,
   });
 
   Course copyWith({
     String? code, String? name, String? lecturer,
     String? day, String? time, int? creditHours,
     IconData? icon, bool? isFavorite, bool? enrolled,
+    bool? reminderOn,
     }) => Course(
       code: code ?? this.code,
       name: name ?? this.name,
@@ -37,6 +40,7 @@ class Course {
       icon: icon ?? this.icon,
       isFavorite: isFavorite ?? this.isFavorite,
       enrolled: enrolled ?? this.enrolled,
+      reminderOn: reminderOn ?? this.reminderOn,
     );
 }
 
