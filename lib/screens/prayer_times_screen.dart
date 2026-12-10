@@ -33,7 +33,13 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.hasData) {
-            return _PrayerList(times: snapshot.data!);
+            return _PrayerList(
+              times: snapshot.data!,
+              onRefresh: () async {
+                setState(_reload);
+                await _future;
+              },
+            );
           }
 
           if (snapshot.hasError) {
@@ -52,9 +58,10 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 }
 
 class _PrayerList extends StatelessWidget {
-  const _PrayerList({required this.times});
+  const _PrayerList({required this.times, required this.onRefresh});
 
   final PrayerTimes times;
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -66,32 +73,38 @@ class _PrayerList extends StatelessWidget {
       ('Isha', times.isha, Icons.nights_stay),
     ];
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text(
-          'Kuala Lumpur, Malaysia',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        const Text('Today prayer times', style: TextStyle(color: Colors.grey)),
-        const SizedBox(height: 16),
-        ...prayers.map(
-          (prayer) => Card(
-            child: ListTile(
-              leading: Icon(prayer.$3),
-              title: Text(prayer.$1),
-              trailing: Text(
-                prayer.$2,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'Kuala Lumpur, Malaysia',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Pull down to refresh prayer times',
+            style: TextStyle(color: Colors.grey),
+          ),
+          const SizedBox(height: 16),
+          ...prayers.map(
+            (prayer) => Card(
+              child: ListTile(
+                leading: Icon(prayer.$3),
+                title: Text(prayer.$1),
+                trailing: Text(
+                  prayer.$2,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

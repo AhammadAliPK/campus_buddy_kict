@@ -9,13 +9,16 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   String _nickname = 'Guest Student';
-  String _bio =
-      'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
+  String _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
 
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
 
   bool _editing = false;
+
+  int _ringIndex = 0;
+
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
   @override
   void initState() {
@@ -68,11 +71,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const CircleAvatar(
-              radius: 48,
-              backgroundImage: NetworkImage(
-                'https://picsum.photos/200',
+            GestureDetector(
+              onDoubleTap: () {
+                setState(() {
+                  _ringIndex = (_ringIndex + 1) % _ringColors.length;
+                });
+              },
+              child: CircleAvatar(
+                radius: 52,
+                backgroundColor: _ringColors[_ringIndex],
+                child: const CircleAvatar(
+                  radius: 48,
+                  backgroundImage: NetworkImage('https://picsum.photos/200'),
+                ),
               ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Double-tap avatar to change ring colour',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey, fontSize: 12),
             ),
             const SizedBox(height: 12),
             if (_editing) ...[
@@ -100,10 +118,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: const Icon(Icons.save),
                 label: const Text('Save'),
               ),
-              TextButton(
-                onPressed: _resetProfile,
-                child: const Text('Reset'),
-              ),
+              TextButton(onPressed: _resetProfile, child: const Text('Reset')),
             ] else ...[
               Text(
                 _nickname,
