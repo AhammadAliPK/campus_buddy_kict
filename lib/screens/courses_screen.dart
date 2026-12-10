@@ -146,8 +146,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         ),
 
                         confirmDismiss: (_) async {
-                          if (!course.enrolled)
+                          if (!course.enrolled) {
                             return true; // not enrolled -> just remove it
+                          }
                           return await showDialog<bool>(
                                 context: context,
                                 builder: (context) => AlertDialog(

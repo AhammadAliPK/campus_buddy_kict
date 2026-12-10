@@ -38,6 +38,8 @@ dependencies:
   share_plus: ^13.3.1
   flutter_tts: ^4.2.5
   http: ^1.6.0
+  sqflite: ^2.4.6
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:
@@ -64,6 +66,8 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+  - assets/
 
 # Launcher icon: the green "K" — distinguishes the in-class build from the
 # finished reference app. Re-run `dart run flutter_launcher_icons` if changed.
