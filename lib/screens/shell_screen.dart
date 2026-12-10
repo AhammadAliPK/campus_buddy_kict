@@ -1,3 +1,4 @@
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
@@ -12,6 +13,13 @@ class ShellScreen extends StatefulWidget {
 
 class _ShellScreenState extends State<ShellScreen> {
   int _tab = 0;
+
+  @override 
+  void initState() {
+    super.initState();
+    ReminderService.init();
+  }
+  
   @override
   Widget build(BuildContext context) {
     return Scaffold(

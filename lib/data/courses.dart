@@ -12,6 +12,7 @@ const List<Course> sampleCourses = [
     Icons.phone_iphone,
     instructor: 'Dr. Poyilikandiyil Ahammad Ali',
     enrolled: true,
+    startTime: '15:30',
   ),
   Course(
     'CSCI 4320',

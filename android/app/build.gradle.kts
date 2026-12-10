@@ -6,12 +6,13 @@ plugins {
 
 android {
     namespace = "edu.iium.campus_buddy_kict"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // flutter_local_notifications 23 + androidx.core 1.19 need 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -37,6 +38,11 @@ android {
         }
     }
 }
+
+dependencies { 
+ coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") 
+}
+
 
 kotlin {
     compilerOptions {

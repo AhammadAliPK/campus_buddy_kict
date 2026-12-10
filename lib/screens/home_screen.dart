@@ -1,3 +1,4 @@
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
@@ -13,6 +14,21 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            onPressed: () {
+              ReminderService.showNow(
+                'Campus Buddy KICT',
+                'Notifications are working!',
+              );
+              ReminderService.schedule(
+                999,
+                'Scheduled test',
+                'If you see this 1 minute after tapping, it works',
+                DateTime.now().add(const Duration(minutes: 1)),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'Share',

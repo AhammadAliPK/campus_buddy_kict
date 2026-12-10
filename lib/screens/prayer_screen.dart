@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +16,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     static const _cities = ['Kuala Lumpur', 'Johor Bahru', 'Kota Kinabalu'];
     String _city = _cities.first;
     late Future<PrayerTimes> _future;
+    final _pinned = <String>[]; // prayer names pinned to the top, newest first
 
  @override
  void initState() {
@@ -41,7 +43,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
  }
 
  void _reload() => setState(() {
-    _future = _service.fetchTimes(_city);
+    // chime only once data is back; chained so fetch errors still reach FutureBuilder
+    _future = _service.fetchTimes(_city).then((times) {
+      final player = AudioPlayer();
+      player.play(AssetSource('sounds/bell.mp3'));
+      return times;
+    });
  });
 
  // Minutes from now until 'HH:MM'; negative if already passed today.
@@ -133,6 +140,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
       ('Isha', times.isha, Icons.dark_mode),
       ];
       final next = rows.where((r) => _minsUntil(r.$2) > 0).firstOrNull;
+      for (final name in _pinned.reversed) {
+        final i = rows.indexWhere((r) => r.$1 == name);
+        rows.insert(0, rows.removeAt(i)); // pinned rows go to the top
+      }
       return RefreshIndicator(
           onRefresh: () async {
           _reload(); // fetch again — same as the ■ button
@@ -148,16 +159,36 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ),
           ),
           for (final (name, time, icon) in rows)
-            ListTile(
-              selected: name == next?.$1, // highlight the next prayer
-              leading: Icon(icon),
-              title: Text(name),
-              trailing: Text(
-              time,
-              style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          ),
+            Dismissible(
+              key: ValueKey(name),
+              direction: DismissDirection.startToEnd, // swipe left -> right
+              background: Container(
+                color: Colors.teal.shade400,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.only(left: 24),
+                child: Icon(
+                  _pinned.contains(name) ? Icons.push_pin_outlined : Icons.push_pin,
+                  color: Colors.white,
+                ),
+              ),
+              confirmDismiss: (_) async {
+                setState(() {
+                  final wasPinned = _pinned.remove(name);
+                  if (!wasPinned) _pinned.insert(0, name); // pin to top
+                });
+                return false; // never actually remove the row, just snap back
+              },
+              child: ListTile(
+                selected: name == next?.$1, // highlight the next prayer
+                leading: Icon(_pinned.contains(name) ? Icons.push_pin : icon),
+                title: Text(name),
+                trailing: Text(
+                  time,
+                  style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
           ],
           ),
           );

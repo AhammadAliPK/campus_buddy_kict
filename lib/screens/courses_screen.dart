@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -100,6 +101,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
+  DateTime _nextOccurrence(String day, String time) {
+    final parts = time.split(':');
+    final now = DateTime.now();
+    var when = DateTime(now.year, now.month, now.day,
+        int.parse(parts[0]), int.parse(parts[1]));
+    // crude: if that time already passed today -> tomorrow
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+    return when;
+  }
+
   @override
   Widget build(BuildContext context) {
     int totalCh = 0;
@@ -175,7 +186,22 @@ class _CoursesScreenState extends State<CoursesScreen> {
             ),
           ),
           Expanded(
-            child: shown.isEmpty
+            child: _courses.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No courses — add one below'),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _addCourse,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add course'),
+                        ),
+                      ],
+                    ),
+                  )
+                : shown.isEmpty
                 ? Center(
                     child: Text(
                       _favOnly
@@ -241,9 +267,24 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       );
                     },
                   )
-                : ListView.builder(
+                : ReorderableListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: shown.length,
+                    // indexes are positions in `shown` (sorted/filtered), so map
+                    // them back to `_courses` through the neighbouring course
+                    onReorderItem: (oldIndex, newIndex) {
+                      setState(() {
+                        final moved = shown[oldIndex];
+                        final rest = [...shown]..remove(moved);
+                        _courses.remove(moved);
+                        final at = newIndex < rest.length
+                            ? _courses.indexOf(rest[newIndex])
+                            : (rest.isEmpty
+                                  ? _courses.length
+                                  : _courses.indexOf(rest.last) + 1);
+                        _courses.insert(at, moved);
+                      });
+                    },
                     itemBuilder: (context, index) {
                       final course = shown[index];
                       final realIndex = _courses.indexOf(course);
@@ -320,12 +361,43 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           '${course.venue}\n'
                           '${course.instructor ?? 'TBA'}',
                         ),
-                        trailing: IconButton(
-                          icon: Icon(
-                            course.isFavourite ? Icons.star : Icons.star_border,
-                            color: course.isFavourite ? Colors.amber : null,
-                          ),
-                          onPressed: () => _toggleFavourite(realIndex),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: Icon(course.reminderOn
+                                  ? Icons.notifications_active
+                                  : Icons.notifications_none),
+                              // no startTime -> bell disabled (int.parse('') would throw)
+                              onPressed: course.startTime.isEmpty
+                                  ? null
+                                  : () async {
+                                      if (course.reminderOn) {
+                                        await ReminderService.cancel(course.code.hashCode);
+                                      } else {
+                                        final when = _nextOccurrence(
+                                                course.days.first, course.startTime)
+                                            .subtract(const Duration(minutes: 15));
+                                        await ReminderService.schedule(
+                                          course.code.hashCode, // stable id per course
+                                          course.code,
+                                          '${course.name} starts in 15 minutes',
+                                          when,
+                                        );
+                                      }
+                                      // realIndex, not index: index points into `shown`
+                                      setState(() => _courses[realIndex] = _courses[realIndex]
+                                          .copyWith(reminderOn: !course.reminderOn));
+                                    },
+                            ),
+                            IconButton(
+                              icon: Icon(
+                                course.isFavourite ? Icons.star : Icons.star_border,
+                                color: course.isFavourite ? Colors.amber : null,
+                              ),
+                              onPressed: () => _toggleFavourite(realIndex),
+                            ),
+                          ],
                         ),
                         onTap: () => _openDetail(course),
                         onLongPress: () => showModalBottomSheet(

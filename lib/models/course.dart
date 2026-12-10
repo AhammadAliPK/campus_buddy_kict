@@ -10,6 +10,8 @@ class Course {
   final IconData icon;
   final bool isFavourite;
   final bool enrolled;
+  final String startTime; // 'HH:mm' for reminders; `time` above is display text
+  final bool reminderOn;
   final String? instructor;
   const Course(
     this.code,
@@ -22,6 +24,8 @@ class Course {
     this.instructor,
     this.isFavourite = false,
     this.enrolled = false,
+    this.startTime = '',
+    this.reminderOn = false, 
   });
   Course copyWith({
     String? name,
@@ -33,6 +37,8 @@ class Course {
     bool clearInstructor = false,
     bool? isFavourite,
     bool? enrolled,
+    String? startTime,
+    bool? reminderOn,
   }) => Course(
     code,
     name ?? this.name,
@@ -44,5 +50,7 @@ class Course {
     instructor: clearInstructor ? null : (instructor ?? this.instructor),
     isFavourite: isFavourite ?? this.isFavourite,
     enrolled: enrolled ?? this.enrolled,
+    startTime: startTime ?? this.startTime,
+    reminderOn: reminderOn ?? this.reminderOn,
   );
 }
