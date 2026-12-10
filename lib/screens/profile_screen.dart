@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -20,18 +20,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
+  late final VideoPlayerController _video; // Week 10: created in initState
+  bool _videoReady = false; // true once the first frame is loaded
+
   @override
   void initState() {
     super.initState();
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
+    // Week 10 Step 20: campus video
+    _video = VideoPlayerController.networkUrl(Uri.parse(
+      'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+    ));
+    _video.initialize().then((_) {
+      if (!mounted) return; // screen closed before the video loaded
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
 
   @override
   void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
-    super.dispose();
+    _video.dispose(); // Week 10: release the video
+    super.dispose(); // always last, only once
   }
 
   void _toggleEdit() {
@@ -128,6 +141,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black54),
               ),
             ],
+
+            // Week 10 Step 20: campus video, tap to pause / play
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...', textAlign: TextAlign.center),
+            ),
           ],
         ),
       ),

@@ -22,3 +22,12 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+android {
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true   // <- ADD
+    }
+}
+dependencies {                                  // <- ADD
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")   // <- ADD
+}

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:audioplayers/audioplayers.dart'; 
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -16,6 +17,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   static const _cityKey = 'city'; // the sticky note's name
 
   final _service = PrayerService();
+  final _player = AudioPlayer();
   late Future<PrayerTimes> _future;
   String _city = 'Kuala Lumpur'; // screen state remembers the choice
 
@@ -35,9 +37,16 @@ class _PrayerScreenState extends State<PrayerScreen> {
     return _service.fetchTimes(_city);
   }
 
-  void _reload() => setState(() {
-        _future = _service.fetchTimes(_city);
-      });
+  void _reload() {
+    setState(() {
+      _future = _service.fetchTimes(_city);
+    });
+    // Week 10: chime once, when the fresh times have arrived
+    _future.then(
+      (_) => _player.play(AssetSource('sounds/bell.mp3')),
+      onError: (_) {}, // fetch failed -> no chime (the error screen shows instead)
+    );
+  }
 
   Future<void> _changeCity(String? city) async {
     if (city == null || city == _city) return;
