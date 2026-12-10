@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart'; // <- ADD
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -53,6 +54,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
   String _selectedDay = 'Monday'; // ← NEW
 
   final List<String> _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']; // ← NEW
+
+  DateTime _nextOccurrence(String day, String time) {         // <- ADD
+    final parts = time.split(':');
+    final now = DateTime.now();
+    var when = DateTime(now.year, now.month, now.day,
+      int.parse(parts[0]), int.parse(parts[1]));
+    // crude: if that time already passed today -> tomorrow
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+    return when;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -260,12 +271,38 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     subtitle: Text(
                       '${course.name} · ${course.day}', // CHANGED: day moved in here
                     ),
-                    trailing: IconButton( // CHANGED: was Text(course.day)
-                      icon: Icon(
-                        course.isFavorite ? Icons.star : Icons.star_border,
-                        color: course.isFavorite ? Colors.amber : null,
-                      ),
-                      onPressed: () => _toggleFavorite(index),
+                    trailing: Row( 
+                      mainAxisSize: MainAxisSize.min,  // ← NEW: so the row doesn't take up the whole width
+                      children: [
+                        IconButton(                                 // <- ADD
+                          icon: Icon(course.reminderOn
+                          ? Icons.notifications_active
+                          : Icons.notifications_none),
+                          onPressed: () async {                             // <- UPDATE
+                            if (course.reminderOn) {
+                              await ReminderService.cancel(course.code.hashCode);
+                            } else {
+                              final when = _nextOccurrence(course.day, course.time)
+                              .subtract(const Duration(minutes: 15));
+                              await ReminderService.schedule(
+                                course.code.hashCode,   // stable id per course
+                                course.code,
+                                '${course.name} starts in 15 minutes',
+                                when,
+                              );
+                            }
+                            setState(() => _courses[index] =
+                              _courses[index].copyWith(reminderOn: !course.reminderOn));
+                          },                                                // <- UPDATE
+                        ),  
+                        IconButton( // CHANGED: was Text(course.day)
+                          icon: Icon(
+                            course.isFavorite ? Icons.star : Icons.star_border,
+                            color: course.isFavorite ? Colors.amber : null,
+                          ),
+                          onPressed: () => _toggleFavorite(index),
+                        ),
+                      ],
                     ),
                     onTap: () async {
                       final removed = await Navigator.push<bool>(

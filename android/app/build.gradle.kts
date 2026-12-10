@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "edu.iium.campus_buddy_kict"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -39,6 +39,10 @@ android {
     }
 }
 
+dependencies {                                  // <- ADD    
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")   // <- ADD 
+    }
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
@@ -49,4 +53,3 @@ flutter {
     source = "../.."
 }
 
-``kotlin dependencies { coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") }``

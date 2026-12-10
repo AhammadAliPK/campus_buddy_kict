@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:audioplayers/audioplayers.dart'; // <- ADD
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -22,6 +23,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   void _reload() => setState(() {
         _future = _service.fetchKlTimes();
+         final player = AudioPlayer();                           // <- ADD    
+         player.play(AssetSource('sounds/bell.wav'));            // <- ADD
       });
 
   String nextPrayerCountdown(PrayerTimes times) {

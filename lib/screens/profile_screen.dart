@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart'; 
+import 'package:video_player/video_player.dart';        // <- ADD
 
 class ProfileScreen extends StatefulWidget {  
     const ProfileScreen({super.key});
@@ -18,18 +19,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
     bool _editing = false;  
     int _ringIndex = 0; 
     final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+    late final VideoPlayerController _video;              // <- ADD  
+    bool _videoReady = false;                             // <- ADD
+
     @override  
     void initState() {    
         super.initState();    
         _nicknameCtrl.text = _nickname;   // pre-fill from current state    
         _bioCtrl.text = _bio;
         _matricCtrl.text = _matric;
+        _video = VideoPlayerController.networkUrl(Uri.parse(   // <- ADD      
+          'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',    ));                                                    // <- ADD    
+        _video.initialize().then((_) {                         // <- ADD      
+          setState(() => _videoReady = true);                  // <- ADD      
+          _video.play();                                       // <- ADD    
+        });                                                    // <- ADD
     }  
     @override  
     void dispose() {    
         _nicknameCtrl.dispose();    
         _bioCtrl.dispose();       
         _matricCtrl.dispose();
+        _video.dispose();                                     // <- ADD
         super.dispose();  
     }  
     void _toggleEdit() {    
@@ -141,7 +152,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Text(_matric,                  
                                 textAlign: TextAlign.center,                  
                                 style: const TextStyle(color: Colors.black54)),                
-                        ],          
+                        ],
+                        const SizedBox(height: 12),                  // <- ADD
+                        GestureDetector(                             // <- ADD
+                          onTap: () => setState(() {
+                            _video.value.isPlaying
+                            ? _video.pause()
+                            : _video.play();
+                          }),                                         // <- ADD
+                          child: _videoReady
+                          ? AspectRatio(
+                            aspectRatio: _video.value.aspectRatio,
+                            child: VideoPlayer(_video),
+                          )
+                          : const Text('Loading video...'),
+                        ),                                           // <- ADD
                     ],        
                 ),      
             ),    
