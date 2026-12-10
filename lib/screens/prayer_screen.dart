@@ -23,7 +23,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
         _future = _service.fetchKlTimes();
       });
 
-  // Step 7: "13:11" -> minutes since midnight (791)
+  // Week 8 Step 7: "13:11" -> minutes since midnight (791)
   int _minutes(String hhmm) {
     final parts = hhmm.split(':');
     if (parts.length < 2) return -1;
@@ -79,12 +79,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ('Isha', times.isha, Icons.dark_mode),
           ];
 
-          // Step 7: the first row still ahead of "now" is the next prayer
+          // Week 8 Step 7: the first row still ahead of "now" is the next prayer
           final now = DateTime.now();
           final nowMin = now.hour * 60 + now.minute;
           final nextIndex = rows.indexWhere((r) => _minutes(r.$2) > nowMin);
 
-          // Step 8 bonus: "Asr in 2h 15m"
+          // Week 8 Step 8 bonus: "Asr in 2h 15m"
           String countdown = 'Next: Fajr tomorrow';
           if (nextIndex != -1) {
             final diff = _minutes(rows[nextIndex].$2) - nowMin;
@@ -92,43 +92,45 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 '${rows[nextIndex].$1} in ${diff ~/ 60}h ${diff % 60}m';
           }
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    Text('${times.gregorianDate} · Malaysia method',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 4),
-                    Text(countdown),
-                  ],
+          // Week 9 Step 1: pull down to refresh. The header moved INSIDE the
+          // ListView, so the whole screen can be dragged.
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload(); // fetch again — same as the refresh button
+              await _future; // spinner stays until data/error is back
+            },
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      Text('${times.gregorianDate} · Malaysia method',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(countdown),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (var i = 0; i < rows.length; i++)
-                      Card(
-                        // only the next prayer gets the coloured card
-                        color: i == nextIndex
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : Colors.transparent,
-                        elevation: i == nextIndex ? 1 : 0,
-                        child: ListTile(
-                          leading: Icon(rows[i].$3),
-                          title: Text(rows[i].$1),
-                          trailing: Text(rows[i].$2,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+                for (var i = 0; i < rows.length; i++)
+                  Card(
+                    // only the next prayer gets the coloured card
+                    color: i == nextIndex
+                        ? Theme.of(context).colorScheme.primaryContainer
+                        : Colors.transparent,
+                    elevation: i == nextIndex ? 1 : 0,
+                    child: ListTile(
+                      leading: Icon(rows[i].$3),
+                      title: Text(rows[i].$1),
+                      trailing: Text(rows[i].$2,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),
