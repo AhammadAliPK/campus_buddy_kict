@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/campus_links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart'; 
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -12,8 +13,19 @@ class HomeScreen extends StatelessWidget {
         title: const Text('Campus Buddy KICT'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => Navigator.pushNamed(context, '/about'),
+            icon: const Icon(Icons.notifications_active_outlined),
+            onPressed: () {                                    // <- UPDATE
+              ReminderService.showNow(
+                'Campus Buddy KICT',
+                'Notifications are working!',
+              );
+              ReminderService.schedule(                         // <- ADD
+                999,
+                'Scheduled test',
+                'If you see this 1 minute after tapping, it works',
+                DateTime.now().add(const Duration(minutes: 1)),
+              );                                              // <- ADD
+            },
           ),
         ],
       ),

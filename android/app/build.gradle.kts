@@ -5,6 +5,7 @@ plugins {
 }
 
 android {
+
     namespace = "edu.iium.campus_buddy_kict"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -12,6 +13,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true   // <- ADD
     }
 
     defaultConfig {
@@ -46,4 +48,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {                                  // <- ADD
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")   // <- ADD
 }

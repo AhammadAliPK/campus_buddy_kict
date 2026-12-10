@@ -23,5 +23,6 @@ const List<Course> sampleCourses = [
     'Monday',
     Icons.phone_iphone,
     enrolled: true,
+    time: '14:00',  
   ),
 ];
