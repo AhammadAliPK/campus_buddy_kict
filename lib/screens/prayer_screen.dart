@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
+import 'package:audioplayers/audioplayers.dart'; 
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -64,6 +64,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
   }
 
   void _reload() {
+    final player = AudioPlayer(); 
+    player.play(AssetSource('sounds/bell.mp3')); 
     setState(() {
       _future = _service.fetchPrayerTimes(_selectedCity);
     });

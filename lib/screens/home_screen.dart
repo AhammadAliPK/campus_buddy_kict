@@ -11,7 +11,7 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
-       actions: [
+        actions: [
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'Share',

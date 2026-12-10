@@ -18,9 +18,9 @@ const List<Course> sampleCourses = [
     3,
     'Tuesday',
     Icons.phone_iphone,
-    '14:00–15:20',
     'ICT LR 13 LVL 2D',
     'POYILIKANDIYIL AHAMMAD ALI',
+    time: '14:00',
     enrolled: true,
   ),
   Course(
@@ -29,9 +29,9 @@ const List<Course> sampleCourses = [
     3,
     'Tuesday',
     Icons.bug_report,
-    '11:30–12:50',
     'TL-E5-01',
     'NORMI SHAM BT. AWANG ABU BAKAR',
+    time: '11:30',
   ),
   Course(
     'CSCI 4340',
@@ -39,9 +39,9 @@ const List<Course> sampleCourses = [
     3,
     'Thursday',
     Icons.engineering,
-    '08:30–09:50',
     'ICT TL 4',
     'AMIR AATIEFF BIN AMIR HUSSIN',
+    time: '08:30',
   ),
   Course(
     'CCFA 2010',
@@ -49,9 +49,9 @@ const List<Course> sampleCourses = [
     1,
     'Wednesday',
     Icons.healing,
-    '20:00–22:00',
     'KENMS 3.10',
     'NURUL KHALIESAH BT. ISHAK',
+    time: '20:00',
   ),
   Course(
     'CSCI 4402',
@@ -59,8 +59,8 @@ const List<Course> sampleCourses = [
     3,
     'Friday',
     Icons.assignment,
-    '11:30–12:50',
     'ICT LT1 LVL 4D',
     'AHMAD ANWAR BIN ZAINUDDIN',
+    time: '11:30',
   ),
 ];
