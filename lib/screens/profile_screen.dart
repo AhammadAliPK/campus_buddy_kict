@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';                  // <- ADD
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -19,6 +23,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _editing = false;
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+  late final VideoPlayerController _video;                       // <- ADD
+  bool _videoReady = false;                                      // <- ADD
+
+  // Week 10 Assignment 8 (3): a real profile photo from the camera.
+  // Why it vanishes after a restart: the photo's file path is only kept in
+  // this screen's memory (the State), and nothing saves it to storage, so
+  // when the app restarts the State starts fresh and the photo is forgotten.
+  File? _photo;
+
+  Future<void> _takePhoto() async {
+    final photo = await ImagePicker().pickImage(source: ImageSource.camera);
+    if (photo == null) return; // closed the camera without a photo
+    setState(() => _photo = File(photo.path));
+  }
 
   @override
   void initState() {
@@ -26,6 +44,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname;   // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _video = VideoPlayerController.networkUrl(Uri.parse(          // <- ADD
+      'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+    ));                                                           // <- ADD
+    _video.initialize().then((_) {                                // <- ADD
+      setState(() => _videoReady = true);                         // <- ADD
+      _video.play();                                              // <- ADD
+    });                                                           // <- ADD
   }
 
   @override
@@ -33,6 +58,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    _video.dispose();                                             // <- ADD
     super.dispose();
   }
 
@@ -74,6 +100,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(
         title: const Text('My Profile'),
         actions: [
+          IconButton( // Week 10 Assignment 8 (3)
+            icon: const Icon(Icons.photo_camera),
+            tooltip: 'Take profile photo',
+            onPressed: _takePhoto,
+          ),
           IconButton(
            icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
@@ -92,9 +123,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: CircleAvatar(
                   radius: 52,
                   backgroundColor: _ringColors[_ringIndex], // the ring
-                  child: const CircleAvatar(
+                  child: CircleAvatar(
                     radius: 48,
-                    backgroundImage: AssetImage('assets/me.jpg'),
+                    backgroundImage: _photo != null
+                        ? FileImage(_photo!) // the camera photo
+                        : const AssetImage('assets/me.jpg') as ImageProvider,
                   ),
                 ),
               ),
@@ -151,6 +184,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.black54, fontSize: 12)),
             ],
+            const SizedBox(height: 12),                           // <- ADD
+            GestureDetector(                                      // <- ADD
+              onTap: () => setState(() {
+                _video.value.isPlaying
+                    ? _video.pause()
+                    : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...'),
+            ),                                                    // <- ADD
           ],
         ),
       ),

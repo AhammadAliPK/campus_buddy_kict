@@ -47,6 +47,10 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a profile photo for Campus Buddy KICT.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a profile photo for Campus Buddy KICT.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

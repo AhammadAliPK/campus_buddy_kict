@@ -50,7 +50,7 @@ class _LinksScreenState extends State<LinksScreen> {
 
   // Homework 3: matric number in the body, URL-encoded (%20 space, %2C comma, %3A colon)
   void _emailAdvisor(BuildContext context) => _open(context,
-      'mailto:advisor@iium.edu.my?subject=Advising%20session'
+      'mailto:poyilikandiyil@iium.edu.my?subject=Advising%20session'
       '&body=Assalamualaikum%2C%20I%20would%20like%20to%20book%20a%20slot.'
       '%20Matric%20no%3A%202315437');
 

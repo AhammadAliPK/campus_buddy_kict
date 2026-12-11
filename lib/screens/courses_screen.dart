@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';   // <- ADD
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -77,6 +78,32 @@ class _CoursesScreenState extends State<CoursesScreen> {
     super.initState();
     _courses = List.of(sampleCourses);
     _sortByDay();
+  }
+
+  // Week 10 exercise: weekday-correct next occurrence of a class.
+  // Examples (all checked):
+  //   Monday 09:00, asked Monday 08:00    -> today 09:00
+  //   Monday 09:00, asked Monday 10:00    -> next Monday 09:00 (already passed today)
+  //   Monday 14:00, asked Wednesday 10:00 -> next Monday 14:00 (5 days later)
+  DateTime _nextOccurrence(String day, String time) {
+    const weekdays = {
+      'Monday': DateTime.monday, 'Tuesday': DateTime.tuesday,
+      'Wednesday': DateTime.wednesday, 'Thursday': DateTime.thursday,
+      'Friday': DateTime.friday, 'Saturday': DateTime.saturday,
+      'Sunday': DateTime.sunday,
+    };
+    final parts = time.split(':');
+    final h = int.parse(parts[0]);
+    final m = int.parse(parts[1]);
+    final now = DateTime.now();
+    final target = weekdays[day] ?? now.weekday; // unknown day name -> today
+    final daysAhead = (target - now.weekday) % 7; // 0 = today, 1..6 later this week
+    var when = DateTime(now.year, now.month, now.day + daysAhead, h, m);
+    // the right day, but that time already passed -> same day next week
+    if (!when.isAfter(now)) {
+      when = DateTime(now.year, now.month, now.day + daysAhead + 7, h, m);
+    }
+    return when;
   }
 
   @override
@@ -273,14 +300,58 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           '${course.day.substring(0, 3)} ${course.time} · ${course.venue} · ${course.instructor ?? 'TBA'}',
                         ),
                         isThreeLine: true,
-                        trailing: IconButton(
-                          icon: Icon(
-                            course.isFavorite
-                              ? Icons.star
-                              : Icons.star_border,
-                            color: course.isFavorite ? Colors.amber : null,
-                          ),
-                        onPressed: () => _toggleFavorite(_courses.indexOf(course)),
+                        trailing: Row(                                     // <- UPDATE
+                          mainAxisSize: MainAxisSize.min,                  // <- ADD
+                          children: [                                      // <- ADD
+                            IconButton(                                    // <- ADD
+                              icon: Icon(course.reminderOn
+                                  ? Icons.notifications_active
+                                  : Icons.notifications_none),
+                              onPressed: () async {                        // <- UPDATE
+                                // Courses without an 'HH:MM' time (e.g. 'TBA' or
+                                // '08:00-09:20') can't be scheduled — say so.
+                                if (!RegExp(r'^\d{1,2}:\d{2}$').hasMatch(course.time)) {
+                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                      content: Text('${course.code} has no class time to remind you about')));
+                                  return;
+                                }
+                                // Assignment 8 (2): never fail silently when
+                                // notifications are switched off for the app
+                                if (!course.reminderOn &&
+                                    !await ReminderService.notificationsAllowed()) {
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                      content: Text('Notifications are off. Turn them on: '
+                                          '${ReminderService.settingsPath}')));
+                                  return;
+                                }
+                                if (course.reminderOn) {
+                                  await ReminderService.cancel(course.code.hashCode);
+                                } else {
+                                  final when = _nextOccurrence(course.day, course.time)
+                                      .subtract(const Duration(minutes: 15));
+                                  await ReminderService.schedule(
+                                    course.code.hashCode, // stable id per course
+                                    course.code,
+                                    '${course.name} starts in 15 minutes',
+                                    when,
+                                  );
+                                }
+                                final index = _courses.indexOf(course);
+                                setState(() => _courses[index] =
+                                    _courses[index].copyWith(reminderOn: !course.reminderOn));
+                              },                                           // <- UPDATE
+                            ),                                             // <- ADD
+                            IconButton(
+                              icon: Icon(
+                                course.isFavorite
+                                  ? Icons.star
+                                  : Icons.star_border,
+                                color: course.isFavorite ? Colors.amber : null,
+                              ),
+                            onPressed: () => _toggleFavorite(_courses.indexOf(course)),
+                            ),
+                          ],                                               // <- UPDATE
                         ),
                         onTap: () async {
                           final result = await Navigator.push<Object>(
