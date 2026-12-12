@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
+import 'package:campus_buddy_kict/utils/reminder_helper.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
@@ -13,6 +15,94 @@ class CoursesScreen extends StatefulWidget {
 
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
+  final Set<String> _busyReminders = {};
+
+  int _reminderId(Course course) {
+    int id = 0;
+    for (final unit in course.code.trim().toUpperCase().codeUnits) {
+      id = (id * 31 + unit) & 0x7fffffff;
+    }
+    return id == 0 ? 1 : id;
+  }
+
+  Future<void> _toggleReminder(Course course) async {
+    if (_busyReminders.contains(course.code)) return;
+
+    setState(() {
+      _busyReminders.add(course.code);
+    });
+
+    try {
+      await ReminderService.init();
+
+      final enabled = !course.reminderEnabled;
+      DateTime? when;
+
+      if (enabled) {
+        when = ReminderHelper.nextReminder(course.day, course.classTime);
+
+        await ReminderService.schedule(
+          _reminderId(course),
+          course.code,
+          '${course.name} starts in 15 minutes',
+          when,
+        );
+      } else {
+        await ReminderService.cancel(_reminderId(course));
+      }
+
+      if (!mounted) return;
+
+      final index = sampleCourses.indexWhere((c) => c.code == course.code);
+
+      if (index == -1) {
+        await ReminderService.cancel(_reminderId(course));
+        return;
+      }
+
+      setState(() {
+        sampleCourses[index] = sampleCourses[index].copyWith(
+          reminderEnabled: enabled,
+        );
+      });
+
+      final message = when == null
+          ? 'Reminder cancelled'
+          : 'Reminder set: ${when.day}/${when.month} at '
+                '${TimeOfDay.fromDateTime(when).format(context)}';
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Reminder error: $e')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busyReminders.remove(course.code);
+        });
+      }
+    }
+  }
+
+  Widget _reminderButton(Course course) {
+    return IconButton(
+      tooltip: course.reminderEnabled
+          ? 'Cancel class reminder'
+          : 'Enable class reminder',
+      icon: Icon(
+        course.reminderEnabled
+            ? Icons.notifications_active
+            : Icons.notifications_none,
+        color: course.reminderEnabled ? Colors.indigo : Colors.grey,
+      ),
+      onPressed: _busyReminders.contains(course.code)
+          ? null
+          : () => _toggleReminder(course),
+    );
+  }
 
   // Clear all favourites
   Future<void> _clearFavourites() async {
@@ -85,6 +175,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
     setState(() {
       sampleCourses.removeAt(removedIndex);
+      ReminderService.cancel(_reminderId(course));
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -107,7 +198,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   .clamp(0, sampleCourses.length)
                   .toInt();
 
-              sampleCourses.insert(safeIndex, course);
+              sampleCourses.insert(
+                safeIndex,
+                course.copyWith(reminderEnabled: false),
+              );
             });
           },
         ),
@@ -171,6 +265,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (result == true) {
       setState(() {
         sampleCourses.remove(course);
+        ReminderService.cancel(_reminderId(course));
       });
     } else if (result is Course) {
       setState(() {
@@ -416,7 +511,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           crossAxisCount: 2,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
-                          childAspectRatio: 0.85,
+                          childAspectRatio: 0.72,
                         ),
                     itemCount: sampleCourses.length,
                     itemBuilder: (context, index) {
@@ -431,6 +526,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
+                                  _reminderButton(course),
                                   IconButton(
                                     icon: Icon(
                                       course.isFavorite
@@ -459,7 +555,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               Text(course.name, textAlign: TextAlign.center),
                               const SizedBox(height: 4),
                               Text('${course.creditHours} CH'),
-                              Text(course.day),
+                              Text(
+                                '${course.day} · ${course.classTime.format(context)}',
+                              ),
                             ],
                           ),
                         ),
@@ -509,14 +607,19 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 : Icon(course.icon),
                           ),
 
-                          title: Text(course.code),
+                          title: Text(
+                            '${course.code} · ${course.creditHours} CH',
+                          ),
 
-                          subtitle: Text('${course.name} · ${course.day}'),
+                          subtitle: Text(
+                            '${course.name} · ${course.day} · '
+                            '${course.classTime.format(context)}',
+                          ),
 
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text('${course.creditHours} CH'),
+                              _reminderButton(course),
                               IconButton(
                                 icon: Icon(
                                   course.isFavorite

@@ -10,6 +10,7 @@ final List<Course> sampleCourses = [
     'Monday',
     Icons.phone_iphone,
     enrolled: true,
+    classTime: const TimeOfDay(hour: 9, minute: 0),
   ),
   Course(
     'CSCI 1301',
@@ -17,6 +18,7 @@ final List<Course> sampleCourses = [
     3,
     'Tuesday',
     Icons.code,
+    classTime: const TimeOfDay(hour: 10, minute: 0),
   ),
   Course(
     'CSCI 2302',
@@ -24,6 +26,7 @@ final List<Course> sampleCourses = [
     3,
     'Wednesday',
     Icons.storage,
+    classTime: const TimeOfDay(hour: 11, minute: 0),
   ),
   Course(
     'CSCI 2301',
@@ -31,6 +34,7 @@ final List<Course> sampleCourses = [
     3,
     'Thursday',
     Icons.account_tree,
+    classTime: const TimeOfDay(hour: 14, minute: 0),
   ),
   Course(
     'CSCI 2101',
@@ -38,5 +42,6 @@ final List<Course> sampleCourses = [
     3,
     'Friday',
     Icons.wifi,
+    classTime: const TimeOfDay(hour: 10, minute: 0),
   ),
 ];

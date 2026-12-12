@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:campus_buddy_kict/services/reminder_service.dart';
+
+import 'package:audioplayers/audioplayers.dart';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
@@ -14,6 +18,140 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+
+  // Assignment 8: Fajr reminder state
+  bool _fajrEnabled = false;
+  bool _fajrBusy = true;
+
+  Future<void> _loadFajrStatus() async {
+    try {
+      final enabled = await ReminderService.isFajrEnabled();
+
+      if (!mounted) return;
+
+      setState(() {
+        _fajrEnabled = enabled;
+      });
+    } catch (e) {
+      debugPrint('Could not load Fajr reminder: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _fajrBusy = false;
+        });
+      }
+    }
+  }
+
+  void _reminderMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _toggleFajrReminder() async {
+    if (_fajrBusy) return;
+
+    setState(() {
+      _fajrBusy = true;
+    });
+
+    try {
+      if (_fajrEnabled) {
+        await ReminderService.cancel(ReminderService.fajrId);
+
+        if (!mounted) return;
+
+        setState(() {
+          _fajrEnabled = false;
+        });
+
+        _reminderMessage('Daily Fajr reminder disabled');
+        return;
+      }
+
+      final allowed = await ReminderService.hasPermission();
+
+      if (!mounted) return;
+
+      if (!allowed) {
+        _reminderMessage(
+          'Notifications are disabled. Go to Settings > '
+          'Apps > Campus Buddy > Notifications and allow '
+          'notifications.',
+        );
+        return;
+      }
+
+      final future = _future;
+
+      if (future == null) {
+        _reminderMessage('Please load prayer times first.');
+        return;
+      }
+
+      final times = await future;
+
+      if (!mounted) return;
+
+      if (future != _future) {
+        _reminderMessage('Prayer times changed. Please try again.');
+        return;
+      }
+
+      final minutes = _toMinutes(times.fajr);
+
+      if (minutes == null) {
+        _reminderMessage('Invalid Fajr time.');
+        return;
+      }
+
+      await ReminderService.scheduleDailyFajr(minutes ~/ 60, minutes % 60);
+
+      if (!mounted) return;
+
+      setState(() {
+        _fajrEnabled = true;
+      });
+
+      _reminderMessage('Daily Fajr reminder enabled at ${times.fajr}');
+    } catch (e) {
+      _reminderMessage('Could not update Fajr reminder: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _fajrBusy = false;
+        });
+      }
+    }
+  }
+
+  // Week 10: Prayer audio chime
+  final AudioPlayer _player = AudioPlayer();
+  int _loadRequest = 0;
+
+  Future<PrayerTimes> _fetchWithChime(String city) async {
+    final request = ++_loadRequest;
+    final times = await _service.fetchTimes(city);
+
+    if (mounted && request == _loadRequest) {
+      try {
+        await _player.stop();
+
+        if (mounted && request == _loadRequest) {
+          await _player.play(AssetSource('sounds/bell.mp3'));
+        }
+      } catch (e) {
+        debugPrint('Could not play prayer chime: $e');
+      }
+    }
+
+    return times;
+  }
+
   Future<PrayerTimes>? _future;
   Timer? _timer;
 
@@ -30,6 +168,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     super.initState();
 
     _loadSavedCity();
+    _loadFajrStatus();
 
     _timer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) {
@@ -62,7 +201,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
         _selectedCity = savedCity;
       }
 
-      _future = _service.fetchTimes(_selectedCity);
+      _future = _fetchWithChime(_selectedCity);
     });
   }
 
@@ -79,12 +218,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_player.dispose());
     super.dispose();
   }
 
   void _reload() {
     setState(() {
-      _future = _service.fetchTimes(_selectedCity);
+      _future = _fetchWithChime(_selectedCity);
     });
   }
 
@@ -104,7 +244,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
     setState(() {
       _selectedCity = city;
-      _future = _service.fetchTimes(_selectedCity);
+      _future = _fetchWithChime(_selectedCity);
     });
 
     _saveCity(city);
@@ -202,6 +342,19 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: const Text('Prayer times'),
         actions: [
+          IconButton(
+            tooltip: _fajrEnabled
+                ? 'Disable Fajr reminder'
+                : 'Enable Fajr reminder',
+            icon: Icon(
+              _fajrEnabled
+                  ? Icons.notifications_active
+                  : Icons.notifications_off_outlined,
+            ),
+            onPressed: _fajrBusy || _future == null
+                ? null
+                : _toggleFajrReminder,
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _future == null ? null : _reload,

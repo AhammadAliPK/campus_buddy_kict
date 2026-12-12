@@ -1,7 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 import 'package:share_plus/share_plus.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -13,6 +13,25 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
+          // Week 10: Temporary notification test
+          IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            tooltip: 'Test notifications',
+            onPressed: () async {
+              await ReminderService.showNow(
+                'Campus Buddy KICT',
+                'Notifications are working!',
+              );
+
+              await ReminderService.schedule(
+                999,
+                'Scheduled test',
+                'If you see this 1 minute after tapping, it works',
+                DateTime.now().add(const Duration(minutes: 1)),
+              );
+            },
+          ),
+
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'Share Campus Buddy KICT',
@@ -45,9 +64,7 @@ class HomeScreen extends StatelessWidget {
               onTap: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => const PrayerScreen(),
-                  ),
+                  MaterialPageRoute(builder: (context) => const PrayerScreen()),
                 );
               },
             ),
@@ -61,9 +78,7 @@ class HomeScreen extends StatelessWidget {
               onTap: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => const LinksScreen(),
-                  ),
+                  MaterialPageRoute(builder: (context) => const LinksScreen()),
                 );
               },
             ),

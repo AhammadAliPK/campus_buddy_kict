@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
 import 'package:campus_buddy_kict/screens/notes_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -14,17 +15,24 @@ class ShellScreen extends StatefulWidget {
 class _ShellScreenState extends State<ShellScreen> {
   int _tab = 0;
 
+  // Week 10: Initialize notifications
+  @override
+  void initState() {
+    super.initState();
+    ReminderService.init();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _tab,
         children: const [
-  HomeScreen(),
-  CoursesScreen(),
-  ProfileScreen(),
-  NotesScreen(),
-],
+          HomeScreen(),
+          CoursesScreen(),
+          ProfileScreen(),
+          NotesScreen(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
@@ -33,30 +41,28 @@ class _ShellScreenState extends State<ShellScreen> {
             _tab = i;
           });
         },
-        
-destinations: const [
-  NavigationDestination(
-    icon: Icon(Icons.home_outlined),
-    selectedIcon: Icon(Icons.home),
-    label: 'Home',
-  ),
-  NavigationDestination(
-    icon: Icon(Icons.list_outlined),
-    selectedIcon: Icon(Icons.list),
-    label: 'Courses',
-  ),
-  NavigationDestination(
-    icon: Icon(Icons.person_outline),
-    selectedIcon: Icon(Icons.person),
-    label: 'Profile',
-  ),
-  NavigationDestination(
-    icon: Icon(Icons.note_outlined),
-    selectedIcon: Icon(Icons.note),
-    label: 'Notes',
-  ),
-],
-
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.list_outlined),
+            selectedIcon: Icon(Icons.list),
+            label: 'Courses',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profile',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.note_outlined),
+            selectedIcon: Icon(Icons.note),
+            label: 'Notes',
+          ),
+        ],
       ),
     );
   }
