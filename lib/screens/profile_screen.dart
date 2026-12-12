@@ -1,5 +1,6 @@
 // Muhammad Naqib bin Rosli · 2310795
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -9,11 +10,10 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // Default values (used by Reset)
   static const String _defaultNickname = 'Naqib';
   static const String _defaultBio =
       'Kuliyyah of ICT · BCS (Network & Security) · Loves clean code.';
-  static const String _matric = '2310795'; // Week 3 homework
+  static const String _matric = '2310795';
 
   String _nickname = _defaultNickname;
   String _bio = _defaultBio;
@@ -23,30 +23,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _editing = false;
 
-  // Week 9 Step 5: avatar ring colour
+  // Week 9: avatar ring colour
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+
+  // Week 10: campus video
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
 
   @override
   void initState() {
     super.initState();
-    _nicknameCtrl.text = _nickname; // pre-fill from current state
+    _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
+
+    _video = VideoPlayerController.networkUrl(Uri.parse(
+      'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+    ));
+    _video.initialize().then((_) {
+      if (!mounted) return;
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
 
   @override
   void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
+    _video.dispose();
     super.dispose();
   }
 
   void _toggleEdit() {
     setState(() {
       if (_editing) {
-        // leaving edit mode: copy controller values into state
         final nick = _nicknameCtrl.text.trim();
-        // Week 3 homework: empty nickname -> fall back to the default
         _nickname = nick.isEmpty ? _defaultNickname : nick;
         _bio = _bioCtrl.text.trim();
         _nicknameCtrl.text = _nickname;
@@ -55,7 +67,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
-  // Week 3 Part D: put everything back to the original values
   void _reset() {
     setState(() {
       _nickname = _defaultNickname;
@@ -83,14 +94,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Week 9: double-tap the avatar to change its ring colour
             Center(
               child: GestureDetector(
                 onDoubleTap: () =>
                     setState(() => _ringIndex = (_ringIndex + 1) % 3),
                 child: CircleAvatar(
                   radius: 52,
-                  backgroundColor: _ringColors[_ringIndex], // the ring
+                  backgroundColor: _ringColors[_ringIndex],
                   child: const CircleAvatar(
                     radius: 48,
                     backgroundImage: AssetImage('assets/me.jpg'),
@@ -147,6 +157,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black54),
               ),
             ],
+            // Week 10: tap the video to pause / resume
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Center(child: Text('Loading video...')),
+            ),
           ],
         ),
       ),

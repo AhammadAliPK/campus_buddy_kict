@@ -1,4 +1,5 @@
 // Muhammad Naqib bin Rosli · 2310795
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
@@ -12,19 +13,32 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final _player = AudioPlayer(); // Week 10: kept in State, not in build
   late Future<PrayerTimes> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes(); // in a FIELD, not inside build
+    _future = _service.fetchKlTimes();
   }
 
-  void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
-      });
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
 
-  // "HH:MM" -> minutes since midnight (null if it can't be read)
+  void _reload() {
+    setState(() {
+      _future = _service.fetchKlTimes();
+    });
+    // Week 10: chime once, only when fresh data actually arrived
+    _future.then(
+      (_) => _player.play(AssetSource('sounds/bell.mp3')),
+      onError: (_) {}, // failed load -> no chime
+    );
+  }
+
   int? _toMinutes(String time) {
     final parts = time.split(':');
     if (parts.length < 2) return null;
@@ -50,12 +64,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
       body: FutureBuilder<PrayerTimes>(
         future: _future,
         builder: (context, snapshot) {
-          // 1. still waiting
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          // 2. failed
           if (snapshot.hasError) {
             return Center(
               child: Padding(
@@ -79,7 +91,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
             );
           }
 
-          // 3. success
           final times = snapshot.data!;
           final rows = [
             ('Fajr', times.fajr, Icons.nightlight),
@@ -90,7 +101,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ('Isha', times.isha, Icons.dark_mode),
           ];
 
-          // Week 8 D: find the next prayer (Sunrise is not a prayer)
           final now = DateTime.now();
           final nowMin = now.hour * 60 + now.minute;
           int? nextIndex;
@@ -117,11 +127,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
           final scheme = Theme.of(context).colorScheme;
 
-          // Week 9 A: pull down to refresh. Header is INSIDE the ListView
           return RefreshIndicator(
             onRefresh: () async {
-              _reload(); // fetch again — same as the refresh button
-              await _future; // spinner stays until data/error is back
+              _reload();
+              await _future;
             },
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 8),

@@ -5,6 +5,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -49,7 +50,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() => _courses.add(course));
   }
 
-  // Detail page can answer: true (remove), a Course (edited), or null (back)
   Future<void> _openDetail(int index) async {
     final course = _courses[index]; // capture BEFORE await
     final result = await Navigator.push<Object?>(
@@ -82,11 +82,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
-  // Week 9 Step 3: ask first if the course is enrolled
+  // Week 9: ask first if the course is enrolled
   Future<bool> _confirmRemove(Course course) async {
-    if (!course.enrolled) {
-      return true; // not enrolled -> just remove it
-    }
+    if (!course.enrolled) return true;
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -104,12 +102,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
             ],
           ),
         ) ??
-        false; // tapped outside the dialog -> treat as "Keep"
+        false;
   }
 
-  // Week 9 Step 4: remove + UNDO snack bar
+  // Week 9: remove + UNDO
   void _removeWithUndo(int index) {
-    final removed = _courses.removeAt(index); // remember WHAT you removed
+    final removed = _courses.removeAt(index);
     setState(() {});
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -117,7 +115,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
       action: SnackBarAction(
         label: 'UNDO',
         onPressed: () => setState(() {
-          // clamp so UNDO never crashes if the list got shorter
           final at = index > _courses.length ? _courses.length : index;
           _courses.insert(at, removed);
         }),
@@ -125,7 +122,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     ));
   }
 
-  // Week 9 Step 6: long-press menu
+  // Week 9: long-press menu
   void _showRowMenu(int index) {
     showModalBottomSheet(
       context: context,
@@ -136,7 +133,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             title: const Text('Toggle favourite'),
             onTap: () {
               _toggleFavorite(index);
-              Navigator.pop(context); // close the menu
+              Navigator.pop(context);
             },
           ),
           ListTile(
@@ -145,12 +142,71 @@ class _CoursesScreenState extends State<CoursesScreen> {
             onTap: () {
               _courses.removeAt(index);
               setState(() {});
-              Navigator.pop(context); // close the menu
+              Navigator.pop(context);
             },
           ),
         ]),
       ),
     );
+  }
+
+  // Week 10 exercise: weekday-correct next class
+  static const _weekdays = {
+    'Monday': DateTime.monday,
+    'Tuesday': DateTime.tuesday,
+    'Wednesday': DateTime.wednesday,
+    'Thursday': DateTime.thursday,
+    'Friday': DateTime.friday,
+    'Saturday': DateTime.saturday,
+    'Sunday': DateTime.sunday,
+  };
+
+  // Examples (now = Monday 08:00):
+  //   Monday 09:00  -> today 09:00            (still ahead today)
+  //   Monday 07:00  -> next Monday 07:00      (already passed today)
+  //   Wednesday 10:00 -> this Wednesday 10:00 (2 days ahead)
+  DateTime _nextOccurrence(String day, String time) {
+    final parts = time.split(':');
+    final h = int.parse(parts[0]);
+    final m = int.parse(parts[1]);
+    final now = DateTime.now();
+    final target = _weekdays[day] ?? now.weekday;
+    final daysAhead = (target - now.weekday) % 7; // 0..6
+    var when = DateTime(now.year, now.month, now.day + daysAhead, h, m);
+    if (!when.isAfter(now)) {
+      // same day but the time already passed -> next week
+      when = DateTime(now.year, now.month, now.day + daysAhead + 7, h, m);
+    }
+    return when;
+  }
+
+  // Week 10 Step 15: bell = schedule / cancel
+  Future<void> _toggleReminder(int index) async {
+    final course = _courses[index];
+    if (!course.reminderOn && course.time.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${course.code} has no class time set')));
+      return;
+    }
+    if (course.reminderOn) {
+      await ReminderService.cancel(course.code.hashCode);
+    } else {
+      final when = _nextOccurrence(course.day, course.time)
+          .subtract(const Duration(minutes: 15));
+      await ReminderService.schedule(
+        course.code.hashCode, // stable id per course
+        course.code,
+        '${course.name} starts in 15 minutes',
+        when,
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      final i = _courses.indexOf(course);
+      if (i != -1) {
+        _courses[i] = course.copyWith(reminderOn: !course.reminderOn);
+      }
+    });
   }
 
   @override
@@ -235,21 +291,21 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       );
                     },
                   )
-                // Exercise: reorderable timetable (long-press + drag)
+                // Week 9 exercise: reorderable timetable
                 : ReorderableListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: _courses.length,
                     onReorder: (oldIndex, newIndex) {
                       setState(() {
                         final moved = _courses.removeAt(oldIndex);
-                        if (newIndex > oldIndex) newIndex--; // the famous fix
+                        if (newIndex > oldIndex) newIndex--;
                         _courses.insert(newIndex, moved);
                       });
                     },
                     itemBuilder: (context, index) {
                       final course = _courses[index];
                       return Dismissible(
-                        key: ValueKey(course.code), // key by code, never index
+                        key: ValueKey(course.code),
                         direction: DismissDirection.endToStart,
                         background: Container(
                           color: Colors.red.shade400,
@@ -264,7 +320,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           tileColor: index.isOdd
                               ? Colors.black.withValues(alpha: 0.03)
                               : null,
-                          // tap the round icon = enroll / un-enroll
                           leading: GestureDetector(
                             onTap: () => _toggleEnrolled(index),
                             child: CircleAvatar(
@@ -284,18 +339,35 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             ),
                           ),
                           title: Text(course.code),
-                          subtitle: Text('${course.name} · ${course.day}'),
-                          trailing: IconButton(
-                            icon: Icon(
-                              course.isFavorite
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              color: course.isFavorite ? Colors.amber : null,
-                            ),
-                            onPressed: () => _toggleFavorite(index),
+                          subtitle: Text(course.time.isEmpty
+                              ? '${course.name} · ${course.day}'
+                              : '${course.name} · ${course.day} ${course.time}'),
+                          // Week 10: bell + star side by side
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(course.reminderOn
+                                    ? Icons.notifications_active
+                                    : Icons.notifications_none),
+                                tooltip: 'Remind me 15 min before',
+                                onPressed: () => _toggleReminder(index),
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  course.isFavorite
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  color: course.isFavorite
+                                      ? Colors.amber
+                                      : null,
+                                ),
+                                onPressed: () => _toggleFavorite(index),
+                              ),
+                            ],
                           ),
                           onTap: () => _openDetail(index),
-                          onLongPress: () => _showRowMenu(index), // Step 6
+                          onLongPress: () => _showRowMenu(index),
                         ),
                       );
                     },
