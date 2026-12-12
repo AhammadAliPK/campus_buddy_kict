@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:image_picker/image_picker.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -24,6 +27,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   late final VideoPlayerController _video;
   bool _videoReady = false;
+
+  final ImagePicker _picker = ImagePicker();
+  String? _photoPath;
 
   @override
   void initState() {
@@ -54,6 +60,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  Future<void> _takePhoto() async {
+    final photo = await _picker.pickImage(
+      source: ImageSource.camera,
+      maxWidth: 800,
+    );
+
+    if (photo != null) {
+      setState(() {
+        _photoPath = photo.path;
+      });
+    }
+  }
+
   void _toggleEdit() {
     setState(() {
       if (_editing) {
@@ -74,6 +93,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final ImageProvider profileImage = _photoPath != null
+        ? FileImage(File(_photoPath!))
+        : const AssetImage('assets/me.jpg');
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Profile'),
@@ -96,11 +119,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: CircleAvatar(
                 radius: 52,
                 backgroundColor: _ringColors[_ringIndex],
-                child: const CircleAvatar(
-                  radius: 48,
-                  backgroundImage: AssetImage('assets/me.jpg'),
-                ),
+                child: CircleAvatar(radius: 48, backgroundImage: profileImage),
               ),
+            ),
+
+            const SizedBox(height: 12),
+
+            ElevatedButton.icon(
+              onPressed: _takePhoto,
+              icon: const Icon(Icons.camera_alt),
+              label: const Text('Take Profile Photo'),
             ),
 
             const SizedBox(height: 12),

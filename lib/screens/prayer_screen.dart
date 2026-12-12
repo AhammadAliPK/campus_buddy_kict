@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:audioplayers/audioplayers.dart'; 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -16,8 +19,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   final List<String> _cities = ['Kuala Lumpur', 'Shah Alam', 'Johor Bahru'];
 
+  static const int _fajrReminderId = 1001;
+
   String _selectedCity = 'Kuala Lumpur';
   String? _pinnedPrayer;
+
+  bool _fajrReminderOn = false;
 
   late Future<PrayerTimes> _future;
 
@@ -34,8 +41,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
   @override
   void initState() {
     super.initState();
+
     _future = _service.fetchPrayerTimes(_selectedCity);
+
     _loadSavedCity();
+    _loadFajrReminderState();
   }
 
   Future<void> _loadSavedCity() async {
@@ -52,6 +62,16 @@ class _PrayerScreenState extends State<PrayerScreen> {
     }
   }
 
+  Future<void> _loadFajrReminderState() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    if (!mounted) return;
+
+    setState(() {
+      _fajrReminderOn = prefs.getBool('fajr_reminder_on') ?? false;
+    });
+  }
+
   Future<void> _changeCity(String city) async {
     setState(() {
       _selectedCity = city;
@@ -64,11 +84,98 @@ class _PrayerScreenState extends State<PrayerScreen> {
   }
 
   void _reload() {
-    final player = AudioPlayer(); 
-    player.play(AssetSource('sounds/bell.mp3')); 
+    final player = AudioPlayer();
+    player.play(AssetSource('sounds/bell.mp3'));
+
     setState(() {
       _future = _service.fetchPrayerTimes(_selectedCity);
     });
+  }
+
+  void _showPermissionDeniedMessage() {
+    final message = Platform.isAndroid
+        ? 'Notifications are disabled. Enable them in Settings → Apps → Campus Buddy KICT → Notifications.'
+        : 'Notifications are disabled. Enable them in Settings → Notifications → Campus Buddy KICT.';
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
+    );
+  }
+
+  Future<void> _toggleFajrReminder(String fajrTime) async {
+    try {
+      if (_fajrReminderOn) {
+        await ReminderService.cancel(_fajrReminderId);
+
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('fajr_reminder_on', false);
+
+        if (!mounted) return;
+
+        setState(() {
+          _fajrReminderOn = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Daily Fajr reminder disabled.')),
+        );
+      } else {
+        final permissionGranted = await ReminderService.requestPermission();
+
+        if (!mounted) return;
+
+        if (!permissionGranted) {
+          _showPermissionDeniedMessage();
+          return;
+        }
+
+        final now = DateTime.now();
+
+        var reminderTime = _getPrayerDateTime(fajrTime, now);
+
+        if (!reminderTime.isAfter(now)) {
+          reminderTime = reminderTime.add(const Duration(days: 1));
+        }
+
+        await ReminderService.scheduleDaily(
+          _fajrReminderId,
+          'Fajr at $fajrTime',
+          'It is time for Fajr prayer.',
+          reminderTime,
+        );
+
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('fajr_reminder_on', true);
+
+        if (!mounted) return;
+
+        setState(() {
+          _fajrReminderOn = true;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Daily Fajr reminder set for $fajrTime.')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update Fajr reminder: $e')),
+      );
+    }
+  }
+
+  Widget _buildReminderButton(String fajrTime) {
+    return IconButton(
+      tooltip: _fajrReminderOn
+          ? 'Turn off Fajr reminder'
+          : 'Turn on Fajr reminder',
+      icon: Icon(
+        _fajrReminderOn ? Icons.notifications_active : Icons.notifications_none,
+      ),
+      onPressed: () => _toggleFajrReminder(fajrTime),
+    );
   }
 
   @override
@@ -183,6 +290,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
               ],
             ),
             actions: [
+              _buildReminderButton(times.fajr),
               IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
             ],
           ),

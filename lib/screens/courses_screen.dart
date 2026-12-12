@@ -71,20 +71,49 @@ class _CoursesScreenState extends State<CoursesScreen> {
   }
 
   DateTime _nextOccurrence(String day, String time) {
-    // <- ADD
+    const weekdays = {
+      'Monday': DateTime.monday,
+      'Tuesday': DateTime.tuesday,
+      'Wednesday': DateTime.wednesday,
+      'Thursday': DateTime.thursday,
+      'Friday': DateTime.friday,
+      'Saturday': DateTime.saturday,
+      'Sunday': DateTime.sunday,
+    };
+
+    final targetDay = weekdays[day];
+
+    if (targetDay == null) {
+      throw ArgumentError('Invalid weekday: $day');
+    }
+
     final parts = time.split(':');
+    final hour = int.parse(parts[0]);
+    final minute = int.parse(parts[1]);
+
     final now = DateTime.now();
-    var when = DateTime(
+
+    int daysUntil = (targetDay - now.weekday) % 7;
+
+    var occurrence = DateTime(
       now.year,
       now.month,
-      now.day,
-      int.parse(parts[0]),
-      int.parse(parts[1]),
+      now.day + daysUntil,
+      hour,
+      minute,
     );
-    // crude: if that time already passed today -> tomorrow
-    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
-    return when;
+
+    if (!occurrence.isAfter(now)) {
+      occurrence = occurrence.add(const Duration(days: 7));
+    }
+
+    return occurrence;
   }
+
+  // Test examples:
+  // Monday 09:00, asked Monday 08:00 -> today 09:00.
+  // Monday 09:00, asked Monday 10:00 -> next Monday 09:00.
+  // Wednesday 14:30, asked Monday 08:00 -> Wednesday 14:30.
 
   @override
   Widget build(BuildContext context) {
@@ -417,7 +446,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                           reminderOn: !course.reminderOn,
                                         ),
                                   );
-                                }, 
+                                },
                               ),
                               IconButton(
                                 icon: Icon(
