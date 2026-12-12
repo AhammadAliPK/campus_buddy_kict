@@ -6,9 +6,10 @@ const List<Course> sampleCourses = [
     'CSCI 4311',
     'Mobile Application Development',
     3,
-    'Monday',
+    'Thursday',
     Icons.phone_iphone,
     enrolled: true, // CSCI 4311 is enrolled, so swiping it asks first.
+    time: '16:07',
   ),
   Course('CSCI 1301', 'Object Oriented Programming', 3, 'Tuesday', Icons.code),
   // ... your courses here
