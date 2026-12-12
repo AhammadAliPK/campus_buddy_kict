@@ -90,7 +90,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ('Isha', times.isha, Icons.dark_mode),
           ];
 
-          // D. find the next prayer (Sunrise is not a prayer, so skip it)
+          // Week 8 D: find the next prayer (Sunrise is not a prayer)
           final now = DateTime.now();
           final nowMin = now.hour * 60 + now.minute;
           int? nextIndex;
@@ -105,7 +105,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
             }
           }
 
-          // Bonus: "Asr in 2h 15m"
           final String countdown;
           if (nextIndex == null || minutesLeft == null) {
             countdown = 'All done today, Fajr is next tomorrow';
@@ -118,44 +117,45 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
           final scheme = Theme.of(context).colorScheme;
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                child: Text('${times.gregorianDate} · Malaysia method',
-                    style: Theme.of(context).textTheme.titleMedium),
-              ),
-              Text(countdown,
-                  style: TextStyle(
-                      color: scheme.primary, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  children: [
-                    for (var i = 0; i < rows.length; i++)
-                      Card(
-                        // only the next prayer gets the coloured card
-                        color: i == nextIndex
-                            ? scheme.primaryContainer
-                            : Colors.transparent,
-                        elevation: i == nextIndex ? 2 : 0,
-                        child: ListTile(
-                          leading: Icon(rows[i].$3),
-                          title: Text(rows[i].$1),
-                          subtitle:
-                              i == nextIndex ? const Text('Next') : null,
-                          trailing: Text(rows[i].$2,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                  ],
+          // Week 9 A: pull down to refresh. Header is INSIDE the ListView
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload(); // fetch again — same as the refresh button
+              await _future; // spinner stays until data/error is back
+            },
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: Text('${times.gregorianDate} · Malaysia method',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium),
                 ),
-              ),
-            ],
+                Text(countdown,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: scheme.primary, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                for (var i = 0; i < rows.length; i++)
+                  Card(
+                    color: i == nextIndex
+                        ? scheme.primaryContainer
+                        : Colors.transparent,
+                    elevation: i == nextIndex ? 2 : 0,
+                    child: ListTile(
+                      leading: Icon(rows[i].$3),
+                      title: Text(rows[i].$1),
+                      subtitle: i == nextIndex ? const Text('Next') : null,
+                      trailing: Text(rows[i].$2,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),

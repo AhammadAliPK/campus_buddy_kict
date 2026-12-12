@@ -61,13 +61,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (result == true) {
       setState(() => _courses.remove(course));
     } else if (result is Course) {
-      // HW Part 2: replace that row with the edited course
       setState(() {
         final i = _courses.indexOf(course);
         if (i != -1) _courses[i] = result;
       });
     }
-    // result == null -> back pressed -> nothing changes (Part 3)
   }
 
   Future<void> _clearFavorites() async {
@@ -82,6 +80,77 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() {
       _courses = _courses.map((c) => c.copyWith(isFavorite: false)).toList();
     });
+  }
+
+  // Week 9 Step 3: ask first if the course is enrolled
+  Future<bool> _confirmRemove(Course course) async {
+    if (!course.enrolled) {
+      return true; // not enrolled -> just remove it
+    }
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Remove enrolled course?'),
+            content: Text('${course.code} is enrolled — remove anyway?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Keep'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Remove'),
+              ),
+            ],
+          ),
+        ) ??
+        false; // tapped outside the dialog -> treat as "Keep"
+  }
+
+  // Week 9 Step 4: remove + UNDO snack bar
+  void _removeWithUndo(int index) {
+    final removed = _courses.removeAt(index); // remember WHAT you removed
+    setState(() {});
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('${removed.code} removed'),
+      action: SnackBarAction(
+        label: 'UNDO',
+        onPressed: () => setState(() {
+          // clamp so UNDO never crashes if the list got shorter
+          final at = index > _courses.length ? _courses.length : index;
+          _courses.insert(at, removed);
+        }),
+      ),
+    ));
+  }
+
+  // Week 9 Step 6: long-press menu
+  void _showRowMenu(int index) {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.star),
+            title: const Text('Toggle favourite'),
+            onTap: () {
+              _toggleFavorite(index);
+              Navigator.pop(context); // close the menu
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete),
+            title: const Text('Remove'),
+            onTap: () {
+              _courses.removeAt(index);
+              setState(() {});
+              Navigator.pop(context); // close the menu
+            },
+          ),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -131,6 +200,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
           ),
           Expanded(
             child: _isGrid
+                // Swipe-to-remove is list view only: Dismissible doesn't work well in a grid
                 ? GridView.builder(
                     padding: const EdgeInsets.all(8),
                     gridDelegate:
@@ -165,42 +235,68 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       );
                     },
                   )
-                : ListView.builder(
+                // Exercise: reorderable timetable (long-press + drag)
+                : ReorderableListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: _courses.length,
+                    onReorder: (oldIndex, newIndex) {
+                      setState(() {
+                        final moved = _courses.removeAt(oldIndex);
+                        if (newIndex > oldIndex) newIndex--; // the famous fix
+                        _courses.insert(newIndex, moved);
+                      });
+                    },
                     itemBuilder: (context, index) {
                       final course = _courses[index];
-                      return ListTile(
-                        tileColor: index.isOdd
-                            ? Colors.black.withValues(alpha: 0.03)
-                            : null,
-                        leading: GestureDetector(
-                          onTap: () => _toggleEnrolled(index),
-                          child: CircleAvatar(
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primaryContainer,
-                            child: Icon(
-                              course.enrolled
-                                  ? Icons.check_circle
-                                  : course.icon,
-                              color: course.enrolled
-                                  ? Colors.green
-                                  : Theme.of(context)
-                                      .colorScheme
-                                      .onPrimaryContainer,
+                      return Dismissible(
+                        key: ValueKey(course.code), // key by code, never index
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          color: Colors.red.shade400,
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 24),
+                          child:
+                              const Icon(Icons.delete, color: Colors.white),
+                        ),
+                        confirmDismiss: (_) => _confirmRemove(course),
+                        onDismissed: (_) => _removeWithUndo(index),
+                        child: ListTile(
+                          tileColor: index.isOdd
+                              ? Colors.black.withValues(alpha: 0.03)
+                              : null,
+                          // tap the round icon = enroll / un-enroll
+                          leading: GestureDetector(
+                            onTap: () => _toggleEnrolled(index),
+                            child: CircleAvatar(
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
+                              child: Icon(
+                                course.enrolled
+                                    ? Icons.check_circle
+                                    : course.icon,
+                                color: course.enrolled
+                                    ? Colors.green
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .onPrimaryContainer,
+                              ),
                             ),
                           ),
-                        ),
-                        title: Text(course.code),
-                        subtitle: Text('${course.name} · ${course.day}'),
-                        trailing: IconButton(
-                          icon: Icon(
-                            course.isFavorite ? Icons.star : Icons.star_border,
-                            color: course.isFavorite ? Colors.amber : null,
+                          title: Text(course.code),
+                          subtitle: Text('${course.name} · ${course.day}'),
+                          trailing: IconButton(
+                            icon: Icon(
+                              course.isFavorite
+                                  ? Icons.star
+                                  : Icons.star_border,
+                              color: course.isFavorite ? Colors.amber : null,
+                            ),
+                            onPressed: () => _toggleFavorite(index),
                           ),
-                          onPressed: () => _toggleFavorite(index),
+                          onTap: () => _openDetail(index),
+                          onLongPress: () => _showRowMenu(index), // Step 6
                         ),
-                        onTap: () => _openDetail(index),
                       );
                     },
                   ),
