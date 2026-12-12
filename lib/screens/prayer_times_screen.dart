@@ -100,62 +100,62 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
           final nextIdx = _nextPrayerIndex(rows);
           final countdown = _countdownText(rows, nextIdx);
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    Text('${times.gregorianDate} · Malaysia method',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    if (countdown.isNotEmpty)
-                      Text(countdown,
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      Text('${times.gregorianDate} · Malaysia method',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      if (countdown.isNotEmpty)
+                        Text(countdown,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary)),
+                    ],
+                  ),
+                ),
+                for (int i = 0; i < rows.length; i++)
+                  if (i == nextIdx)
+                    Card(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer,
+                      margin: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      child: ListTile(
+                        leading: Icon(rows[i].$3),
+                        title: Text(rows[i].$1),
+                        trailing: Text(rows[i].$2,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(
+                                    fontWeight: FontWeight.bold)),
+                      ),
+                    )
+                  else
+                    ListTile(
+                      leading: Icon(rows[i].$3),
+                      title: Text(rows[i].$1),
+                      trailing: Text(rows[i].$2,
                           style: Theme.of(context)
                               .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primary)),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (int i = 0; i < rows.length; i++)
-                      if (i == nextIdx)
-                        Card(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .primaryContainer,
-                          margin: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
-                          child: ListTile(
-                            leading: Icon(rows[i].$3),
-                            title: Text(rows[i].$1),
-                            trailing: Text(rows[i].$2,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.copyWith(
-                                        fontWeight: FontWeight.bold)),
-                          ),
-                        )
-                      else
-                        ListTile(
-                          leading: Icon(rows[i].$3),
-                          title: Text(rows[i].$1),
-                          trailing: Text(rows[i].$2,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold)),
-                        ),
-                  ],
-                ),
-              ),
-            ],
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                    ),
+              ],
+            ),
           );
         },
       ),
