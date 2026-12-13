@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/clear_favourites_screen.dart';
+import 'package:campus_buddy_kict/screens/links_screen.dart';
+import 'package:share_plus/share_plus.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -10,6 +12,15 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            tooltip: 'Share app',
+            onPressed: () => SharePlus.instance.share(
+              ShareParams(
+                text: 'Campus Buddy KICT built in CSCI 4311 at IIUM.',
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.info_outline),
             onPressed: () => Navigator.pushNamed(context, '/about'),
@@ -27,7 +38,9 @@ class HomeScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const PrayerTimesStubScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const PrayerTimesStubScreen(),
+                ),
               ),
             ),
           ),
@@ -35,12 +48,14 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.link),
               title: const Text('Campus links'),
-              subtitle: const Text('Arrives in Week 7'),
+              subtitle: const Text('Websites, map, call, email, share'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const CampusLinksStubScreen()),
-              ),
+              onTap: () async {
+                await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const LinksScreen()),
+                );
+              },
             ),
           ),
           Card(
@@ -86,17 +101,6 @@ class PrayerTimesStubScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Prayer Times')),
       body: const Center(child: Text('Prayer times arrive in Week 8')),
-    );
-  }
-}
-
-class CampusLinksStubScreen extends StatelessWidget {
-  const CampusLinksStubScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Campus Links')),
-      body: const Center(child: Text('Campus links arrive in Week 7')),
     );
   }
 }
