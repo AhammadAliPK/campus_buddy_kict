@@ -1,30 +1,161 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:convert';
 
+import 'package:campus_buddy_kict/screens/courses_screen.dart';
+import 'package:campus_buddy_kict/screens/links_screen.dart';
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';
+import 'package:campus_buddy_kict/screens/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:campus_buddy_kict/main.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+// The shared_preferences package exposes its in-memory test double here.
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('swipe removes a course, Undo restores it, and Keep cancels', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: CoursesScreen()));
+    final normal = find.byKey(const ValueKey('CSCI 4340'));
+    final enrolled = find.byKey(const ValueKey('CSCI 4311'));
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    Future<void> swipeLeft(Finder row) async {
+      final start = tester.getCenter(row) + const Offset(240, 0);
+      await tester.dragFrom(start, const Offset(-550, 0));
+      await tester.pumpAndSettle();
+    }
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    await swipeLeft(normal);
+    expect(normal, findsNothing);
+    await tester.tap(find.text('UNDO'));
+    await tester.pumpAndSettle();
+    expect(normal, findsOneWidget);
+
+    await swipeLeft(enrolled);
+    expect(find.text('Remove enrolled course?'), findsOneWidget);
+    await tester.tap(find.text('Keep'));
+    await tester.pumpAndSettle();
+    expect(enrolled, findsOneWidget);
+
+    await tester.longPress(find.text('CSCI 4340'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toggle favourite'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: normal, matching: find.byIcon(Icons.star)),
+      findsOneWidget,
+    );
+
+    final handle = find.descendant(
+      of: normal,
+      matching: find.byIcon(Icons.drag_handle),
+    );
+    final drag = await tester.startGesture(tester.getCenter(handle));
     await tester.pump();
+    await drag.moveBy(const Offset(0, -45));
+    await tester.pump(const Duration(milliseconds: 250));
+    await drag.moveBy(const Offset(0, -80));
+    await tester.pump(const Duration(milliseconds: 250));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(normal).dy,
+      lessThan(tester.getTopLeft(enrolled).dy),
+    );
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('pull refresh retries the API', (tester) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    var requests = 0;
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(const MaterialApp(home: PrayerScreen()));
+        await tester.pumpAndSettle();
+        expect(find.text('10:00'), findsOneWidget);
+
+        await tester.drag(find.byType(ListView), const Offset(0, 300));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Could not load times'), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(requests, 3);
+        expect(find.text('11:00'), findsOneWidget);
+      },
+      () => MockClient((_) async {
+        requests++;
+        if (requests == 2) return http.Response('', 503);
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'timings': {'Fajr': requests == 1 ? '10:00' : '11:00'},
+              'date': {
+                'gregorian': {'date': '14-12-2026'},
+              },
+            },
+          }),
+          200,
+        );
+      }),
+    );
+  });
+
+  testWidgets('double-tap changes the profile ring colour', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
+    final avatar = find.byType(CircleAvatar).first;
+    expect(tester.widget<CircleAvatar>(avatar).backgroundColor, Colors.teal);
+    await tester.tap(avatar);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(avatar);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CircleAvatar>(avatar).backgroundColor, Colors.amber);
+  });
+
+  testWidgets('offline map bundles a decodable image and supports zoom', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: MapViewerScreen()));
+    await tester.runAsync(() async {
+      final image = tester.widget<Image>(find.byType(Image));
+      final configuration = createLocalImageConfiguration(
+        tester.element(find.byType(Image)),
+      );
+      await precacheImage(
+        image.image,
+        tester.element(find.byType(Image)),
+        onError: (error, _) {
+          fail('Could not load the offline map for $configuration: $error');
+        },
+      );
+    });
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<InteractiveViewer>(find.byType(InteractiveViewer)).maxScale,
+      5,
+    );
+    final map = find.byType(Image);
+    double mapWidth() => tester.getTopRight(map).dx - tester.getTopLeft(map).dx;
+    final originalWidth = mapWidth();
+    final center = tester.getCenter(map);
+    final left = await tester.startGesture(
+      center - const Offset(40, 0),
+      pointer: 1,
+    );
+    final right = await tester.startGesture(
+      center + const Offset(40, 0),
+      pointer: 2,
+    );
+    await left.moveBy(const Offset(-50, 0));
+    await right.moveBy(const Offset(50, 0));
+    await tester.pump();
+    await left.up();
+    await right.up();
+    await tester.pumpAndSettle();
+    expect(mapWidth(), greaterThan(originalWidth));
+    expect(tester.takeException(), isNull);
   });
 }

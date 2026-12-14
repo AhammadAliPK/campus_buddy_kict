@@ -36,10 +36,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
     return _service.fetchTimesForCity(city);
   }
-  
+
   void _reload() {
     setState(() {
-      
       _future = _service.fetchTimesForCity(_selectedCity);
     });
   }
@@ -51,15 +50,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
         title: DropdownButton<String>(
           value: _selectedCity,
           isExpanded: true,
-          items: const [
-            'Kuala Lumpur',
-            'Kota Bharu',
-            'Putrajaya',
-          ].map((city) {
-            return DropdownMenuItem(
-              value: city,
-              child: Text(city),
-            );
+          items: const ['Kuala Lumpur', 'Kota Bharu', 'Putrajaya'].map((city) {
+            return DropdownMenuItem(value: city, child: Text(city));
           }).toList(),
           onChanged: (city) async {
             if (city == null) return;
@@ -71,19 +63,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
           },
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _reload,
-          ),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
       body: FutureBuilder<PrayerTimes>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+          if (snapshot.connectionState != ConnectionState.done &&
+              !snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
           }
 
           if (snapshot.hasError) {
@@ -125,47 +113,52 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
           final upcomingIndex = rows.indexWhere((row) {
             final parts = row.$2.split(':');
-            final hour = int.parse(parts[0]);
-            final minute = int.parse(parts[1]);
+            if (parts.length != 2) return false;
+            final hour = int.tryParse(parts[0]);
+            final minute = int.tryParse(parts[1]);
+            if (hour == null || minute == null) return false;
 
             return hour * 60 + minute > currentMinutes;
           });
 
-          final nextIndex = upcomingIndex == -1 ? 0 : upcomingIndex;
+          final nextName = upcomingIndex < 0 ? null : rows[upcomingIndex].$1;
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  '${times.gregorianDate} · Malaysia method',
-                  style: Theme.of(context).textTheme.titleMedium,
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              try {
+                await _future;
+              } catch (_) {
+                // FutureBuilder displays the error and Retry button.
+              }
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (var i = 0; i < rows.length; i++)
-                      Card(
-                        color: i == nextIndex
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : null,
-                        child: ListTile(
-                          leading: Icon(rows[i].$3),
-                          title: Text(rows[i].$1),
-                          trailing: Text(
-                            rows[i].$2,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                        ),
+                for (final (name, time, icon) in rows)
+                  Card(
+                    color: name == nextName
+                        ? Theme.of(context).colorScheme.primaryContainer
+                        : null,
+                    child: ListTile(
+                      leading: Icon(icon),
+                      title: Text(name),
+                      trailing: Text(
+                        time,
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
-                  ],
-                ),
-              ),
-            ],
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),
