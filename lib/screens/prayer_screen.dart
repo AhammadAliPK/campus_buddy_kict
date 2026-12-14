@@ -17,6 +17,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   String _selectedCity = 'Kuala Lumpur';
   late Future<PrayerTimes> _future;
+  String? _pinnedPrayer; // Homework 7 #1: pinned prayer name for today
 
   @override
   void initState() {
@@ -127,6 +128,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ('Isha', times.isha, Icons.dark_mode),
           ];
 
+          // Move pinned prayer to index 0 (Homework 7 #1)
+          if (_pinnedPrayer != null) {
+            final idx = rows.indexWhere((r) => r.$1 == _pinnedPrayer);
+            if (idx > 0) {
+              final pinned = rows.removeAt(idx);
+              rows.insert(0, pinned);
+            }
+          }
+
           final now = DateTime.now();
           int nextIndex = -1;
           String? countdownText;
@@ -146,58 +156,88 @@ class _PrayerScreenState extends State<PrayerScreen> {
             }
           }
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Text(
-                  '${times.gregorianDate} · $_selectedCity (Malaysia method)',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              if (countdownText != null)
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
                   child: Text(
-                    countdownText,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    '${times.gregorianDate} · $_selectedCity (Malaysia method)',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: rows.length,
-                  itemBuilder: (context, index) {
-                    final (name, time, icon) = rows[index];
-                    final isNext = index == nextIndex;
-
-                    final tile = ListTile(
-                      leading: Icon(icon),
-                      title: Text(name),
-                      trailing: Text(
-                        time,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                if (countdownText != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                    child: Text(
+                      countdownText,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w600,
                       ),
-                    );
+                    ),
+                  ),
+                for (int index = 0; index < rows.length; index++)
+                  Builder(
+                    builder: (context) {
+                      final (name, time, icon) = rows[index];
+                      final isNext = index == nextIndex;
+                      final isPinned = name == _pinnedPrayer;
 
-                    if (isNext) {
-                      return Card(
-                        color: Theme.of(context).colorScheme.primaryContainer,
-                        child: tile,
+                      final tile = ListTile(
+                        leading: Icon(isPinned ? Icons.push_pin : icon),
+                        title: Text(isPinned ? '$name (Pinned)' : name),
+                        trailing: Text(
+                          time,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
                       );
-                    }
-                    return tile;
-                  },
-                ),
-              ),
-            ],
+
+                      final rowWidget = isNext
+                          ? Card(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primaryContainer,
+                        child: tile,
+                      )
+                          : tile;
+
+                      return Dismissible(
+                        key: ValueKey(name),
+                        direction: DismissDirection.startToEnd,
+                        background: Container(
+                          color: Colors.amber.shade700,
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.only(left: 24),
+                          child: const Icon(Icons.push_pin, color: Colors.white),
+                        ),
+                        confirmDismiss: (_) async {
+                          setState(() {
+                            _pinnedPrayer = (_pinnedPrayer == name) ? null : name;
+                          });
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(_pinnedPrayer == name
+                                  ? '$name pinned to top'
+                                  : '$name unpinned'),
+                            ),
+                          );
+                          return false; // snap back into top position
+                        },
+                        child: rowWidget,
+                      );
+                    },
+                  ),
+              ],
+            ),
           );
         },
       ),
