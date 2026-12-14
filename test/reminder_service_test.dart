@@ -30,9 +30,14 @@ void main() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final calls = <MethodCall>[];
+    var notificationsEnabled = true;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      return call.method == 'initialize' ? true : null;
+      return switch (call.method) {
+        'initialize' => true,
+        'areNotificationsEnabled' => notificationsEnabled,
+        _ => null,
+      };
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
@@ -51,9 +56,26 @@ void main() {
     expect(calls.map((call) => call.method), [
       'initialize',
       'show',
+      'areNotificationsEnabled',
       'zonedSchedule',
       'cancel',
     ]);
     expect(calls.last.arguments['id'], 999);
+
+    expect(await ReminderService.scheduleDailyFajr('05:41'), isTrue);
+    expect(calls.last.method, 'zonedSchedule');
+    expect(calls.last.arguments['id'], ReminderService.fajrId);
+    expect(calls.last.arguments['title'], 'Fajr at 05:41');
+    expect(
+      calls.last.arguments['matchDateTimeComponents'],
+      DateTimeComponents.time.index,
+    );
+
+    notificationsEnabled = false;
+    await expectLater(
+      ReminderService.scheduleDailyFajr('05:41'),
+      throwsA(isA<ReminderPermissionDenied>()),
+    );
+    expect(calls.last.method, 'areNotificationsEnabled');
   });
 }

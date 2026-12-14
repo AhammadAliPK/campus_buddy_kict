@@ -84,6 +84,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
           );
         });
       }
+    } on ReminderPermissionDenied catch (error) {
+      if (mounted) _showMessage(error.message);
     } catch (error) {
       if (mounted) _showMessage('Could not update the reminder for $code.');
     } finally {

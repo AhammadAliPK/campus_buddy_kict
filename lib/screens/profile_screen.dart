@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -24,6 +26,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const _ringColors = [Colors.teal, Colors.amber, Colors.purple];
   VideoPlayerController? _video;
   bool _videoFailed = false;
+  final _imagePicker = ImagePicker();
+  File? _profilePhoto;
+  bool _takingPhoto = false;
 
   @override
   void initState() {
@@ -31,7 +36,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    if (Platform.isAndroid) unawaited(_restoreCameraResult());
     if (widget.isVisible) unawaited(_startVideo());
+  }
+
+  Future<void> _restoreCameraResult() async {
+    try {
+      final result = await _imagePicker.retrieveLostData();
+      final files = result.files;
+      if (mounted && files != null && files.isNotEmpty) {
+        setState(() => _profilePhoto = File(files.first.path));
+      }
+    } catch (error) {
+      debugPrint('Could not recover the camera photo: $error');
+    }
+  }
+
+  Future<void> _takePhoto() async {
+    setState(() => _takingPhoto = true);
+    try {
+      final photo = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1000,
+        requestFullMetadata: false,
+      );
+      if (mounted && photo != null) {
+        setState(() => _profilePhoto = File(photo.path));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not open the camera. Check camera access in Settings.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _takingPhoto = false);
+    }
   }
 
   Future<void> _startVideo() async {
@@ -119,6 +163,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final video = _video;
+    final photo = _profilePhoto;
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Profile'),
@@ -142,11 +187,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: CircleAvatar(
                   radius: 52,
                   backgroundColor: _ringColors[_ringIndex],
-                  child: const CircleAvatar(
+                  child: CircleAvatar(
                     radius: 48,
-                    backgroundImage: AssetImage('assets/Artanis.jpg'),
+                    backgroundImage: photo == null
+                        ? const AssetImage('assets/Artanis.jpg')
+                        : FileImage(photo),
                   ),
                 ),
+              ),
+            ),
+            Center(
+              child: TextButton.icon(
+                onPressed: _takingPhoto ? null : _takePhoto,
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('Take profile photo'),
               ),
             ),
             const SizedBox(height: 12),
@@ -221,6 +275,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   button: true,
                   label: value.isPlaying ? 'Pause video' : 'Play video',
                   child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () => _setPlayback(!value.isPlaying),
                     child: child,
                   ),

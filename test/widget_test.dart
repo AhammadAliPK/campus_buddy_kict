@@ -5,9 +5,13 @@ import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+// ignore: depend_on_referenced_packages
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 // The shared_preferences package exposes its in-memory test double here.
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -15,6 +19,52 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  testWidgets('a photo returned by the camera replaces the profile avatar', (
+    tester,
+  ) async {
+    final previous = ImagePickerPlatform.instance;
+    final camera = _TestCamera();
+    ImagePickerPlatform.instance = camera;
+    addTearDown(() => ImagePickerPlatform.instance = previous);
+    await tester.pumpWidget(
+      const MaterialApp(home: ProfileScreen(isVisible: false)),
+    );
+    await tester.tap(find.text('Take profile photo'));
+    await tester.pumpAndSettle();
+    expect(camera.requestedSource, ImageSource.camera);
+    final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar).last);
+    expect(avatar.backgroundImage, isA<FileImage>());
+  });
+
+  testWidgets('the class bell explains how to enable denied notifications', (
+    tester,
+  ) async {
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => switch (call.method) {
+        'initialize' => true,
+        'pendingNotificationRequests' => <Object>[],
+        'areNotificationsEnabled' => false,
+        _ => null,
+      },
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const MaterialApp(home: CoursesScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Set class reminder').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Settings → Apps → Campus Buddy KICT'),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.notifications_active), findsNothing);
+  });
+
   testWidgets('swipe removes a course, Undo restores it, and Keep cancels', (
     tester,
   ) async {
@@ -172,4 +222,17 @@ void main() {
     expect(mapWidth(), greaterThan(originalWidth));
     expect(tester.takeException(), isNull);
   });
+}
+
+class _TestCamera extends ImagePickerPlatform {
+  ImageSource? requestedSource;
+
+  @override
+  Future<XFile?> getImageFromSource({
+    required ImageSource source,
+    ImagePickerOptions options = const ImagePickerOptions(),
+  }) async {
+    requestedSource = source;
+    return XFile('assets/Artanis.jpg');
+  }
 }

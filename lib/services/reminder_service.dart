@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 class ReminderService {
+  static const fajrId = 1;
   static final _plugin = FlutterLocalNotificationsPlugin();
   static Future<void>? _initialization;
   static Future<void>? _permissionRequest;
@@ -84,9 +86,11 @@ class ReminderService {
     required String title,
     required String body,
     required DateTime when,
+    DateTimeComponents? repeat,
   }) async {
     await init();
     await _permissionRequest;
+    if (!await _notificationsAllowed()) throw const ReminderPermissionDenied();
     if (!when.isAfter(DateTime.now())) return false;
     await _plugin.zonedSchedule(
       id: id,
@@ -95,8 +99,57 @@ class ReminderService {
       scheduledDate: tz.TZDateTime.from(when, campusLocation),
       notificationDetails: _details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: repeat,
     );
     return true;
+  }
+
+  static Future<bool> _notificationsAllowed() async {
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null) return await android.areNotificationsEnabled() == true;
+
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    final permissions = await ios?.checkPermissions();
+    return permissions != null &&
+        (permissions.isEnabled || permissions.isProvisionalEnabled);
+  }
+
+  static Future<bool> scheduleDailyFajr(String time) async {
+    final clock = parseTime(time);
+    if (clock == null) return false;
+    final (hour, minute) = clock;
+    final now = tz.TZDateTime.now(campusLocation);
+    var when = tz.TZDateTime(
+      campusLocation,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+    if (!when.isAfter(now)) {
+      when = tz.TZDateTime(
+        campusLocation,
+        now.year,
+        now.month,
+        now.day + 1,
+        hour,
+        minute,
+      );
+    }
+    return schedule(
+      id: fajrId,
+      title: 'Fajr at $time',
+      body: 'Daily Fajr prayer reminder',
+      when: when,
+      repeat: DateTimeComponents.time,
+    );
   }
 
   static Future<void> cancel(int id) async {
@@ -169,4 +222,12 @@ class ReminderService {
             minute,
           );
   }
+}
+
+class ReminderPermissionDenied implements Exception {
+  const ReminderPermissionDenied();
+
+  String get message => defaultTargetPlatform == TargetPlatform.iOS
+      ? 'Turn on notifications in Settings → Notifications → Campus Buddy KICT.'
+      : 'Turn on notifications in Settings → Apps → Campus Buddy KICT → Notifications.';
 }
