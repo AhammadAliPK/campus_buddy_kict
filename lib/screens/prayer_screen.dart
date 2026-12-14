@@ -14,6 +14,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   final _prefs = SharedPreferencesAsync();
   String _selectedCity = 'Kuala Lumpur';
+  String? _pinnedDate;
+  final _pinnedPrayers = <String>[];
 
   late Future<PrayerTimes> _future;
 
@@ -40,6 +42,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
   void _reload() {
     setState(() {
       _future = _service.fetchTimesForCity(_selectedCity);
+    });
+  }
+
+  void _pinPrayer(String date, String prayer) {
+    setState(() {
+      if (_pinnedDate != date) {
+        _pinnedDate = date;
+        _pinnedPrayers.clear();
+      }
+      _pinnedPrayers.remove(prayer);
+      _pinnedPrayers.insert(0, prayer);
     });
   }
 
@@ -122,6 +135,14 @@ class _PrayerScreenState extends State<PrayerScreen> {
           });
 
           final nextName = upcomingIndex < 0 ? null : rows[upcomingIndex].$1;
+          final pinned = _pinnedDate == times.gregorianDate
+              ? _pinnedPrayers
+              : const <String>[];
+          final orderedRows = [
+            for (final name in pinned) rows.firstWhere((row) => row.$1 == name),
+            for (final row in rows)
+              if (!pinned.contains(row.$1)) row,
+          ];
 
           return RefreshIndicator(
             onRefresh: () async {
@@ -142,18 +163,35 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                for (final (name, time, icon) in rows)
-                  Card(
-                    color: name == nextName
-                        ? Theme.of(context).colorScheme.primaryContainer
-                        : null,
-                    child: ListTile(
-                      leading: Icon(icon),
-                      title: Text(name),
-                      trailing: Text(
-                        time,
-                        style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                for (final (name, time, icon) in orderedRows)
+                  Dismissible(
+                    key: ValueKey(name),
+                    direction: DismissDirection.startToEnd,
+                    background: Container(
+                      alignment: AlignmentDirectional.centerStart,
+                      padding: const EdgeInsetsDirectional.only(start: 20),
+                      color: Theme.of(context).colorScheme.secondaryContainer,
+                      child: const Icon(Icons.push_pin),
+                    ),
+                    confirmDismiss: (_) async {
+                      _pinPrayer(times.gregorianDate, name);
+                      return false;
+                    },
+                    child: Card(
+                      color: name == nextName
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : null,
+                      child: ListTile(
+                        leading: Icon(icon),
+                        title: Text(name),
+                        subtitle: pinned.contains(name)
+                            ? const Text('Pinned for today')
+                            : null,
+                        trailing: Text(
+                          time,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                   ),

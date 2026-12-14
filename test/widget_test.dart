@@ -67,7 +67,9 @@ void main() {
     );
   });
 
-  testWidgets('pull refresh retries the API', (tester) async {
+  testWidgets('pull refresh retries the API and a right swipe pins a row', (
+    tester,
+  ) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     var requests = 0;
@@ -85,6 +87,18 @@ void main() {
         await tester.pumpAndSettle();
         expect(requests, 3);
         expect(find.text('11:00'), findsOneWidget);
+
+        final prayer = find.byKey(const ValueKey('Fajr'));
+        await tester.dragFrom(
+          tester.getCenter(prayer) - const Offset(230, 0),
+          const Offset(530, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Pinned for today'), findsOneWidget);
+        expect(
+          tester.getTopLeft(prayer).dy,
+          lessThan(tester.getTopLeft(find.text('Imsak')).dy),
+        );
       },
       () => MockClient((_) async {
         requests++;
