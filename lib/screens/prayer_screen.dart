@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -21,6 +24,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   ];
 
   final _service = PrayerService();
+  final _player = AudioPlayer();
   final _prefs = SharedPreferencesAsync();
   String _selectedCity = _cities.first;
   late Future<PrayerTimes> _future;
@@ -53,9 +57,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
     return _service.fetchTimes(_selectedCity);
   }
 
-  void _reload() => setState(() {
+  void _reload() {
+    setState(() {
     _future = _service.fetchTimes(_selectedCity);
-  });
+    });
+    _future.then(
+    (_) => _player.play(AssetSource('sounds/bell.mp3')),
+    onError: (_) {},
+    );
+  }
 
   Future<void> _onCityChanged(String? newCity) async {
     if (newCity == null || newCity == _selectedCity) return;
@@ -85,6 +95,44 @@ class _PrayerScreenState extends State<PrayerScreen> {
     final m = int.tryParse(parts[1]);
     if (h == null || m == null) return null;
     return h * 60 + m;
+  }
+
+  static const _fajrNotifId = 100;
+  bool _fajrReminderOn = false;
+
+  DateTime? _nextFajrOccurrence(String fajrTime) {
+    final parts = fajrTime.split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+
+    final now = DateTime.now();
+    var when = DateTime(now.year, now.month, now.day, h, m);
+    if (!when.isAfter(now)) {
+      when = when.add(const Duration(days: 1));
+    }
+    return when;
+  }
+
+  Future<void> _toggleFajrReminder(String fajrTime) async {
+    if (_fajrReminderOn) {
+      await ReminderService.cancel(_fajrNotifId);
+      setState(() => _fajrReminderOn = false);
+      return;
+    }
+
+    final when = _nextFajrOccurrence(fajrTime);
+    if (when == null) return;
+
+    await ReminderService.schedule(
+      _fajrNotifId,
+      'Daily Prayer Reminder',
+      'Fajr at $fajrTime',
+      when,
+      matchDateTimeComponents: DateTimeComponents.time,
+    );
+    setState(() => _fajrReminderOn = true);
   }
 
   @override
@@ -141,6 +189,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
           for (final key in _rowOrder) ...rows.where((row) => row.$1 == key),
         ];
 
+        final fajrTime = snapshot.data?.fajr;
+
         return Scaffold(
           appBar: AppBar(
             title: Column(
@@ -155,6 +205,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
               ],
             ),
             actions: [
+              IconButton(
+                tooltip: 'Daily Fajr reminder',
+                icon: Icon(
+                  _fajrReminderOn
+                      ? Icons.notifications_active
+                      : Icons.notifications_none,
+                ),
+                onPressed: fajrTime == null
+                    ? null
+                    : () => _toggleFajrReminder(fajrTime),
+              ),
               IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
             ],
           ),

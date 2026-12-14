@@ -4,6 +4,8 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favourites_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
+import 'dart:io';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -74,6 +76,44 @@ class _CoursesScreenState extends State<CoursesScreen> {
     
     setState(() => _courses.add(course)); // NEW: adds to list and redraws screen
   }
+
+  // Test examples:
+  // 1. Monday 09:00, asked Monday 08:00 -> today (Monday) 09:00
+  // 2. Monday 09:00, asked Monday 10:00 -> next Monday (+7 days) 09:00
+  // 3. Monday 14:00, asked Friday 10:00 -> next Monday (+3 days) 14:00
+  DateTime _nextOccurrence(String day, String time) {
+    const days = {
+      'Monday': DateTime.monday,
+      'Tuesday': DateTime.tuesday,
+      'Wednesday': DateTime.wednesday,
+      'Thursday': DateTime.thursday,
+      'Friday': DateTime.friday,
+      'Saturday': DateTime.saturday,
+      'Sunday': DateTime.sunday,
+    };
+
+    final parts = time.split(':');
+    final now = DateTime.now();
+    final targetWeekday = days[day] ?? now.weekday;
+
+    // 0 if today is the target day, otherwise 1..6 days ahead
+    final daysAhead = (targetWeekday - now.weekday + 7) % 7;
+
+    var when = DateTime(
+      now.year,
+      now.month,
+      now.day + daysAhead,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+
+    // If the class is today but its time already passed, schedule next week
+    if (daysAhead == 0 && !when.isAfter(now)) {
+      when = when.add(const Duration(days: 7));
+    }
+    return when;
+  }
+
   Widget build(BuildContext context) {
     // 1. Map days to numbers for sorting[cite: 9]
     final dayOrder = {'Monday': 1, 'Tuesday': 2, 'Wednesday': 3, 'Thursday': 4, 'Friday': 5};
@@ -335,10 +375,55 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 Text(course.instructor ?? 'TBA'),
                               ],
                             ),
-                            trailing: IconButton(
-                              icon: Icon(course.isFavorite ? Icons.star : Icons.star_border),
-                              color: course.isFavorite ? Colors.amber : null,
-                              onPressed: () => _toggleFavorite(actualIndex), // Use actualIndex
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min, // <- ADD
+                              children: [ // <- ADD
+                                IconButton(
+                                  icon: Icon(
+                                    course.reminderOn
+                                        ? Icons.notifications_active
+                                        : Icons.notifications_none,
+                                  ),
+                                  onPressed: () async {
+                                    if (course.reminderOn) {
+                                      await ReminderService.cancel(course.code.hashCode);
+                                    } else {
+                                      // <-- ADD THIS BLOCK HERE (inside else, before scheduling)
+                                      final allowed = await ReminderService.hasPermission();
+                                      if (!allowed) {
+                                        if (!context.mounted) return;
+                                        final path = Platform.isIOS
+                                            ? 'Settings -> Notifications -> Campus Buddy KICT'
+                                            : 'Settings -> Apps -> Campus Buddy KICT -> Notifications';
+                                        ScaffoldMessenger.of(context)
+                                          ..clearSnackBars()
+                                          ..showSnackBar(
+                                            SnackBar(content: Text('Notifications are off. Enable in $path')),
+                                          );
+                                        return;
+                                      }
+
+                                      if (course.time.isEmpty) return;
+                                      final when = _nextOccurrence(course.day, course.time)
+                                          .subtract(const Duration(minutes: 15));
+                                      await ReminderService.schedule(
+                                        course.code.hashCode,
+                                        course.code,
+                                        '${course.name} starts in 15 minutes',
+                                        when,
+                                      );
+                                    }
+                                    setState(() => _courses[actualIndex] =
+                                        _courses[actualIndex].copyWith(reminderOn: !course.reminderOn));
+                                  },
+                                ),
+                                IconButton(
+                                  icon: Icon(course.isFavorite ? Icons.star : Icons.star_border
+                                  ),
+                                  color: course.isFavorite ? Colors.amber : null,
+                                  onPressed: () => _toggleFavorite(actualIndex), // Use actualIndex
+                                ),
+                              ],                   
                             ),
                           ),
                         );

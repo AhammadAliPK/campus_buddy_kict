@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -18,6 +21,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _editing = false;
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
+  final _picker = ImagePicker();
+  // The photo disappears on restart because _avatarFile only lives in memory (RAM)
+  // and points to a temporary cache file rather than being saved to persistent storage.
+  File? _avatarFile;
 
   @override
   void initState() {
@@ -25,6 +34,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _video = VideoPlayerController.networkUrl(Uri.parse(
+      'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+    ));
+    _video.initialize().then((_) {
+      setState(() => _videoReady = true);
+      _video.play(); // <- ADD
+    });
   }
 
   @override
@@ -32,6 +48,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    _video.dispose();
     super.dispose();
   }
 
@@ -60,6 +77,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  Future<void> _pickAvatar() async {
+    final photo = await _picker.pickImage(source: ImageSource.camera);
+    if (photo == null) return;
+    setState(() => _avatarFile = File(photo.path));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -79,14 +102,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Center(
               child: GestureDetector(
+                onTap: _pickAvatar,
                 onDoubleTap: () =>
                     setState(() => _ringIndex = (_ringIndex + 1) % 3),
                 child: CircleAvatar(
                   radius: 52,
                   backgroundColor: _ringColors[_ringIndex], // the ring
-                  child: const CircleAvatar(
+                  child: CircleAvatar(
                     radius: 48,
-                    backgroundImage: AssetImage('assets/me.jpg'),
+                    backgroundImage: _avatarFile != null
+                        ? FileImage(_avatarFile!)
+                        : const AssetImage('assets/me.jpg') as ImageProvider,
                   ),
                 ),
               ),
@@ -151,6 +177,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.grey, fontSize: 12), // Small grey text[cite: 9]
               ),
             ],
+            const SizedBox(height: 12), // <- ADD
+            GestureDetector( // <- ADD
+              onTap: () => setState(() {
+                _video.value.isPlaying
+                    ? _video.pause()
+                    : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...'),
+            ), 
           ],
         ),
       ),

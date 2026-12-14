@@ -8,9 +8,10 @@ const List<Course> sampleCourses = [
     3,
     'Tuesday',
     Icons.phone_iphone,
-    enrolled: true,
     'ICT LR 13 LEVEL 2D', 
-    'POYILIKANDIYIL AHAMMAD ALI'
+    'POYILIKANDIYIL AHAMMAD ALI',
+    time: '14:00',
+    enrolled: true,
   ),
   Course(
     'CSCI 4320', 
@@ -33,7 +34,8 @@ const List<Course> sampleCourses = [
   Course(
     'CSCI 4341', 
     'Big Data Analytics', 
-    3, 'Monday', 
+    3, 
+    'Monday', 
     Icons.code,
     'ICT LR 14 LEVEL 2D',
     'SHARYAR WANI'
