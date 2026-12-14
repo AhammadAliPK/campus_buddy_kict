@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -15,6 +18,86 @@ class CoursesScreen extends StatefulWidget {
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
   late List<Course> _courses;
+  late final Future<void> _reminderStatus;
+  final _busyReminders = <String>{};
+  static const _leadTime = Duration(minutes: 15);
+
+  Future<void> _loadReminderStatus() async {
+    try {
+      final pending = await ReminderService.pendingIds();
+      if (!mounted) return;
+      setState(() {
+        for (var i = 0; i < _courses.length; i++) {
+          final course = _courses[i];
+          _courses[i] = course.copyWith(
+            reminderOn: pending.contains(ReminderService.courseId(course.code)),
+          );
+        }
+      });
+    } catch (error) {
+      debugPrint('Could not read scheduled class reminders: $error');
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _toggleReminder(String code) async {
+    if (_busyReminders.contains(code)) return;
+    setState(() => _busyReminders.add(code));
+    try {
+      await _reminderStatus;
+      if (!mounted) return;
+      final course = _courses.firstWhere((row) => row.code == code);
+      final id = ReminderService.courseId(code);
+      if (course.reminderOn) {
+        await ReminderService.cancel(id);
+      } else {
+        final start = ReminderService.nextClass(
+          course.day,
+          course.time,
+          DateTime.now().add(_leadTime),
+        );
+        if (start == null) {
+          _showMessage('This course needs a valid day and start time.');
+          return;
+        }
+        final scheduled = await ReminderService.schedule(
+          id: id,
+          title: code,
+          body: '${course.name} starts in 15 minutes',
+          when: start.subtract(_leadTime),
+        );
+        if (!scheduled) {
+          if (mounted) _showMessage('The reminder time has passed. Try again.');
+          return;
+        }
+      }
+      if (!mounted) return;
+      final index = _courses.indexWhere((row) => row.code == code);
+      if (index >= 0) {
+        setState(() {
+          _courses[index] = _courses[index].copyWith(
+            reminderOn: !course.reminderOn,
+          );
+        });
+      }
+    } catch (error) {
+      if (mounted) _showMessage('Could not update the reminder for $code.');
+    } finally {
+      if (mounted) setState(() => _busyReminders.remove(code));
+    }
+  }
+
+  Future<void> _cancelRemovedReminder(String code) async {
+    try {
+      await ReminderService.cancel(ReminderService.courseId(code));
+    } catch (error) {
+      if (mounted) _showMessage('Could not cancel the reminder for $code.');
+    }
+  }
 
   static const _dayOrder = {
     'Monday': 1,
@@ -42,6 +125,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
   }
 
   Future<bool> _confirmRemoval(Course course) async {
+    if (_busyReminders.contains(course.code)) return false;
     if (!course.enrolled) return true;
 
     return await showDialog<bool>(
@@ -70,6 +154,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     final removed = _courses[index];
 
     setState(() => _courses.removeAt(index));
+    if (removed.reminderOn) unawaited(_cancelRemovedReminder(code));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('$code removed'),
@@ -80,7 +165,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
               return;
             }
             final restoreIndex = index.clamp(0, _courses.length);
-            setState(() => _courses.insert(restoreIndex, removed));
+            setState(
+              () => _courses.insert(
+                restoreIndex,
+                removed.copyWith(reminderOn: false),
+              ),
+            );
           },
         ),
       ),
@@ -165,6 +255,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     super.initState();
     _courses = List.of(sampleCourses);
     _sortByDay();
+    _reminderStatus = _loadReminderStatus();
   }
 
   @override
@@ -300,6 +391,19 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
+                                tooltip: course.reminderOn
+                                    ? 'Cancel reminder'
+                                    : 'Set class reminder',
+                                icon: Icon(
+                                  course.reminderOn
+                                      ? Icons.notifications_active
+                                      : Icons.notifications_none,
+                                ),
+                                onPressed: _busyReminders.contains(course.code)
+                                    ? null
+                                    : () => _toggleReminder(course.code),
+                              ),
+                              IconButton(
                                 icon: Icon(
                                   course.isFavorite
                                       ? Icons.star
@@ -324,6 +428,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           ),
                           onLongPress: () => _showCourseActions(course),
                           onTap: () async {
+                            if (_busyReminders.contains(course.code)) return;
                             final result = await Navigator.push<Object>(
                               context,
                               MaterialPageRoute(
@@ -337,9 +442,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             );
                             if (currentIndex < 0) return;
                             if (result == true) {
-                              setState(() {
-                                _courses.removeAt(currentIndex);
-                              });
+                              _removeCourse(course.code);
                             } else if (result is Course) {
                               if (result.code != course.code &&
                                   _courses.any(
@@ -348,8 +451,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 _showDuplicateCourse(result.code);
                                 return;
                               }
+                              final current = _courses[currentIndex];
+                              final keepReminder =
+                                  current.reminderOn &&
+                                  current.code == result.code &&
+                                  current.name == result.name &&
+                                  current.day == result.day &&
+                                  current.time == result.time;
+                              if (current.reminderOn && !keepReminder) {
+                                unawaited(_cancelRemovedReminder(current.code));
+                              }
                               setState(() {
-                                _courses[currentIndex] = result;
+                                _courses[currentIndex] = result.copyWith(
+                                  reminderOn: keepReminder,
+                                );
                                 _sortByDay();
                               });
                             }

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
@@ -16,6 +19,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
   String _selectedCity = 'Kuala Lumpur';
   String? _pinnedDate;
   final _pinnedPrayers = <String>[];
+  AudioPlayer? _chime;
+  int _fetchSequence = 0;
 
   late Future<PrayerTimes> _future;
 
@@ -41,8 +46,30 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   void _reload() {
     setState(() {
-      _future = _service.fetchTimesForCity(_selectedCity);
+      _future = _fetchTimes(_selectedCity);
     });
+  }
+
+  Future<PrayerTimes> _fetchTimes(String city) async {
+    final sequence = ++_fetchSequence;
+    final times = await _service.fetchTimesForCity(city);
+    if (mounted && sequence == _fetchSequence) unawaited(_playChime());
+    return times;
+  }
+
+  Future<void> _playChime() async {
+    try {
+      await (_chime ??= AudioPlayer()).play(AssetSource('sounds/bell.wav'));
+    } catch (error) {
+      debugPrint('Could not play the prayer chime: $error');
+    }
+  }
+
+  @override
+  void dispose() {
+    final chime = _chime;
+    if (chime != null) unawaited(chime.dispose());
+    super.dispose();
   }
 
   void _pinPrayer(String date, String prayer) {
@@ -70,7 +97,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
             if (city == null) return;
             setState(() {
               _selectedCity = city;
-              _future = _service.fetchTimesForCity(city);
+              _future = _fetchTimes(city);
             });
             await _prefs.setString('selected_city', city);
           },
