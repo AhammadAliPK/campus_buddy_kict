@@ -1,17 +1,40 @@
-# campus_buddy_kict
+# Campus Buddy KICT
 
-A new Flutter project.
+A Flutter app for KICT students at IIUM: class timetable, campus links, prayer times and class reminders.
 
-## Getting Started
+CSCI 4311 Mobile Application Development · Section 2
+Aqil Hazmi · 2311655
 
-This project is a starting point for a Flutter application.
+## Features by week
 
-A few resources to get you started if this is your first Flutter project:
+| Week | What was added |
+|------|----------------|
+| 3 | Profile screen with nickname and bio editing |
+| 4 | Course list with summary card, list/grid view, time, venue and instructor |
+| 5 | Favourite star, add-course dialog with validation, enrol to count credit hours, day filter, favourites chip |
+| 6 | Bottom navigation (Home, Courses, Profile), About page, course detail page |
+| 7 | Campus links (portal, library, KICT, CELPAD), maps for Gombak and Kuantan, call, email, share, in-app browser switch |
+| 8 | Live prayer times for Kuala Lumpur from the AlAdhan API, next prayer highlighted |
+| 9 | Pull to refresh, swipe to remove with undo, long-press menu, double-tap profile ring, zoomable offline campus map |
+| 10 | Class reminders 15 minutes before class, daily Fajr reminder, chime when prayer times load, campus video, profile photo from camera |
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Running the app
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```
+flutter pub get
+flutter run
+```
+
+Notifications, the camera and video need a real Android phone or an emulator. Chrome works for the rest of the app.
+
+## Packages
+
+url_launcher, share_plus, http, flutter_local_notifications, timezone, audioplayers, video_player, image_picker
+
+## Known limitations
+
+- Reminders may not arrive after the app is swiped away on some phones (for example Xiaomi and Huawei), because their battery savers stop background apps.
+- Android uses inexact scheduling to save battery, so a reminder can arrive a few minutes late.
+- The Fajr reminder repeats at the Fajr time from the day it was set. Turn it off and on again to update it, since Fajr time shifts slightly over the weeks.
+- Courses, profile edits and the profile photo are kept in memory only, so they reset when the app restarts. Saving them is planned for Week 11 (SQLite).
+- Class times and venues in the sample data are placeholders.
