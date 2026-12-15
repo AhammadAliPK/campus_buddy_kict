@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+// Homework 1: city name for the API -> short name for the title
+const _cities = {'Kuala Lumpur': 'KL', 'Kuantan': 'Kuantan', 'Penang': 'Penang'};
+const _cityKey = 'prayer_city'; // Homework 3
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -12,15 +17,34 @@ class PrayerScreen extends StatefulWidget {
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   late Future<PrayerTimes> _future;
+  String _city = 'Kuala Lumpur'; // Homework 1: the screen remembers the choice
 
   @override // in a FIELD -- see tip below
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes();
+    // Homework 3: read the saved city first, then fetch its times
+    _future = _loadCity().then((_) => _service.fetchTimes(_city));
+  }
+
+  // Homework 3: the city saved last time (if any)
+  Future<void> _loadCity() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_cityKey);
+    if (saved != null && mounted) setState(() => _city = saved);
+  }
+
+  // Homework 1 + 3: switch city, fetch again, remember it
+  Future<void> _changeCity(String city) async {
+    setState(() {
+      _city = city;
+      _future = _service.fetchTimes(_city);
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_cityKey, city);
   }
 
   void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
+        _future = _service.fetchTimes(_city);
       });
 
   // Step 7: the first prayer that is still ahead of "now" (null = all passed)
@@ -50,7 +74,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Prayer times · KL'),
+            Text('Prayer times · ${_cities[_city]}'),
             // Step 8: "Asr in 2h 15m" -- same _future, so no extra request
             FutureBuilder<PrayerTimes>(
               future: _future,
@@ -70,6 +94,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ],
         ),
         actions: [
+          // Homework 1: pick the city
+          DropdownButton<String>(
+            value: _city,
+            items: [
+              for (final MapEntry(key: city, value: short) in _cities.entries)
+                DropdownMenuItem(value: city, child: Text(short)),
+            ],
+            onChanged: (city) {
+              if (city != null) _changeCity(city);
+            },
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
@@ -100,10 +135,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
           }
           final times = snapshot.data!;
           final rows = [
+            ('Imsak', times.imsak, Icons.bedtime), // Homework 2
             ('Fajr', times.fajr, Icons.nightlight),
             ('Sunrise', times.sunrise, Icons.wb_sunny),
             ('Dhuhr', times.dhuhr, Icons.wb_sunny),
             ('Asr', times.asr, Icons.wb_cloudy),
+            ('Sunset', times.sunset, Icons.wb_twilight), // Homework 2
             ('Maghrib', times.maghrib, Icons.brightness_3),
             ('Isha', times.isha, Icons.dark_mode),
           ];
