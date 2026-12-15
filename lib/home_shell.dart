@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/home_screen.dart';
 import 'package:campus_buddy_kict/courses_screen.dart';
 import 'package:campus_buddy_kict/profile_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -12,6 +13,12 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    ReminderService.init();
+  }
 
   @override
   Widget build(BuildContext context) {

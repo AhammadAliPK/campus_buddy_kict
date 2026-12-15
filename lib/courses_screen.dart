@@ -3,6 +3,51 @@ import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/course_detail_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
+
+const _weekdays = {
+  'Monday': DateTime.monday,
+  'Tuesday': DateTime.tuesday,
+  'Wednesday': DateTime.wednesday,
+  'Thursday': DateTime.thursday,
+  'Friday': DateTime.friday,
+  'Saturday': DateTime.saturday,
+  'Sunday': DateTime.sunday,
+};
+
+// Monday 09:00, asked Monday 08:00 -> today 09:00
+// Monday 09:00, asked Monday 10:00 -> next Monday 09:00 (7 days later)
+// Friday 10:00, asked Wednesday 15:00 -> this Friday 10:00 (2 days later)
+DateTime nextOccurrence(String day, String time, DateTime now) {
+  final parts = time.split('-').first.trim().split(':');
+  final target = _weekdays[day] ?? now.weekday;
+  final daysAhead = (target - now.weekday + 7) % 7;
+  var when = DateTime(
+    now.year,
+    now.month,
+    now.day + daysAhead,
+    int.parse(parts[0]),
+    int.parse(parts[1]),
+  );
+  if (!when.isAfter(now)) {
+    when = DateTime(
+      when.year,
+      when.month,
+      when.day + 7,
+      when.hour,
+      when.minute,
+    );
+  }
+  return when;
+}
+
+int reminderId(String code) {
+  var id = 0;
+  for (final unit in code.codeUnits) {
+    id = (id * 31 + unit) & 0x7fffffff;
+  }
+  return id;
+}
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -36,6 +81,31 @@ class _CoursesScreenState extends State<CoursesScreen> {
     final i = _courses.indexOf(course);
     setState(() {
       _courses[i] = course.copyWith(enrolled: !course.enrolled);
+    });
+  }
+
+  Future<void> _toggleReminder(Course course) async {
+    final id = reminderId(course.code);
+    if (course.reminderOn) {
+      await ReminderService.cancel(id);
+    } else {
+      final when = nextOccurrence(
+        course.day,
+        course.time,
+        DateTime.now(),
+      ).subtract(const Duration(minutes: 15));
+      await ReminderService.schedule(
+        id,
+        course.code,
+        '${course.name} starts in 15 minutes · ${course.venue}',
+        when,
+      );
+    }
+    if (!mounted) return;
+    final i = _courses.indexOf(course);
+    if (i < 0) return;
+    setState(() {
+      _courses[i] = course.copyWith(reminderOn: !course.reminderOn);
     });
   }
 
@@ -314,14 +384,29 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               '${course.venue} · ${course.instructor ?? 'TBA'}',
                             ),
                             isThreeLine: true,
-                            trailing: IconButton(
-                              icon: Icon(
-                                course.isFavorite
-                                    ? Icons.star
-                                    : Icons.star_border,
-                                color: course.isFavorite ? Colors.amber : null,
-                              ),
-                              onPressed: () => _toggleFavorite(course),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: Icon(
+                                    course.reminderOn
+                                        ? Icons.notifications_active
+                                        : Icons.notifications_none,
+                                  ),
+                                  onPressed: () => _toggleReminder(course),
+                                ),
+                                IconButton(
+                                  icon: Icon(
+                                    course.isFavorite
+                                        ? Icons.star
+                                        : Icons.star_border,
+                                    color: course.isFavorite
+                                        ? Colors.amber
+                                        : null,
+                                  ),
+                                  onPressed: () => _toggleFavorite(course),
+                                ),
+                              ],
                             ),
                             onTap: () => _openDetail(course),
                             onLongPress: () => _showRowMenu(course),
