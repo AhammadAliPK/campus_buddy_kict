@@ -11,6 +11,8 @@ const List<Course> sampleCourses = [
     '08:30 - 11:30',
     'KICT Lab 3',
     'Dr. Ahammad Ali',
+    false, // isFavorite
+    true,  // isEnrolled
   ),
   Course(
     'CSCI 3302',

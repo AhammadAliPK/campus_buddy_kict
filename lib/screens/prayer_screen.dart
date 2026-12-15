@@ -136,40 +136,43 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
           final next = _findNextPrayer(rows);
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                child: Text(
-                  '${times.gregorianDate} · Malaysia method',
-                  style: Theme.of(context).textTheme.titleMedium,
+         return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  next?.$2 ?? 'All prayers completed for today',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    next?.$2 ?? 'All prayers completed for today',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (int i = 0; i < rows.length; i++)
-                      _buildPrayerRow(
-                        context,
-                        rows[i].$1,
-                        rows[i].$2,
-                        rows[i].$3,
-                        next?.$1 == i,
-                      ),
-                  ],
-                ),
-              ),
-            ],
+                for (int i = 0; i < rows.length; i++)
+                  _buildPrayerRow(
+                    context,
+                    rows[i].$1,
+                    rows[i].$2,
+                    rows[i].$3,
+                    next?.$1 == i,
+                  ),
+              ],
+            ),
           );
         },
       ),
