@@ -1,0 +1,16 @@
+Malfunction report (emulator with no network)
+
+1. Website links
+- IIUM portal: Chrome opens but shows "No internet" (ERR_INTERNET_DISCONNECTED) with the dinosaur page.
+- IIUM website: Chrome opens and only shows an old cached copy of the page with a "No internet connection" banner at the bottom.
+- Library: Chrome opens but shows "No internet" (ERR_INTERNET_DISCONNECTED).
+- KICT: Chrome opens but shows "No internet" (ERR_INTERNET_DISCONNECTED).
+The app itself shows no SnackBar, because launchUrl still succeeds in handing the link to Chrome.
+
+2. Map, dialer and mail
+- Campus map: Google Maps opens with "IIUM Gombak Campus" in the search bar, but says "Looks like you're offline".
+- Call hotline: the dialer opens with +60 3-6196 4000 already filled in.
+- Email advisor: Gmail opens normally (welcome screen).
+
+Why the two groups behave differently:
+The website links only hand the URL to the browser, and the browser then needs the internet to download the page, so with no network it can only show an error page (or an old cached copy). The map, dialer and mail are apps installed on the device, so the geo:, tel: and mailto: intents still open them without any internet. Because launchUrl only checks that some app can take the link, not whether the page can load, our app thinks everything worked and shows no error. We could check the internet in _open (or inside LinkOpener.open) before launching any https link and show a SnackBar like "No internet connection" instead of opening the browser.
