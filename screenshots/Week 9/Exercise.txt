@@ -1,0 +1,13 @@
+Reorderable timetable (courses_screen.dart: ListView.builder -> ReorderableListView.builder + onReorder)
+
+Answer (one sentence):
+Yes, drag-to-reorder conflicts with the long-press bottom sheet, because both listen for the same long-press on the row: the ListTile's onLongPress wins, so the menu slides up and its dark barrier covers the list, so the drag never starts and the order does not change.
+
+Swipe-remove vs reordering:
+They do NOT fight. A quick sideways swipe is a horizontal drag, while reordering only starts after holding still, so swipe-to-remove (red panel, then "removed" SnackBar with UNDO) still works inside ReorderableListView.
+
+Checked on the emulator:
+- Long-press CSCI 4300 -> the bottom sheet opens and the row is NOT picked up; after moving the finger down and letting go, the order is unchanged.
+- Temporary test only, with onLongPress switched off for a moment: long-press + drag picks CSCI 4300 up and drops it exactly where released (one row past INFO 4304), which shows onReorder with the "if (newIndex > oldIndex) newIndex--;" fix works. onLongPress was put back straight after the test; the code keeps the bottom sheet.
+
+Note: on this Flutter version (3.47) the analyzer marks onReorder as deprecated (info only, "use onReorderItem"). It still works; I kept onReorder as the lab says.

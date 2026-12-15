@@ -18,6 +18,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   late Future<PrayerTimes> _future;
   String _city = 'Kuala Lumpur'; // Homework 1: the screen remembers the choice
+  String? _pinned; // Week 9 Homework 1: the row pinned to the top for today
 
   @override // in a FIELD -- see tip below
   void initState() {
@@ -144,6 +145,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ('Maghrib', times.maghrib, Icons.brightness_3),
             ('Isha', times.isha, Icons.dark_mode),
           ];
+          // Week 9 Homework 1: move the pinned row to the top
+          if (_pinned != null) {
+            final i = rows.indexWhere((r) => r.$1 == _pinned);
+            if (i > 0) rows.insert(0, rows.removeAt(i));
+          }
           final next = _nextPrayer(times); // Step 7
           Widget tile(String name, String time, IconData icon) => ListTile(
                 leading: Icon(icon),
@@ -171,14 +177,29 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   ),
                 ),
                 for (final (name, time, icon) in rows) // your Week-8 rows — unchanged
-                  name == next?.$1
-                      ? Card(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .primaryContainer,
-                          child: tile(name, time, icon),
-                        )
-                      : tile(name, time, icon),
+                  Dismissible(
+                    // Week 9 Homework 1: swipe a row right to pin it to the top
+                    key: ValueKey(name),
+                    direction: DismissDirection.startToEnd,
+                    background: Container(
+                      color: Colors.teal,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.only(left: 24),
+                      child: const Icon(Icons.push_pin, color: Colors.white),
+                    ),
+                    confirmDismiss: (_) async {
+                      setState(() => _pinned = name);
+                      return false; // keep the row — it just moves to the top
+                    },
+                    child: name == next?.$1
+                        ? Card(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primaryContainer,
+                            child: tile(name, time, icon),
+                          )
+                        : tile(name, time, icon),
+                  ),
               ],
             ),
           ); // <- UPDATE

@@ -164,7 +164,33 @@ SingleChildScrollView(
     ),
     ),
 Expanded(
-child: shown.isEmpty // ← CHANGED
+child: _courses.isEmpty // Week 9 Homework 2: empty state when every course is removed
+? Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text('No courses — add one below'),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: () async {
+            // opens the same Week 5 add popup as the + button
+            final newCourse = await showDialog<Course>(
+              context: context,
+              builder: (context) => AddCourseDialog(existingCodes: _courses.map((c) => c.code).toList()),
+            );
+            if (newCourse != null) {
+              setState(() {
+                _courses.add(newCourse);
+              });
+            }
+          },
+          icon: const Icon(Icons.add),
+          label: const Text('Add course'),
+        ),
+      ],
+    ),
+  )
+: shown.isEmpty // ← CHANGED
 ? const Center(child: Text('No classes! Alhamdulillah :)'))
 : _isGrid
 ? GridView.builder(
@@ -198,9 +224,16 @@ overflow: TextOverflow.ellipsis),
 );
 },
 )
-: ListView.builder(
+: ReorderableListView.builder( // <- CHANGED (Exercise)
 padding: const EdgeInsets.symmetric(vertical: 8),
 itemCount: shown.length,
+onReorder: (oldIndex, newIndex) { // <- ADD
+  setState(() {
+    final moved = _courses.removeAt(oldIndex);
+    if (newIndex > oldIndex) newIndex--; // the famous fix — see below
+    _courses.insert(newIndex, moved);
+  });
+},
 itemBuilder: (context, index) {
 final course = shown[index];
 // Swipe-to-remove is in the list view only — Dismissible does not really work in the grid view.
