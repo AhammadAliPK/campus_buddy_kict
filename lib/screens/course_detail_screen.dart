@@ -39,7 +39,6 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
               );
 
               // Update if not cancelled
-              // Update if not cancelled
               if (editedCourse != null) {
                 setState(() {
                   _currentCourse = editedCourse;
