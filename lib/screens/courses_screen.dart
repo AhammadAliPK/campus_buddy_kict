@@ -3,6 +3,7 @@ Explanation: We cannot clear the courses from the Home tab because the course da
 */
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
+import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_clear_screen.dart';
 
@@ -25,6 +26,67 @@ class _CoursesScreenState extends State<CoursesScreen> {
         _favorites.add(code);
       }
     });
+  }
+
+  Future<void> _showAddCourseDialog() async {
+    final codeCtrl = TextEditingController();
+    final nameCtrl = TextEditingController();
+    final chCtrl = TextEditingController(text: '3');
+
+    final added = await showDialog<Course>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add course'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: codeCtrl,
+              decoration: const InputDecoration(labelText: 'Course code'),
+              textCapitalization: TextCapitalization.characters,
+            ),
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Course name'),
+            ),
+            TextField(
+              controller: chCtrl,
+              decoration: const InputDecoration(labelText: 'Credit hours'),
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final code = codeCtrl.text.trim();
+              final name = nameCtrl.text.trim();
+              final ch = int.tryParse(chCtrl.text.trim()) ?? 3;
+              if (code.isEmpty || name.isEmpty) return;
+              Navigator.pop(
+                context,
+                Course(code, name, ch, 'Monday', Icons.book),
+              );
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+
+    codeCtrl.dispose();
+    nameCtrl.dispose();
+    chCtrl.dispose();
+
+    if (added != null) {
+      setState(() {
+        sampleCourses.add(added);
+      });
+    }
   }
 
   @override
@@ -82,7 +144,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
           ),
           Expanded(
             child: shown.isEmpty
-                ? const Center(child: Text('No classes! Alhamdulillah :)'))
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('No courses - add one below'),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _showAddCourseDialog,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add course'),
+                        ),
+                      ],
+                    ),
+                  )
                 : _isGrid
                 ? GridView.builder(
                     padding: const EdgeInsets.all(8),
@@ -140,9 +215,23 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     },
                   )
                 // Dismissible does not work well in GridView, so swipe-remove is kept in ListView only.
-                : ListView.builder(
+                : ReorderableListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: shown.length,
+                    onReorder: (oldIndex, newIndex) {
+                      setState(() {
+                        if (newIndex > oldIndex) newIndex--;
+                        if (oldIndex == newIndex) return;
+                        final moved = shown[oldIndex];
+                        final target = shown[newIndex];
+                        sampleCourses.remove(moved);
+                        final targetIndex = sampleCourses.indexOf(target);
+                        sampleCourses.insert(
+                          newIndex > oldIndex ? targetIndex + 1 : targetIndex,
+                          moved,
+                        );
+                      });
+                    },
                     itemBuilder: (context, index) {
                       final course = shown[index];
                       final isFav = _favorites.contains(course.code);

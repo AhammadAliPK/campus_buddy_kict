@@ -15,6 +15,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   String _selectedCity = _cities.first;
   late Future<PrayerTimes> _future;
+  final List<String> _pinnedPrayers = [];
 
   @override
   void initState() {
@@ -32,6 +33,16 @@ class _PrayerScreenState extends State<PrayerScreen> {
       _selectedCity = city;
       _future = _service.fetchTimes(_selectedCity);
     });
+  }
+
+  void _pinPrayer(String name) {
+    setState(() {
+      _pinnedPrayers.remove(name);
+      _pinnedPrayers.insert(0, name);
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$name pinned to top')));
   }
 
   int _toMinutes(String hhmm) {
@@ -114,18 +125,27 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 final now = DateTime.now();
                 final nowMinutes = now.hour * 60 + now.minute;
 
-                int nextIndex = -1;
+                String? nextPrayerName;
                 String countdownText = 'All prayers completed for today';
 
-                for (int i = 0; i < rows.length; i++) {
-                  final prayerMinutes = _toMinutes(rows[i].$2);
+                for (final row in rows) {
+                  final prayerMinutes = _toMinutes(row.$2);
                   if (prayerMinutes > nowMinutes) {
-                    nextIndex = i;
+                    nextPrayerName = row.$1;
                     final diff = prayerMinutes - nowMinutes;
                     final h = diff ~/ 60;
                     final m = diff % 60;
-                    countdownText = '${rows[i].$1} in ${h}h ${m}m';
+                    countdownText = '${row.$1} in ${h}h ${m}m';
                     break;
+                  }
+                }
+
+                // Move pinned prayers to the top in pinned order
+                for (final pinnedName in _pinnedPrayers.reversed) {
+                  final idx = rows.indexWhere((r) => r.$1 == pinnedName);
+                  if (idx != -1) {
+                    final item = rows.removeAt(idx);
+                    rows.insert(0, item);
                   }
                 }
 
@@ -159,35 +179,78 @@ class _PrayerScreenState extends State<PrayerScreen> {
                               ),
                         ),
                       ),
-                      for (int i = 0; i < rows.length; i++)
-                        if (i == nextIndex)
-                          Card(
-                            color: colorScheme.primaryContainer,
-                            child: ListTile(
-                              leading: Icon(rows[i].$3),
-                              title: Text(
-                                rows[i].$1,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              trailing: Text(
-                                rows[i].$2,
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                          )
-                        else
-                          ListTile(
-                            leading: Icon(rows[i].$3),
-                            title: Text(rows[i].$1),
-                            trailing: Text(
-                              rows[i].$2,
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
+                      for (final row in rows)
+                        Dismissible(
+                          key: ValueKey(row.$1),
+                          direction: DismissDirection.startToEnd,
+                          background: Container(
+                            color: colorScheme.secondaryContainer,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.only(left: 24),
+                            child: Icon(
+                              Icons.push_pin,
+                              color: colorScheme.onSecondaryContainer,
                             ),
                           ),
+                          confirmDismiss: (_) async {
+                            _pinPrayer(row.$1);
+                            return false; // keep the row in the list, just move it to the top
+                          },
+                          child: row.$1 == nextPrayerName
+                              ? Card(
+                                  color: colorScheme.primaryContainer,
+                                  child: ListTile(
+                                    leading: Icon(row.$3),
+                                    title: Row(
+                                      children: [
+                                        Text(
+                                          row.$1,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        if (_pinnedPrayers.contains(row.$1))
+                                          const Padding(
+                                            padding: EdgeInsets.only(left: 6),
+                                            child: Icon(
+                                              Icons.push_pin,
+                                              size: 16,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    trailing: Text(
+                                      row.$2,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                  ),
+                                )
+                              : ListTile(
+                                  leading: Icon(row.$3),
+                                  title: Row(
+                                    children: [
+                                      Text(row.$1),
+                                      if (_pinnedPrayers.contains(row.$1))
+                                        const Padding(
+                                          padding: EdgeInsets.only(left: 6),
+                                          child: Icon(Icons.push_pin, size: 16),
+                                        ),
+                                    ],
+                                  ),
+                                  trailing: Text(
+                                    row.$2,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                        ),
                     ],
                   ),
                 );
