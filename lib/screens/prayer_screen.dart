@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';   // ← NEW: Week 10 chime
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -15,7 +16,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
   late Future<PrayerTimes> _future;
   static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
   String _city = 'Kuala Lumpur';
-  final _player = AudioPlayer();          // ← NEW: Week 10 chime
+  final _player = AudioPlayer();
+  bool _fajrOn = false;                    // ← NEW: Week 10 HW1         
   String? _pinned;                         // ← NEW: Week 9 homework pin
 
   @override
@@ -36,6 +38,20 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _player.dispose();
     super.dispose();
   }
+  Future<void> _toggleFajr() async {
+    if (_fajrOn) {
+      await ReminderService.cancel(1);
+    } else {
+      final times = await _future;
+      final h = int.parse(times.fajr.split(':')[0]);
+      final m = int.parse(times.fajr.split(':')[1]);
+      final now = DateTime.now();
+      var when = DateTime(now.year, now.month, now.day, h, m);
+      if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+      await ReminderService.scheduleDaily(1, 'Fajr', 'Fajr at ${times.fajr}', when);
+    }
+    setState(() => _fajrOn = !_fajrOn);
+  }
 
   void _pickCity(String? city) {
     if (city == null) return;
@@ -49,6 +65,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: const Text('Prayer times'),
         actions: [
+          IconButton(                                   // ← NEW: Week 10 HW1
+            icon: Icon(_fajrOn ? Icons.alarm_on : Icons.alarm_off),
+            tooltip: 'Daily Fajr reminder',
+            onPressed: _toggleFajr,
+          ),
           DropdownButton<String>(
             value: _city,
             items: _cities

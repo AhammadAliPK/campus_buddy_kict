@@ -116,14 +116,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
       });
     }
   }
-  // time looks like '1400-1530', so hours = first 2 digits, minutes = next 2
+  // Week 10 exercise: day can be 'Monday' or 'Tue-Thu', so split on '-'
+  // and use the first 3 letters of each part.
+  //   Monday 09:00, asked Monday 08:00    -> today 09:00
+  //   Monday 09:00, asked Monday 10:00    -> next Monday 09:00
+  //   Tue-Thu 14:00, asked Wednesday 12:00 -> Thursday 14:00
   DateTime _nextOccurrence(String day, String time) {
+    const weekdays = {'Mon': DateTime.monday, 'Tue': DateTime.tuesday,
+        'Wed': DateTime.wednesday, 'Thu': DateTime.thursday,
+        'Fri': DateTime.friday, 'Sat': DateTime.saturday, 'Sun': DateTime.sunday};
+    final classDays = day.split('-').map((d) => weekdays[d.substring(0, 3)]).toList();
     final now = DateTime.now();
-    var when = DateTime(now.year, now.month, now.day,
-        int.parse(time.substring(0, 2)), int.parse(time.substring(2, 4)));
-    // crude: if that time already passed today -> tomorrow
-    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
-    return when;
+    for (var i = 0; i <= 7; i++) {               // today .. same day next week
+      final date = now.add(Duration(days: i));
+      if (!classDays.contains(date.weekday)) continue;
+      final when = DateTime(date.year, date.month, date.day,
+          int.parse(time.substring(0, 2)), int.parse(time.substring(2, 4)));
+      if (when.isAfter(now)) return when;
+    }
+    throw ArgumentError('Unknown day: $day');
   }
 
   @override
@@ -368,6 +379,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     if (course.reminderOn) {
                                       await ReminderService.cancel(course.code.hashCode);
                                     } else {
+                                      if (!await ReminderService.allowed()) {
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                          content: Text('Notifications are off. Android: Settings -> Apps -> '
+                                              'Campus Buddy KICT -> Notifications. iPhone: Settings -> '
+                                              'Notifications -> Campus Buddy KICT'),
+                                        ));
+                                        return;
+                                      }
                                       final when = _nextOccurrence(course.day, course.time)
                                           .subtract(const Duration(minutes: 15));
                                       await ReminderService.schedule(

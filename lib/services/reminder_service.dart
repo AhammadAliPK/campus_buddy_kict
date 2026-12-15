@@ -57,6 +57,29 @@ class ReminderService {
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
   }
+  // HW1: same time every day
+  static Future<void> scheduleDaily(int id, String title,
+      String body, DateTime when) =>
+      _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: tz.TZDateTime.from(when, tz.local),
+        notificationDetails: _details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+
+  // HW2: has the user allowed notifications?
+  static Future<bool> allowed() async {
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    final ios = _plugin.resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin>();
+    if (android != null) return await android.areNotificationsEnabled() ?? false;
+    if (ios != null) return (await ios.checkPermissions())?.isEnabled ?? false;
+    return true;
+  }
 
   static Future<void> cancel(int id) =>
       _plugin.cancel(id: id);

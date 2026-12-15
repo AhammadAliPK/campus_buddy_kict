@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';   // ← NEW: Week 10 video
 
 class ProfileScreen extends StatefulWidget {
@@ -17,6 +19,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _matricCtrl = TextEditingController();   // ← NEW: HW1
   bool _editing = false;
   int _ringIndex = 0;
+  File? _photo;                                   // ← NEW: Week 10 HW3
   late final VideoPlayerController _video;
   bool _videoReady = false;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
@@ -34,6 +37,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => _videoReady = true);
       _video.play();
     });
+  }
+  Future<void> _takePhoto() async {
+    final photo = await ImagePicker().pickImage(source: ImageSource.camera);
+    if (photo == null) return;   // user cancelled
+    setState(() => _photo = File(photo.path));
   }
 
   @override
@@ -92,11 +100,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: CircleAvatar(
                 radius: 52,
                 backgroundColor: _ringColors[_ringIndex],
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 48,
-                  backgroundImage: AssetImage('assets/me.jpg'),
+                  backgroundImage: _photo != null
+                      ? FileImage(_photo!)
+                      : const AssetImage('assets/me.jpg') as ImageProvider,
                 ),
               ),
+            ),
+            TextButton.icon(                               // ← NEW: Week 10 HW3
+              onPressed: _takePhoto,
+              icon: const Icon(Icons.camera_alt),
+              label: const Text('Take photo'),
             ),
             const SizedBox(height: 12),
             if (_editing) ...[
