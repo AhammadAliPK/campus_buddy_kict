@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';   // ← NEW
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';   // ← NEW
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 /// Day name -> weekday number, used to sort the timetable.
 const Map<String, int> _dayOrder = {
@@ -114,6 +115,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
         _courses = _courses.map((c) => c.copyWith(isFavorite: false)).toList();
       });
     }
+  }
+  // time looks like '1400-1530', so hours = first 2 digits, minutes = next 2
+  DateTime _nextOccurrence(String day, String time) {
+    final now = DateTime.now();
+    var when = DateTime(now.year, now.month, now.day,
+        int.parse(time.substring(0, 2)), int.parse(time.substring(2, 4)));
+    // crude: if that time already passed today -> tomorrow
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+    return when;
   }
 
   @override
@@ -341,14 +351,47 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               '${course.venue} · ${course.instructor ?? 'TBA'}',
                             ),
                             isThreeLine: true,
-                            trailing: IconButton(
-                              icon: Icon(
-                                course.isFavorite
-                                    ? Icons.star
-                                    : Icons.star_border,
-                                color: course.isFavorite ? Colors.amber : null,
-                              ),
-                              onPressed: () => _toggleFavorite(course),
+                            trailing: Row(                         // ← CHANGED: Week 10 bell + star
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: Icon(course.reminderOn
+                                      ? Icons.notifications_active
+                                      : Icons.notifications_none),
+                                  onPressed: () async {
+                                    if (course.time == 'TBA') {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text('No class time yet')),
+                                      );
+                                      return;
+                                    }
+                                    if (course.reminderOn) {
+                                      await ReminderService.cancel(course.code.hashCode);
+                                    } else {
+                                      final when = _nextOccurrence(course.day, course.time)
+                                          .subtract(const Duration(minutes: 15));
+                                      await ReminderService.schedule(
+                                        course.code.hashCode,   // stable id per course
+                                        course.code,
+                                        '${course.name} starts in 15 minutes',
+                                        when,
+                                      );
+                                    }
+                                    final i = _courses.indexOf(course);
+                                    setState(() => _courses[i] =
+                                        course.copyWith(reminderOn: !course.reminderOn));
+                                  },
+                                ),
+                                IconButton(
+                                  icon: Icon(
+                                    course.isFavorite
+                                        ? Icons.star
+                                        : Icons.star_border,
+                                    color: course.isFavorite ? Colors.amber : null,
+                                  ),
+                                  onPressed: () => _toggleFavorite(course),
+                                ),
+                              ],
                             ),
                           onTap: () async {                        // ← CHANGED: opens the detail page
                             final result = await Navigator.push<Object>(   // ← CHANGED: bool → Object

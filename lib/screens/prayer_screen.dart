@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';   // ← NEW: Week 10 chime
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -14,6 +15,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   late Future<PrayerTimes> _future;
   static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
   String _city = 'Kuala Lumpur';
+  final _player = AudioPlayer();          // ← NEW: Week 10 chime
   String? _pinned;                         // ← NEW: Week 9 homework pin
 
   @override
@@ -22,9 +24,18 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchTimes(_city);    // in a FIELD — see tip below
   }
 
-  void _reload() => setState(() {
+   void _reload() => setState(() {
         _future = _service.fetchTimes(_city);
+        // chime only once the new times have actually arrived
+        _future.then((_) => _player.play(AssetSource('sounds/bell.mp3')),
+            onError: (_) {});
       });
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
 
   void _pickCity(String? city) {
     if (city == null) return;

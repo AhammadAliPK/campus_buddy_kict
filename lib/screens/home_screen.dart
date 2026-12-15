@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';   // ← CHANGED: the real page   // ← NEW
 import 'package:campus_buddy_kict/screens/links_screen.dart';   // ← CHANGED: the real page
 import 'package:share_plus/share_plus.dart';                    // ← NEW: for the share button  // ← NEW
@@ -12,6 +13,18 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
+          IconButton(                                         // TEMP: Week 10 test
+            icon: const Icon(Icons.notifications_active_outlined),
+            onPressed: () {
+              ReminderService.showNow(
+                  'Campus Buddy KICT', 'Notifications are working!');
+              ReminderService.schedule(
+                999, 'Scheduled test',
+                'If you see this 1 minute after tapping, it works',
+                DateTime.now().add(const Duration(minutes: 1)),
+              );
+            },
+          ),
           IconButton(                                         // ← NEW
             icon: const Icon(Icons.info_outline),
             onPressed: () => Navigator.pushNamed(context, '/about'),
