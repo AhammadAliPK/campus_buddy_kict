@@ -154,30 +154,34 @@ class _PrayerScreenState extends State<PrayerScreen> {
                         .titleLarge
                         ?.copyWith(fontWeight: FontWeight.bold)),
               );
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text('${times.gregorianDate} · Malaysia method',
-                    style: Theme.of(context).textTheme.titleMedium),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final (name, time, icon) in rows)
-                      name == next?.$1
-                          ? Card(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer,
-                              child: tile(name, time, icon),
-                            )
-                          : tile(name, time, icon),
-                  ],
+          return RefreshIndicator(
+            // <- UPDATE — replaces Column
+            onRefresh: () async {
+              _reload(); // fetch again — same as the ↻ button
+              await _future; // spinner stays until data/error is back
+            },
+            child: ListView(
+              // <- UPDATE — header moves INSIDE
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-            ],
-          );
+                for (final (name, time, icon) in rows) // your Week-8 rows — unchanged
+                  name == next?.$1
+                      ? Card(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primaryContainer,
+                          child: tile(name, time, icon),
+                        )
+                      : tile(name, time, icon),
+              ],
+            ),
+          ); // <- UPDATE
         },
       ),
     );

@@ -105,6 +105,16 @@ class _LinksScreenState extends State<LinksScreen> {
             subtitle: const Text('IIUM Gombak on Google Maps'),
             onTap: () => _openMap(context),
           ),
+          ListTile(                                         // <- ADD
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),                                                // <- ADD
           ListTile(
             leading: const Icon(Icons.map_outlined),
             title: const Text('Kuantan campus map'),
@@ -134,3 +144,30 @@ class _LinksScreenState extends State<LinksScreen> {
     );
   }
 }
+
+class MapViewerScreen extends StatefulWidget { // <- ADD
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  Key _viewerKey = UniqueKey(); // Bonus: a new key forces Flutter to rebuild the viewer from scratch
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        key: _viewerKey,
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
+      ),
+      floatingActionButton: FilledButton( // Bonus: reset zoom
+        onPressed: () => setState(() => _viewerKey = UniqueKey()),
+        child: const Text('Reset zoom'),
+      ),
+    );
+  }
+}                                                 // <- ADD

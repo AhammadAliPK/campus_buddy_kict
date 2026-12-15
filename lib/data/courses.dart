@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 const List<Course> sampleCourses = [
 Course('CSCI 4311', 'Mobile Application Development', 3,
-['Tuesday', 'Thursday'], Icons.phone_iphone, '3:30 PM - 4:50 PM', 'LR12', 'Sir Ahammad'),
+['Tuesday', 'Thursday'], Icons.phone_iphone, '3:30 PM - 4:50 PM', 'LR12', 'Sir Ahammad',
+enrolled: true), // <- ADD
 Course('CSCI 4300', 'Computation and Complexity', 3,
 ['Monday', 'Wednesday'], Icons.code, '10:00 AM - 11:20 AM', 'BL15', 'Dr. Rahman'),
 Course('CSCI 4402', 'Final Year Project II', 4,
