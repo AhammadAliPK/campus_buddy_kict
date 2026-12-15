@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/services/link_opener.dart';
@@ -72,8 +73,7 @@ class _LinksScreenState extends State<LinksScreen> {
     }
   }
 
-  void _callHotline(BuildContext context) =>
-      _open(context, 'tel:+60361964000');
+  void _callHotline(BuildContext context) => _open(context, 'tel:+60361964000');
 
   void _emailAdvisor(BuildContext context) => _open(
     context,
@@ -134,6 +134,16 @@ class _LinksScreenState extends State<LinksScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
             title: const Text('Campus map (Kuantan)'),
             subtitle: const Text('IIUM Kuantan on Google Maps'),
             onTap: () => _openKuantanMap(context),
@@ -157,6 +167,40 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _share(context),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  Key _viewerKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Campus map'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilledButton(
+              onPressed: () => setState(() => _viewerKey = UniqueKey()),
+              child: const Text('Reset zoom'),
+            ),
+          ),
+        ],
+      ),
+      body: InteractiveViewer(
+        key: _viewerKey,
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
       ),
     );
   }

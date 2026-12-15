@@ -6,6 +6,14 @@ class Course {
   final int creditHours;
   final String day;
   final IconData icon;
+  final bool enrolled;
 
-  const Course(this.code, this.name, this.creditHours, this.day, this.icon);
+  const Course(
+    this.code,
+    this.name,
+    this.creditHours,
+    this.day,
+    this.icon, {
+    this.enrolled = false,
+  });
 }
