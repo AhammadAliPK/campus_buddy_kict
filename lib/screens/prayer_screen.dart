@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:audioplayers/audioplayers.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -11,6 +12,7 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final _player = AudioPlayer();
   late Future<PrayerTimes> _future;
 
   @override
@@ -19,9 +21,25 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchKlTimes();
   }
 
-  void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
-      });
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _service.fetchKlTimes();
+    });
+    _future.then(
+      (_) {
+        if (mounted) {
+          _player.play(AssetSource('sounds/bell.mp3'));
+        }
+      },
+      onError: (_) {},
+    );
+  }
 
   // Part D Steps 7 & 8: Find the next prayer index and rough countdown text
   (int index, String countdown)? _findNextPrayer(
@@ -136,7 +154,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
           final next = _findNextPrayer(rows);
 
-         return RefreshIndicator(
+          return RefreshIndicator(
             onRefresh: () async {
               _reload();
               await _future;

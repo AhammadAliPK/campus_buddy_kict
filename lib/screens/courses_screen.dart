@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favourites_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -214,6 +215,43 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }
   }
 
+  // Week 10 In-Class Exercise: Weekday-correct next class occurrence
+  // Test examples:
+  // 1. Monday 09:00, asked Monday 08:00 -> today (Monday) 09:00
+  // 2. Monday 09:00, asked Monday 10:00 -> next Monday (7 days later) 09:00
+  // 3. Wednesday 14:00, asked Monday 08:00 -> this Wednesday (2 days later) 14:00
+  DateTime? _nextOccurrence(String day, String time) {
+    final startTime = time.split('-').first.trim();
+    final parts = startTime.split(':');
+    if (parts.length < 2) return null; // Handles 'TBA' safely
+
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+
+    const weekdays = {
+      'monday': DateTime.monday,
+      'tuesday': DateTime.tuesday,
+      'wednesday': DateTime.wednesday,
+      'thursday': DateTime.thursday,
+      'friday': DateTime.friday,
+      'saturday': DateTime.saturday,
+      'sunday': DateTime.sunday,
+    };
+
+    final now = DateTime.now();
+    final targetWeekday = weekdays[day.toLowerCase()] ?? now.weekday;
+    final daysUntil = (targetWeekday - now.weekday + 7) % 7;
+
+    var when = DateTime(now.year, now.month, now.day, hour, minute)
+        .add(Duration(days: daysUntil));
+
+    if (!when.isAfter(now)) {
+      when = when.add(const Duration(days: 7));
+    }
+    return when;
+  }
+
   @override
   Widget build(BuildContext context) {
     int enrolledCount = 0;
@@ -413,14 +451,54 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             '${course.name}\n${course.day} ${course.time} - ${course.venue}\n${course.instructor ?? 'TBA'}',
                           ),
                           isThreeLine: true,
-                          trailing: IconButton(
-                            icon: Icon(
-                              course.isFavorite
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              color: course.isFavorite ? Colors.amber : null,
-                            ),
-                            onPressed: () => _toggleFavorite(index),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(
+                                  course.reminderOn
+                                      ? Icons.notifications_active
+                                      : Icons.notifications_none,
+                                ),
+                                onPressed: () async {
+                                  if (course.reminderOn) {
+                                    await ReminderService.cancel(
+                                      course.code.hashCode,
+                                    );
+                                  } else {
+                                    final nextClass = _nextOccurrence(
+                                      course.day,
+                                      course.time,
+                                    );
+                                    if (nextClass == null) return;
+                                    final when = nextClass.subtract(
+                                      const Duration(minutes: 15),
+                                    );
+                                    await ReminderService.schedule(
+                                      course.code.hashCode,
+                                      course.code,
+                                      '${course.name} starts in 15 minutes',
+                                      when,
+                                    );
+                                  }
+                                  setState(() {
+                                    _courses[index] = _courses[index].copyWith(
+                                      reminderOn: !course.reminderOn,
+                                    );
+                                  });
+                                },
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  course.isFavorite
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  color:
+                                      course.isFavorite ? Colors.amber : null,
+                                ),
+                                onPressed: () => _toggleFavorite(index),
+                              ),
+                            ],
                           ),
                           onTap: () => _openCourseDetail(course),
                           onLongPress: () => showModalBottomSheet(

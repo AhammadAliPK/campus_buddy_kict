@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -18,9 +19,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final TextEditingController _bioCtrl;
   late final TextEditingController _matricCtrl;
 
+  // Video player controller
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
+
   bool _editing = false;
   int _ringIndex = 0;
-    final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
   @override
   void initState() {
@@ -28,6 +33,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl = TextEditingController(text: _nickname);
     _bioCtrl = TextEditingController(text: _bio);
     _matricCtrl = TextEditingController(text: _matric);
+
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
+    _video.initialize().then((_) {
+      if (!mounted) return;
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
 
   @override
@@ -35,6 +51,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    _video.dispose();
     super.dispose();
   }
 
@@ -87,14 +104,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             // Homework 3: Local asset photo
             Center(
-            child: GestureDetector(
-              onDoubleTap: () => setState(() => _ringIndex = (_ringIndex + 1) % 3),
-              child: CircleAvatar(
-                radius: 52,
-                backgroundColor: _ringColors[_ringIndex],
-                child: const CircleAvatar(
-                  radius: 48,
-                  backgroundImage: AssetImage('assets/me.jpeg'),
+              child: GestureDetector(
+                onDoubleTap: () =>
+                    setState(() => _ringIndex = (_ringIndex + 1) % 3),
+                child: CircleAvatar(
+                  radius: 52,
+                  backgroundColor: _ringColors[_ringIndex],
+                  child: const CircleAvatar(
+                    radius: 48,
+                    backgroundImage: AssetImage('assets/me.jpeg'),
                   ),
                 ),
               ),
@@ -164,6 +182,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black45, fontSize: 13),
               ),
             ],
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...'),
+            ),
           ],
         ),
       ),

@@ -11,6 +11,7 @@ class Course {
   final String? instructor; // Nullable for unknown instructors
   final bool isFavorite;
   final bool isEnrolled;
+  final bool reminderOn;
 
   const Course(
     this.code,
@@ -23,9 +24,9 @@ class Course {
     this.instructor,
     this.isFavorite = false,
     this.isEnrolled = false,
+    this.reminderOn = false,
   ]);
 
-  // Section 5: Replace with a copy that has the updated field(s)
   Course copyWith({
     String? code,
     String? name,
@@ -37,6 +38,7 @@ class Course {
     String? instructor,
     bool? isFavorite,
     bool? isEnrolled,
+    bool? reminderOn,
   }) =>
       Course(
         code ?? this.code,
@@ -49,5 +51,6 @@ class Course {
         instructor ?? this.instructor,
         isFavorite ?? this.isFavorite,
         isEnrolled ?? this.isEnrolled,
+        reminderOn ?? this.reminderOn,
       );
 }
