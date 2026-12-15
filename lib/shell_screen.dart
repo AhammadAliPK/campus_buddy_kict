@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
-import 'package:campus_buddy_kict/screens/notes_screen.dart'; // NEW IMPORT
+import 'package:campus_buddy_kict/screens/notes_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -15,6 +16,12 @@ class ShellScreenState extends State<ShellScreen> {
   int _tab = 0;
 
   @override
+  void initState() {
+    super.initState();
+    ReminderService.init();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
@@ -22,7 +29,7 @@ class ShellScreenState extends State<ShellScreen> {
         children: const [
           HomeScreen(),
           CoursesScreen(),
-          NotesScreen(), // NEW SCREEN
+          NotesScreen(),
           ProfileScreen(),
         ],
       ),
@@ -40,7 +47,6 @@ class ShellScreenState extends State<ShellScreen> {
             selectedIcon: Icon(Icons.list),
             label: 'Courses',
           ),
-          // NEW NAVIGATION DESTINATION
           NavigationDestination(
             icon: Icon(Icons.note_alt_outlined),
             selectedIcon: Icon(Icons.note_alt),

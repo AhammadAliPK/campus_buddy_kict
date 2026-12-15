@@ -7,6 +7,8 @@ class Course {
   final String day;
   final IconData icon;
   final bool enrolled;
+  final String time;
+  final bool reminderOn;
 
   const Course(
     this.code,
@@ -15,5 +17,18 @@ class Course {
     this.day,
     this.icon, {
     this.enrolled = false,
+    this.time = '',
+    this.reminderOn = false,
   });
+
+  Course copyWith({bool? enrolled, String? time, bool? reminderOn}) => Course(
+    code,
+    name,
+    creditHours,
+    day,
+    icon,
+    enrolled: enrolled ?? this.enrolled,
+    time: time ?? this.time,
+    reminderOn: reminderOn ?? this.reminderOn,
+  );
 }

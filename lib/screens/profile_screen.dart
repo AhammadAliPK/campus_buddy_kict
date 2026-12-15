@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -15,19 +16,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _editing = false;
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
 
   @override
   void initState() {
     super.initState();
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
-    // pre-fill from current state
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
+    _video.initialize().then((_) {
+      if (!mounted) return;
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
 
   @override
   void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
+    _video.dispose();
     super.dispose();
   }
 
@@ -38,8 +51,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _nickname = _nicknameCtrl.text.trim();
         _bio = _bioCtrl.text.trim();
       }
+      _editing = !_editing;
     });
-    _editing = !_editing;
   }
 
   @override
@@ -112,6 +125,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black54),
               ),
             ],
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...'),
+            ),
           ],
         ),
       ),

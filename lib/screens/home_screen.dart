@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 import 'package:share_plus/share_plus.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -13,9 +14,26 @@ class HomeScreen extends StatelessWidget {
         title: const Text('Campus Buddy KICT'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            onPressed: () {
+              ReminderService.showNow(
+                'Campus Buddy KICT',
+                'Notifications are working!',
+              );
+              ReminderService.schedule(
+                999,
+                'Scheduled test',
+                'If you see this 1 minute after tapping, it works',
+                DateTime.now().add(const Duration(minutes: 1)),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.share),
             onPressed: () => SharePlus.instance.share(
-              ShareParams(text: 'Campus Buddy KICT built in CSCI 4311 at IIUM.'),
+              ShareParams(
+                text: 'Campus Buddy KICT built in CSCI 4311 at IIUM.',
+              ),
             ),
           ),
           IconButton(

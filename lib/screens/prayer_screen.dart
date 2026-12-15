@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
@@ -13,6 +14,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
 
   final _service = PrayerService();
+  final _player = AudioPlayer();
   String _selectedCity = _cities.first;
   late Future<PrayerTimes> _future;
   final List<String> _pinnedPrayers = [];
@@ -20,18 +22,30 @@ class _PrayerScreenState extends State<PrayerScreen> {
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchTimes(_selectedCity);
+    _future = _fetchAndChime();
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<PrayerTimes> _fetchAndChime() async {
+    final times = await _service.fetchTimes(_selectedCity);
+    await _player.play(AssetSource('sounds/bell.mp3'));
+    return times;
   }
 
   void _reload() => setState(() {
-    _future = _service.fetchTimes(_selectedCity);
+    _future = _fetchAndChime();
   });
 
   void _onCityChanged(String? city) {
     if (city == null || city == _selectedCity) return;
     setState(() {
       _selectedCity = city;
-      _future = _service.fetchTimes(_selectedCity);
+      _future = _fetchAndChime();
     });
   }
 
@@ -194,7 +208,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                           ),
                           confirmDismiss: (_) async {
                             _pinPrayer(row.$1);
-                            return false; // keep the row in the list, just move it to the top
+                            return false;
                           },
                           child: row.$1 == nextPrayerName
                               ? Card(
