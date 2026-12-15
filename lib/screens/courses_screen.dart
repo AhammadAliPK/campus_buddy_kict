@@ -29,18 +29,37 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
+  // Test examples:
+  // 1. Monday 09:00, asked Monday 08:00 -> today (Monday) 09:00
+  // 2. Monday 09:00, asked Monday 10:00 -> next Monday 09:00 (+7 days)
+  // 3. Wednesday 14:00, asked Monday 11:00 -> this Wednesday 14:00 (+2 days)
   DateTime _nextOccurrence(String day, String time) {
+    const weekdays = {
+      'monday': DateTime.monday,
+      'tuesday': DateTime.tuesday,
+      'wednesday': DateTime.wednesday,
+      'thursday': DateTime.thursday,
+      'friday': DateTime.friday,
+      'saturday': DateTime.saturday,
+      'sunday': DateTime.sunday,
+    };
+
+    final targetWeekday = weekdays[day.toLowerCase()] ?? DateTime.now().weekday;
     final parts = time.split(':');
     final now = DateTime.now();
+
+    final daysAhead = (targetWeekday - now.weekday) % 7;
     var when = DateTime(
       now.year,
       now.month,
-      now.day,
+      now.day + daysAhead,
       int.parse(parts[0]),
       int.parse(parts[1]),
     );
-    // crude: if that time already passed today -> tomorrow
-    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+
+    if (!when.isAfter(now)) {
+      when = when.add(const Duration(days: 7));
+    }
     return when;
   }
 
@@ -333,7 +352,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                       : Icons.notifications_none,
                                 ),
                                 onPressed: () async {
+                                  final allowed =
+                                      await ReminderService.hasPermission();
+                                  if (!allowed) {
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context)
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            ReminderService
+                                                .permissionDeniedMessage,
+                                          ),
+                                        ),
+                                      );
+                                    return;
+                                  }
+
                                   if (course.time.isEmpty) {
+                                    if (!context.mounted) return;
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(

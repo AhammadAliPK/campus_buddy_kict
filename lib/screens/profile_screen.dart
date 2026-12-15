@@ -1,4 +1,8 @@
+// Why the photo vanishes after restart: _photoPath is only stored in volatile RAM inside the widget's State, so it is wiped when the app closes instead of being saved to persistent storage (like SQLite or SharedPreferences).
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -16,6 +20,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _editing = false;
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+  String? _photoPath;
+  final _picker = ImagePicker();
   late final VideoPlayerController _video;
   bool _videoReady = false;
 
@@ -55,6 +61,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  Future<void> _takePhoto() async {
+    final photo = await _picker.pickImage(
+      source: ImageSource.camera,
+      maxWidth: 800,
+    );
+    if (photo != null) {
+      setState(() => _photoPath = photo.path);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -79,14 +95,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: CircleAvatar(
                   radius: 52,
                   backgroundColor: _ringColors[_ringIndex],
-                  child: const CircleAvatar(
+                  child: CircleAvatar(
                     radius: 48,
-                    backgroundImage: NetworkImage('https://picsum.photos/200'),
+                    backgroundImage: _photoPath != null
+                        ? FileImage(File(_photoPath!))
+                        : const NetworkImage('https://picsum.photos/200')
+                              as ImageProvider,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            Center(
+              child: TextButton.icon(
+                onPressed: _takePhoto,
+                icon: const Icon(Icons.camera_alt_outlined),
+                label: const Text('Take photo'),
+              ),
+            ),
+            const SizedBox(height: 8),
             if (_editing) ...[
               TextField(
                 controller: _nicknameCtrl,

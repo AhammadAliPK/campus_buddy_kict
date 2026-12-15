@@ -2,6 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -12,12 +13,15 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
+  static const _fajrReminderId = 1001;
 
   final _service = PrayerService();
   final _player = AudioPlayer();
   String _selectedCity = _cities.first;
   late Future<PrayerTimes> _future;
   final List<String> _pinnedPrayers = [];
+  bool _fajrReminderOn = false;
+  String? _latestFajr;
 
   @override
   void initState() {
@@ -33,6 +37,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   Future<PrayerTimes> _fetchAndChime() async {
     final times = await _service.fetchTimes(_selectedCity);
+    _latestFajr = times.fajr;
     await _player.play(AssetSource('sounds/bell.mp3'));
     return times;
   }
@@ -47,6 +52,52 @@ class _PrayerScreenState extends State<PrayerScreen> {
       _selectedCity = city;
       _future = _fetchAndChime();
     });
+  }
+
+  Future<void> _toggleFajrReminder() async {
+    final allowed = await ReminderService.hasPermission();
+    if (!allowed) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(ReminderService.permissionDeniedMessage)),
+        );
+      return;
+    }
+
+    if (_fajrReminderOn) {
+      await ReminderService.cancel(_fajrReminderId);
+      setState(() => _fajrReminderOn = false);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Daily Fajr reminder turned off')),
+        );
+      return;
+    }
+
+    final fajr = _latestFajr;
+    if (fajr == null) return;
+    final parts = fajr.split(':');
+    final hour = int.tryParse(parts[0]) ?? 6;
+    final minute = int.tryParse(parts[1]) ?? 0;
+
+    await ReminderService.scheduleDaily(
+      _fajrReminderId,
+      'Prayer Reminder',
+      'Fajr at $fajr',
+      hour,
+      minute,
+    );
+    setState(() => _fajrReminderOn = true);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('Daily reminder set: Fajr at $fajr')),
+      );
   }
 
   void _pinPrayer(String name) {
@@ -73,6 +124,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: Text('Prayer times · $_selectedCity'),
         actions: [
+          IconButton(
+            icon: Icon(
+              _fajrReminderOn
+                  ? Icons.notifications_active
+                  : Icons.notifications_none,
+            ),
+            tooltip: 'Daily Fajr reminder',
+            onPressed: _toggleFajrReminder,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
@@ -154,7 +214,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   }
                 }
 
-                // Move pinned prayers to the top in pinned order
                 for (final pinnedName in _pinnedPrayers.reversed) {
                   final idx = rows.indexWhere((r) => r.$1 == pinnedName);
                   if (idx != -1) {
