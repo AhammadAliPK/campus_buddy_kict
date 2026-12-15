@@ -24,6 +24,10 @@ class ReminderService {
     if (_ready) return;
     tzdata.initializeTimeZones();
     tz.setLocalLocation(tz.getLocation('Asia/Kuala_Lumpur'));
+    if (kIsWeb) {
+      _ready = true;
+      return;
+    }
     try {
       const android = AndroidInitializationSettings('@mipmap/ic_launcher');
       const ios = DarwinInitializationSettings(
@@ -100,6 +104,7 @@ class ReminderService {
   }
 
   static Future<bool> notificationsEnabled() async {
+    if (kIsWeb) return false;
     try {
       final android = _plugin
           .resolvePlatformSpecificImplementation<
