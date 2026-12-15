@@ -59,6 +59,7 @@ class ReminderService {
     DateTime when,
   ) async {
     if (!when.isAfter(DateTime.now())) return;
+    await init();
     await _plugin.zonedSchedule(
       id: id,
       title: title,
@@ -68,6 +69,66 @@ class ReminderService {
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
   }
+
+  static Future<void> scheduleDaily(
+    int id,
+    String title,
+    String body,
+    int hour,
+    int minute,
+  ) async {
+    await init();
+    final now = tz.TZDateTime.now(tz.local);
+    var when = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+    await _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: when,
+      notificationDetails: _details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.time,
+    );
+  }
+
+  static Future<bool> notificationsEnabled() async {
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android != null) {
+        return await android.areNotificationsEnabled() ?? false;
+      }
+      final ios = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      if (ios != null) {
+        return (await ios.checkPermissions())?.isEnabled ?? false;
+      }
+    } catch (e) {
+      debugPrint('Permission check failed: $e');
+    }
+    return true;
+  }
+
+  static const permissionHelp = kIsWeb
+      ? 'Notifications are not supported here.'
+      : 'Notifications are off. Android: Settings -> Apps -> Campus Buddy '
+            'KICT -> Notifications. iPhone: Settings -> Notifications -> '
+            'Campus Buddy KICT.';
+
+  static const fajrId = 1001;
+  static bool fajrOn = false;
 
   static Future<void> cancel(int id) => _plugin.cancel(id: id);
 }

@@ -89,11 +89,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (course.reminderOn) {
       await ReminderService.cancel(id);
     } else {
-      final when = nextOccurrence(
-        course.day,
-        course.time,
-        DateTime.now(),
-      ).subtract(const Duration(minutes: 15));
+      final messenger = ScaffoldMessenger.of(context);
+      void say(String text) => messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(text)));
+      final DateTime start;
+      try {
+        start = nextOccurrence(course.day, course.time, DateTime.now());
+      } on FormatException {
+        say('${course.code} has no class time yet');
+        return;
+      } on RangeError {
+        say('${course.code} has no class time yet');
+        return;
+      }
+      if (!await ReminderService.notificationsEnabled()) {
+        say(ReminderService.permissionHelp);
+        return;
+      }
+      final when = start.subtract(const Duration(minutes: 15));
       await ReminderService.schedule(
         id,
         course.code,

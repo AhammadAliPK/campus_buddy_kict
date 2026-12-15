@@ -2,6 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -27,10 +28,46 @@ class _PrayerScreenState extends State<PrayerScreen> {
     super.dispose();
   }
 
+  PrayerTimes? _times;
+
   Future<PrayerTimes> _load() async {
     final times = await _service.fetchKlTimes();
+    _times = times;
     _player.play(AssetSource('sounds/bell.wav')).catchError((_) {});
     return times;
+  }
+
+  void _say(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _toggleFajr() async {
+    if (ReminderService.fajrOn) {
+      await ReminderService.cancel(ReminderService.fajrId);
+      setState(() => ReminderService.fajrOn = false);
+      _say('Daily Fajr reminder off');
+      return;
+    }
+    final fajr = _times?.fajr;
+    final minutes = fajr == null ? null : _minutesOfDay(fajr);
+    if (fajr == null || minutes == null) {
+      _say('Load prayer times first');
+      return;
+    }
+    if (!await ReminderService.notificationsEnabled()) {
+      if (mounted) _say(ReminderService.permissionHelp);
+      return;
+    }
+    await ReminderService.scheduleDaily(
+      ReminderService.fajrId,
+      'Fajr',
+      'Fajr at $fajr',
+      minutes ~/ 60,
+      minutes % 60,
+    );
+    if (!mounted) return;
+    setState(() => ReminderService.fajrOn = true);
+    _say('Fajr reminder set for $fajr every day');
   }
 
   void _reload() => setState(() {
@@ -52,6 +89,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: const Text('Prayer times · KL'),
         actions: [
+          IconButton(
+            tooltip: 'Daily Fajr reminder',
+            icon: Icon(
+              ReminderService.fajrOn
+                  ? Icons.alarm_on
+                  : Icons.alarm_add_outlined,
+            ),
+            onPressed: _toggleFajr,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),

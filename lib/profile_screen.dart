@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -49,6 +53,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  // The photo vanishes after a restart because only its path is kept in
+  // State (RAM), and State is wiped when the app closes; Week 11 saves it.
+  XFile? _photo;
+
+  Future<void> _takePhoto() async {
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        maxWidth: 800,
+      );
+      if (photo != null && mounted) setState(() => _photo = photo);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Camera not available: $e')));
+    }
+  }
+
+  ImageProvider get _avatarImage {
+    final photo = _photo;
+    if (photo == null) return const NetworkImage('https://picsum.photos/200');
+    if (kIsWeb) return NetworkImage(photo.path);
+    return FileImage(File(photo.path));
+  }
+
   void _toggleEdit() {
     setState(() {
       if (_editing) {
@@ -83,11 +112,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: CircleAvatar(
                   radius: 52,
                   backgroundColor: _ringColors[_ringIndex],
-                  child: const CircleAvatar(
+                  child: CircleAvatar(
                     radius: 48,
-                    backgroundImage: NetworkImage('https://picsum.photos/200'),
+                    backgroundImage: _avatarImage,
                   ),
                 ),
+              ),
+            ),
+            Center(
+              child: TextButton.icon(
+                onPressed: _takePhoto,
+                icon: const Icon(Icons.photo_camera),
+                label: const Text('Take photo'),
               ),
             ),
             const SizedBox(height: 12),
