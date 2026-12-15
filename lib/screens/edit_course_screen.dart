@@ -39,13 +39,18 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () {
-                // Using copyWith (or creating a new instance) to send back updated data
+                final newName = _nameController.text.trim();
+                if (newName.isEmpty) return;
                 final updatedCourse = Course(
                   widget.course.code,
-                  _nameController.text, // The new name
+                  newName,
                   widget.course.creditHours,
                   widget.course.day,
                   widget.course.icon,
+                  enrolled: widget.course.enrolled,
+                  time: widget.course.time,
+                  reminderOn: widget.course.reminderOn,
+                  starred: widget.course.starred,
                 );
                 Navigator.pop(context, updatedCourse);
               },

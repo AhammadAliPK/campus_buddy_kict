@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:campus_buddy_kict/data/app_db.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/screens/edit_course_screen.dart';
-import 'package:campus_buddy_kict/data/courses.dart';
 
 class CourseDetailScreen extends StatefulWidget {
   const CourseDetailScreen({super.key, required this.course});
@@ -29,7 +29,6 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           IconButton(
             icon: const Icon(Icons.edit),
             onPressed: () async {
-              // Wait for the edited course, check if cancelled (null)
               final editedCourse = await Navigator.push<Course>(
                 context,
                 MaterialPageRoute(
@@ -38,19 +37,12 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 ),
               );
 
-              // Update if not cancelled
               if (editedCourse != null) {
+                await AppDb.instance.updateCourse(editedCourse);
+                if (!mounted) return;
                 setState(() {
                   _currentCourse = editedCourse;
                 });
-
-                // NEW: Find the original course in the global list and replace it
-                final index = sampleCourses.indexWhere(
-                  (c) => c.code == editedCourse.code,
-                );
-                if (index != -1) {
-                  sampleCourses[index] = editedCourse;
-                }
               }
             },
           ),
@@ -88,7 +80,6 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.delete_outline),
                 label: const Text('Remove this course'),
-                // Still pops true for deletion
                 onPressed: () => Navigator.pop(context, true),
               ),
             ),

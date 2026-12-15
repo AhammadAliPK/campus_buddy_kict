@@ -1,8 +1,5 @@
-/* 
-Explanation: We cannot clear the courses from the Home tab because the course data lives entirely inside the local memory (state) of the CoursesScreen. The Home screen is a separate widget and cannot reach into another screen's internal variables to modify them. To fix this so any screen can access and modify the data, we need a concept called "state management".
-*/
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/data/courses.dart';
+import 'package:campus_buddy_kict/data/app_db.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_clear_screen.dart';
@@ -16,23 +13,32 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
+  List<Course> _courses = [];
+  bool _loading = true;
   bool _isGrid = false;
-  final Set<String> _favorites = {};
 
-  void _toggleFavorite(String code) {
+  @override
+  void initState() {
+    super.initState();
+    _reloadCourses();
+  }
+
+  Future<void> _reloadCourses() async {
+    final items = await AppDb.instance.listCourses();
+    if (!mounted) return;
     setState(() {
-      if (_favorites.contains(code)) {
-        _favorites.remove(code);
-      } else {
-        _favorites.add(code);
-      }
+      _courses = items;
+      _loading = false;
     });
   }
 
-  // Test examples:
-  // 1. Monday 09:00, asked Monday 08:00 -> today (Monday) 09:00
-  // 2. Monday 09:00, asked Monday 10:00 -> next Monday 09:00 (+7 days)
-  // 3. Wednesday 14:00, asked Monday 11:00 -> this Wednesday 14:00 (+2 days)
+  Future<void> _toggleFavorite(Course course) async {
+    await AppDb.instance.updateCourse(
+      course.copyWith(starred: !course.starred),
+    );
+    await _reloadCourses();
+  }
+
   DateTime _nextOccurrence(String day, String time) {
     const weekdays = {
       'monday': DateTime.monday,
@@ -118,28 +124,24 @@ class _CoursesScreenState extends State<CoursesScreen> {
     chCtrl.dispose();
 
     if (added != null) {
-      setState(() {
-        sampleCourses.add(added);
-      });
+      await AppDb.instance.insertCourse(added);
+      await _reloadCourses();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Step 7: Count total credit hours
     int totalCh = 0;
-    for (final c in sampleCourses) {
+    for (final c in _courses) {
       totalCh = totalCh + c.creditHours;
     }
 
-    // In-class exercise: Filter courses to show only Monday
-    final shown = sampleCourses.where((c) => c.day == 'Monday').toList();
+    final shown = _courses.where((c) => c.day == 'Monday').toList();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Courses'),
         actions: [
-          // 1. The delete all button
           IconButton(
             icon: const Icon(Icons.delete_sweep),
             onPressed: () async {
@@ -151,13 +153,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
               );
 
               if (confirm == true) {
-                setState(() {
-                  sampleCourses.clear(); // Clears the list
-                });
+                await AppDb.instance.clearCourses();
+                await _reloadCourses();
               }
             },
           ),
-          // 2. The grid toggle button
           IconButton(
             icon: _isGrid ? const Icon(Icons.grid_on) : const Icon(Icons.list),
             tooltip: 'Grid view',
@@ -165,20 +165,19 @@ class _CoursesScreenState extends State<CoursesScreen> {
           ),
         ],
       ),
-      // Step 8: Use Column and Expanded to show the summary card above the list
       body: Column(
         children: [
           Card(
             margin: const EdgeInsets.all(12),
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(
-                '${sampleCourses.length} courses \n$totalCh credit hours',
-              ),
+              child: Text('${_courses.length} courses \n$totalCh credit hours'),
             ),
           ),
           Expanded(
-            child: shown.isEmpty
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : shown.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -217,11 +216,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               ),
                             );
 
-                            setState(() {
-                              if (removed == true) {
-                                sampleCourses.remove(course);
-                              }
-                            });
+                            if (removed == true) {
+                              await AppDb.instance.deleteCourse(course.code);
+                            }
+                            await _reloadCourses();
                           },
                           child: Center(
                             child: Column(
@@ -248,19 +246,17 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       );
                     },
                   )
-                // Dismissible does not work well in GridView, so swipe-remove is kept in ListView only.
                 : ReorderableListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: shown.length,
-                    onReorder: (oldIndex, newIndex) {
+                    onReorderItem: (oldIndex, newIndex) {
                       setState(() {
-                        if (newIndex > oldIndex) newIndex--;
                         if (oldIndex == newIndex) return;
                         final moved = shown[oldIndex];
                         final target = shown[newIndex];
-                        sampleCourses.remove(moved);
-                        final targetIndex = sampleCourses.indexOf(target);
-                        sampleCourses.insert(
+                        _courses.remove(moved);
+                        final targetIndex = _courses.indexOf(target);
+                        _courses.insert(
                           newIndex > oldIndex ? targetIndex + 1 : targetIndex,
                           moved,
                         );
@@ -268,7 +264,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     },
                     itemBuilder: (context, index) {
                       final course = shown[index];
-                      final isFav = _favorites.contains(course.code);
                       return Dismissible(
                         key: ValueKey(course.code),
                         direction: DismissDirection.endToStart,
@@ -280,7 +275,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         ),
                         confirmDismiss: (_) async {
                           if (!course.enrolled) {
-                            return true; // not enrolled -> just remove it
+                            return true;
                           }
                           return await showDialog<bool>(
                                 context: context,
@@ -305,25 +300,24 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               ) ??
                               false;
                         },
-                        onDismissed: (_) {
-                          final originalIndex = sampleCourses.indexOf(course);
-                          setState(() {
-                            sampleCourses.remove(course);
-                          });
+                        onDismissed: (_) async {
+                          await AppDb.instance.deleteCourse(course.code);
+                          await _reloadCourses();
+                          if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('${course.code} removed'),
                               action: SnackBarAction(
                                 label: 'UNDO',
-                                onPressed: () => setState(() {
-                                  sampleCourses.insert(originalIndex, course);
-                                }),
+                                onPressed: () async {
+                                  await AppDb.instance.insertCourse(course);
+                                  await _reloadCourses();
+                                },
                               ),
                             ),
                           );
                         },
                         child: ListTile(
-                          // Step 9: Make every second row slightly grey
                           tileColor: index.isOdd
                               ? Colors.black.withValues(alpha: 0.03)
                               : null,
@@ -396,17 +390,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                       when,
                                     );
                                   }
-                                  final idx = sampleCourses.indexOf(course);
-                                  if (idx != -1) {
-                                    setState(() {
-                                      sampleCourses[idx] = course.copyWith(
-                                        reminderOn: !course.reminderOn,
-                                      );
-                                    });
-                                  }
+                                  await AppDb.instance.updateCourse(
+                                    course.copyWith(
+                                      reminderOn: !course.reminderOn,
+                                    ),
+                                  );
+                                  await _reloadCourses();
                                 },
                               ),
-                              if (isFav)
+                              if (course.starred)
                                 const Padding(
                                   padding: EdgeInsets.only(right: 6),
                                   child: Icon(
@@ -427,19 +419,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                   ListTile(
                                     leading: const Icon(Icons.star),
                                     title: const Text('Toggle favourite'),
-                                    onTap: () {
-                                      _toggleFavorite(course.code);
+                                    onTap: () async {
                                       Navigator.pop(context);
+                                      await _toggleFavorite(course);
                                     },
                                   ),
                                   ListTile(
                                     leading: const Icon(Icons.delete),
                                     title: const Text('Remove'),
-                                    onTap: () {
-                                      setState(() {
-                                        sampleCourses.remove(course);
-                                      });
+                                    onTap: () async {
                                       Navigator.pop(context);
+                                      await AppDb.instance.deleteCourse(
+                                        course.code,
+                                      );
+                                      await _reloadCourses();
                                     },
                                   ),
                                 ],
@@ -455,11 +448,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               ),
                             );
 
-                            setState(() {
-                              if (removed == true) {
-                                sampleCourses.remove(course);
-                              }
-                            });
+                            if (removed == true) {
+                              await AppDb.instance.deleteCourse(course.code);
+                            }
+                            await _reloadCourses();
                           },
                         ),
                       );
