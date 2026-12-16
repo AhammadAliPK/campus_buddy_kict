@@ -1,8 +1,11 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart'
+    show DateTimeComponents;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -13,6 +16,8 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   static const _cityKey = 'prayer_city';
+  static const _fajrKey = 'fajr_reminder'; // Assignment 8 HW1
+  static const _fajrId = 1; // the notification id of the daily Fajr reminder
 
   final _service = PrayerService();
   final _player = AudioPlayer(); // Week 10 — the chime
@@ -25,6 +30,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
   // pinned on (so the pin only lasts for today).
   String? _pinnedName;
   String? _pinnedDate;
+
+  // Assignment 8 HW1 — daily Fajr reminder. The flag is saved in prefs,
+  // because the scheduled notification itself survives a restart too.
+  bool _fajrOn = false;
+  String? _fajrTime; // today's Fajr for the current city, once loaded
 
   @override
   void initState() {
@@ -45,13 +55,86 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Future<PrayerTimes> _fetch(String city) async {
     final times = await _service.fetchTimes(city);
     _player.play(AssetSource('sounds/bell.mp3')); // assets/sounds/bell.mp3
+    _fajrTime = times.fajr;
+    // Fajr shifts by a minute or so every few days, and changes with the
+    // city — so every fresh load moves the daily reminder to the new time.
+    if (_fajrOn) await _scheduleFajr();
     return times;
+  }
+
+  /// Assignment 8 HW1 — '{name} at {time}' every day at Fajr.
+  Future<void> _scheduleFajr() async {
+    final time = _fajrTime;
+    if (time == null) return;
+    final parts = time.split(':');
+    final now = DateTime.now();
+    var when = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+    await ReminderService.schedule(
+      _fajrId,
+      'Fajr at $time',
+      _city,
+      when,
+      repeat: DateTimeComponents.time, // same time every day
+    );
+  }
+
+  /// The AppBar alarm button: Fajr reminder on <-> off.
+  Future<void> _toggleFajr() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final turnOn = !_fajrOn;
+    if (turnOn) {
+      // Assignment 8 HW2 — never fail silently when notifications are off.
+      if (!await ReminderService.isAllowed()) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Notifications are off. Turn them on in '
+              '${ReminderService.settingsPath}',
+            ),
+          ),
+        );
+        return;
+      }
+      if (_fajrTime == null) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Wait for the times to load first')),
+        );
+        return;
+      }
+      await _scheduleFajr();
+    } else {
+      await ReminderService.cancel(_fajrId);
+    }
+    if (!mounted) return;
+    setState(() => _fajrOn = turnOn);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            turnOn
+                ? 'Daily Fajr reminder on · $_fajrTime'
+                : 'Daily Fajr reminder off',
+          ),
+        ),
+      );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_fajrKey, turnOn); // remembered after a restart
   }
 
   /// Stretch — read the city saved last time (if any), then fetch its times.
   Future<PrayerTimes> _loadSavedCityThenFetch() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_cityKey);
+    final fajrOn = prefs.getBool(_fajrKey) ?? false; // Assignment 8 HW1
+    if (mounted) setState(() => _fajrOn = fajrOn);
     if (saved != null && PrayerService.cities.contains(saved) && mounted) {
       setState(() => _city = saved);
     }
@@ -97,6 +180,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: const Text('Prayer times'),
         actions: [
+          // Assignment 8 HW1 — daily Fajr reminder on/off
+          IconButton(
+            icon: Icon(_fajrOn ? Icons.alarm_on : Icons.alarm_add),
+            tooltip: 'Daily Fajr reminder',
+            onPressed: _toggleFajr,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),

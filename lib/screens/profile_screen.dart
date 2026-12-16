@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart'; // Week 10 Step 20
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -21,9 +22,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Week 9 Step 5 — double-tap the avatar to cycle its ring colour
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+  // Assignment 8 HW3 — why the photo vanishes after a restart: _photo is
+  // only a field of this State object in RAM, and nothing writes it to
+  // storage, so when the app closes the State (and the photo) is gone.
   // Week 10 — the photo picked from the camera or gallery. Not saved yet:
   // it is gone after a restart (Week 11 stores it).
   File? _photo;
+  // Week 10 Step 20 — a controller we own from initState to dispose
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
 
   @override
   void initState() {
@@ -31,6 +38,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
+    _video.initialize().then((_) {
+      if (!mounted) return; // left the screen before it loaded
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
 
   @override
@@ -38,6 +55,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    _video.dispose();
     super.dispose();
   }
 
@@ -216,6 +234,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(fontSize: 12, color: Colors.grey),
               ),
             ],
+            // Week 10 Step 20 — campus video, tap to pause / resume
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...', textAlign: TextAlign.center),
+            ),
           ],
         ),
       ),

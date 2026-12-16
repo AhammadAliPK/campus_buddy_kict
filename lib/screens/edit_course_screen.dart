@@ -62,6 +62,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
       instructor: instructor.isEmpty ? null : instructor,
       isFavorite: old.isFavorite, // keep the star
       enrolled: old.enrolled, // keep the tick
+      reminderOn: old.reminderOn, // keep the bell
     );
     Navigator.pop(context, edited); // hand the edited course back
   }

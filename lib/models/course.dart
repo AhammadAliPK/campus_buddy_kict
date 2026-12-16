@@ -14,6 +14,7 @@ class Course {
   final String? instructor; // Week 4 homework 2: the ? means "may be missing"
   final bool isFavorite; // true when the user stars this course
   final bool enrolled; // true when the user enrolls in it
+  final bool reminderOn; // Week 10 Step 12 — is the bell on?
 
   // time and venue must always be given; instructor may be left out
   const Course(
@@ -27,6 +28,7 @@ class Course {
     this.instructor,
     this.isFavorite = false,
     this.enrolled = false,
+    this.reminderOn = false, // Week 10 — default off, old calls still compile
   });
 
   // ['Tuesday', 'Thursday'] -> 'Tue/Thu', used in the row subtitle
@@ -44,6 +46,7 @@ class Course {
     String? instructor,
     bool? isFavorite,
     bool? enrolled,
+    bool? reminderOn,
   }) => Course(
     code ?? this.code,
     name ?? this.name,
@@ -55,6 +58,7 @@ class Course {
     instructor: instructor ?? this.instructor,
     isFavorite: isFavorite ?? this.isFavorite,
     enrolled: enrolled ?? this.enrolled,
+    reminderOn: reminderOn ?? this.reminderOn,
   );
 }
 

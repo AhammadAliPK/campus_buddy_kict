@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart'
+    show DateTimeComponents;
 import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
@@ -25,12 +27,104 @@ class _CoursesScreenState extends State<CoursesScreen> {
     // Our own copy, safe to change. It starts in timetable order (day, then
     // time); after that the order the user drags into sticks (Week 9 exercise).
     _courses = sortedByDay(sampleCourses);
-    _syncReminders(); // Week 10 — CSCI 4311 starts enrolled, so remind me
+    // Week 10 — reminderOn is not saved yet, so every bell starts off after
+    // a restart. Cancel any reminders left from last time so the phone
+    // matches the bells (Week 11 storage will make the bells stick).
+    for (final c in _courses) {
+      _cancelReminders(c);
+    }
   }
 
-  // Week 10 — one rule: there is a reminder for every class of every
-  // ENROLLED course. Call this after anything that changes the list.
-  void _syncReminders() => ReminderService.syncCourses(_courses);
+  /// Week 10 Step 13 + in-class exercise — weekday-correct next occurrence.
+  /// [time] may be a range like '14:00–15:20'; only the start counts.
+  /// The class on [day] at that time: today if it is still ahead,
+  /// otherwise later this week, otherwise the same day next week.
+  ///   Monday 09:00, asked Monday 08:00    -> today 09:00
+  ///   Monday 09:00, asked Monday 10:00    -> next Monday 09:00
+  ///   Thursday 14:00, asked Tuesday 16:00 -> this Thursday 14:00
+  DateTime _nextOccurrence(String day, String time) {
+    final parts = time.split(RegExp('[–-]')).first.trim().split(':');
+    final now = DateTime.now();
+    var when = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+    final weekday = dayOrder[day]!; // Monday = 1 ... Sunday = 7, like DateTime
+    // % 7 keeps it 0..6: how many days forward to reach that weekday
+    when = when.add(Duration(days: (weekday - when.weekday) % 7));
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 7));
+    return when;
+  }
+
+  /// Does [time] start with an HH:MM time? ('TBA' does not.)
+  bool _hasTime(String time) => RegExp(r'^\s*\d{1,2}:\d{2}').hasMatch(time);
+
+  /// One weekly reminder per class day, 15 minutes before class.
+  /// (The lab schedules a single one-off; repeating weekly means the bell
+  /// keeps working after the first class.)
+  Future<void> _scheduleReminders(Course c) async {
+    if (!_hasTime(c.time)) return;
+    for (final day in c.days) {
+      final when = _nextOccurrence(
+        day,
+        c.time,
+      ).subtract(const Duration(minutes: 15));
+      await ReminderService.schedule(
+        ReminderService.idFor(c.code, dayOrder[day]!), // stable id per class
+        c.code,
+        '${c.name} starts in 15 minutes · ${c.venue}',
+        when,
+        repeat: DateTimeComponents.dayOfWeekAndTime, // every week
+        payload: 'courses',
+      );
+    }
+  }
+
+  /// Cancels every weekday's id, so a day removed in Edit is cleared too.
+  Future<void> _cancelReminders(Course c) async {
+    for (var weekday = 1; weekday <= 7; weekday++) {
+      await ReminderService.cancel(ReminderService.idFor(c.code, weekday));
+    }
+  }
+
+  /// Week 10 Step 15 — the bell. Reminder on? Cancel it.
+  /// Otherwise schedule it 15 minutes before each class.
+  Future<void> _toggleReminder(int index) async {
+    final course = _courses[index];
+    final messenger = ScaffoldMessenger.of(context);
+    if (course.reminderOn) {
+      await _cancelReminders(course);
+    } else {
+      // Assignment 8 HW2 — never fail silently when notifications are off.
+      if (!await ReminderService.isAllowed()) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'Notifications are off. Turn them on in '
+                '${ReminderService.settingsPath}',
+              ),
+            ),
+          );
+        return;
+      }
+      if (!_hasTime(course.time)) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('${course.code} has no class time yet')),
+        );
+        return;
+      }
+      await _scheduleReminders(course);
+    }
+    if (!mounted) return;
+    setState(
+      () => _courses[index] = course.copyWith(reminderOn: !course.reminderOn),
+    );
+  }
 
   void _toggleFavorite(int index) {
     setState(() {
@@ -41,27 +135,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
   }
 
   // Week 10 — the enrolment toggle is back: tap the round icon on a row.
-  // Enrolling turns that course's class reminders on; unenrolling, off.
   void _toggleEnrolled(int index) {
     setState(() {
       _courses[index] = _courses[index].copyWith(
         enrolled: !_courses[index].enrolled,
       );
     });
-    _syncReminders();
-    final c = _courses[index];
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            c.enrolled
-                ? '${c.code} enrolled · reminder '
-                      '${ReminderService.minutesBefore} min before each class'
-                : '${c.code} unenrolled · reminders off',
-          ),
-        ),
-      );
   }
 
   Future<void> _addCourse() async {
@@ -72,7 +151,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
     if (course == null) return; // the user cancelled, so do nothing
     setState(() => _courses.add(course));
-    _syncReminders();
   }
 
   // Week 6 exercise: this one works, because _courses lives in this State
@@ -307,7 +385,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         onDismissed: (_) {
                           final removed = _courses.removeAt(realIndex);
                           setState(() {});
-                          _syncReminders(); // removed -> its reminders go
+                          _cancelReminders(removed); // gone -> no reminders
                           // hide the old snack bar first, so the UNDO on
                           // screen always belongs to the LAST swipe
                           ScaffoldMessenger.of(context)
@@ -326,7 +404,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                         removed,
                                       ),
                                     );
-                                    _syncReminders(); // back -> reminders too
+                                    // back -> its bell's reminders come back
+                                    if (removed.reminderOn) {
+                                      _scheduleReminders(removed);
+                                    }
                                   },
                                 ),
                               ),
@@ -366,14 +447,31 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             ' · ${course.instructor ?? 'TBA'}',
                           ),
                           isThreeLine: true,
-                          trailing: IconButton(
-                            icon: Icon(
-                              course.isFavorite
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              color: course.isFavorite ? Colors.amber : null,
-                            ),
-                            onPressed: () => _toggleFavorite(realIndex),
+                          // Week 10 Step 14 — bell + star, side by side
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(
+                                  course.reminderOn
+                                      ? Icons.notifications_active
+                                      : Icons.notifications_none,
+                                ),
+                                tooltip: 'Remind me 15 min before class',
+                                onPressed: () => _toggleReminder(realIndex),
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  course.isFavorite
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  color: course.isFavorite
+                                      ? Colors.amber
+                                      : null,
+                                ),
+                                onPressed: () => _toggleFavorite(realIndex),
+                              ),
+                            ],
                           ),
                           onTap: () async {
                             final result = await Navigator.push(
@@ -388,13 +486,18 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               setState(
                                 () => _courses.remove(course),
                               ); // removed
-                              _syncReminders();
+                              _cancelReminders(course);
                             } else if (result is Course) {
                               setState(() {
                                 final i = _courses.indexOf(course);
                                 _courses[i] = result; // edited → swap the row
                               });
-                              _syncReminders(); // the time may have changed
+                              // the time or days may have changed:
+                              // clear the old reminders, set the new ones
+                              await _cancelReminders(course);
+                              if (result.reminderOn) {
+                                _scheduleReminders(result);
+                              }
                             }
                           },
                           // Week 9 Step 6 — long-press opens a menu from the bottom
@@ -416,9 +519,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     leading: const Icon(Icons.delete),
                                     title: const Text('Remove'),
                                     onTap: () {
-                                      _courses.removeAt(realIndex);
+                                      final removed = _courses.removeAt(
+                                        realIndex,
+                                      );
                                       setState(() {});
-                                      _syncReminders();
+                                      _cancelReminders(removed);
                                       Navigator.pop(context); // close the menu
                                     },
                                   ),
