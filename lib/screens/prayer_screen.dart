@@ -1,34 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart'; // Week 10 Step 18
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
- 
+import 'package:campus_buddy_kict/services/reminder_service.dart'; // Week 10 HW1
+
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
- 
+
   @override
   State<PrayerScreen> createState() => _PrayerScreenState();
 }
- 
+
 class _PrayerScreenState extends State<PrayerScreen> {
   static const _cityKey = 'prayer_city'; // Homework 3: the saved key
- 
+
   final _service = PrayerService();
   final _prefs = SharedPreferencesAsync(); // Homework 3
+  // Week 10 Homework 1: daily Fajr reminder, on/off, remembered
+  static const _fajrKey = 'fajr_reminder';
+  static const _fajrId = 1001;
+  bool _fajrOn = false;
   String _city = PrayerService.cities.first; // Homework 1: remembered choice
   late Future<PrayerTimes> _future;
- 
+
   // Week 9 Homework 1: the pinned row, and the date it was pinned on
   // ("for today": a new date from the API = nothing pinned).
   String? _pinned;
   String? _pinnedDate;
- 
+
   @override
   void initState() {
     super.initState();
     _future = _loadSavedCityThenFetch(); // still in a FIELD
+    _prefs.getBool(_fajrKey).then((on) {
+      if (on == true && mounted) setState(() => _fajrOn = true);
+    });
   }
- 
+
   /// Homework 3: read the saved city first, then fetch that city.
   /// initState cannot await, so this whole thing is the Future.
   Future<PrayerTimes> _loadSavedCityThenFetch() async {
@@ -38,11 +47,26 @@ class _PrayerScreenState extends State<PrayerScreen> {
     }
     return _service.fetchTimes(_city);
   }
- 
-  void _reload() => setState(() {
-    _future = _service.fetchTimes(_city);
-  });
- 
+
+  // Week 10 Step 18: ONE player, kept in the State (not made in build)
+  final _player = AudioPlayer();
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _service.fetchTimes(_city);
+    });
+    // Week 10 Step 18: chime once, when the fresh times have arrived
+    _future.then((_) {
+      if (mounted) _player.play(AssetSource('sounds/bell.mp3'));
+    }, onError: (_) {}); // failed load = no chime
+  }
+
   /// Homework 1 + 3: new choice -> remember it, save it, fetch it.
   void _pickCity(String? city) {
     if (city == null || city == _city) return;
@@ -52,7 +76,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     });
     _prefs.setString(_cityKey, city);
   }
- 
+
   /// Homework 1: swipe right pins a row; swiping the pinned row unpins it.
   void _togglePin(String name, String date) {
     setState(() {
@@ -64,9 +88,44 @@ class _PrayerScreenState extends State<PrayerScreen> {
       }
     });
   }
- 
+
+  /// Week 10 Homework 1: toggle "Fajr at 05:42" every day.
+  Future<void> _toggleFajr() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (_fajrOn) {
+      await ReminderService.cancel(_fajrId);
+      if (!mounted) return;
+      setState(() => _fajrOn = false);
+      _prefs.setBool(_fajrKey, false);
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Daily Fajr reminder off')));
+      return;
+    }
+    final PrayerTimes times;
+    try {
+      times = await _future;
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Load the prayer times first, then try again')));
+      return;
+    }
+    final parts = times.fajr.split(':');
+    await ReminderService.scheduleDaily(
+      _fajrId,
+      'Fajr at ${times.fajr}', // '{name} at {time}'
+      'Time for Fajr · $_city',
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+    if (!mounted) return;
+    setState(() => _fajrOn = true);
+    _prefs.setBool(_fajrKey, true);
+    messenger.showSnackBar(SnackBar(
+        content: Text('Daily Fajr reminder on · every day at ${times.fajr}')));
+  }
+
   // ---------- Step 7 + 8 helpers ----------
- 
+
   /// "05:42" -> minutes since midnight (342). null if it isn't a time ("—").
   int? _toMinutes(String time) {
     final parts = time.split(':');
@@ -76,7 +135,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     if (h == null || m == null) return null;
     return h * 60 + m;
   }
- 
+
   List<(String, String, IconData)> _rowsFor(PrayerTimes times) => [
     ('Imsak', times.imsak, Icons.bedtime), // Homework 2
     ('Fajr', times.fajr, Icons.nightlight),
@@ -87,7 +146,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     ('Maghrib', times.maghrib, Icons.brightness_3),
     ('Isha', times.isha, Icons.dark_mode),
   ];
- 
+
   /// Step 7: index of the first row still ahead of "now", or -1 after Isha.
   int _nextIndex(List<(String, String, IconData)> rows) {
     final now = DateTime.now();
@@ -98,7 +157,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     }
     return -1;
   }
- 
+
   /// Step 8 (bonus): "Asr in 2h 15m".
   String _countdown(PrayerTimes times) {
     final rows = _rowsFor(times);
@@ -110,7 +169,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     final m = diff % 60;
     return '${rows[i].$1} in ${h > 0 ? '${h}h ' : ''}${m}m';
   }
- 
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -135,6 +194,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ],
         ),
         actions: [
+          // Week 10 Homework 1: daily Fajr reminder on/off
+          IconButton(
+            icon: Icon(_fajrOn ? Icons.alarm_on : Icons.alarm_off),
+            tooltip: 'Daily Fajr reminder',
+            onPressed: _toggleFajr,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
@@ -309,4 +374,3 @@ class _PrayerScreenState extends State<PrayerScreen> {
     );
   }
 }
- 

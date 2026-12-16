@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
+import 'package:campus_buddy_kict/screens/links_screen.dart'; // Week 7 Step 7
 import 'package:campus_buddy_kict/screens/prayer_screen.dart'; // Week 8 Step 5
+import 'package:share_plus/share_plus.dart'; // Week 7 Step 9
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -36,6 +36,7 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
+          // Week 7 Step 9: share from Home, same line as the links page
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'Share Campus Buddy KICT',
@@ -72,9 +73,9 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.link),
               title: const Text('Campus links'),
-              subtitle: const Text('Websites, map, call, email, share'),
+              subtitle: const Text('Websites, map, call, email, share'), // Week 7
               trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
+              onTap: () async { // Week 7 Step 7
                 await Navigator.push<bool>(
                   context,
                   MaterialPageRoute(builder: (_) => const LinksScreen()),

@@ -1,21 +1,24 @@
+import 'dart:io'; // Week 10 HW3: File
 import 'package:flutter/material.dart';
- 
+import 'package:image_picker/image_picker.dart'; // Week 10 HW3
+import 'package:video_player/video_player.dart'; // Week 10 Step 20
+
 const _defaultNickname = 'Guest Student';
 const _defaultBio = 'Kuliyyah of ICT · Year 4 · Mobile App Development.';
 const _defaultMatric = '2310077';
- 
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
- 
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
- 
+
 class _ProfileScreenState extends State<ProfileScreen> {
   String _nickname = 'Zulharizi';
   String _bio = _defaultBio;
   String _matric = _defaultMatric;
- 
+
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
@@ -23,23 +26,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Week 9 Step 5: double-tap the avatar cycles the ring colour
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
- 
+  // Week 10 Step 20: a video controller you own from initState to dispose
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
+  // Week 10 Homework 3: the photo you just took (null = use assets/me.jpg).
+  // Why it vanishes after a restart: _photo lives only in this State's
+  // memory and the picture sits in a temporary cache folder, so nothing is
+  // saved permanently; a restart builds a fresh State with _photo = null.
+  File? _photo;
+
+  Future<void> _takePhoto() async {
+    final photo = await ImagePicker().pickImage(source: ImageSource.camera);
+    if (photo == null) return; // camera closed without a photo
+    setState(() => _photo = File(photo.path));
+  }
+
   @override
   void initState() {
     super.initState();
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    // Week 10 Step 20
+    _video = VideoPlayerController.networkUrl(Uri.parse(
+      'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+    ));
+    _video.initialize().then((_) {
+      if (!mounted) return;
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
- 
+
   @override
   void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    _video.dispose(); // Week 10 Step 20
     super.dispose();
   }
- 
+
   void _toggleEdit() {
     setState(() {
       if (_editing) {
@@ -55,7 +82,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _editing = !_editing;
     });
   }
- 
+
   // Section D exercise: put everything back to the original values
   void _reset() {
     setState(() {
@@ -67,7 +94,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _matricCtrl.text = _matric;
     });
   }
- 
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -95,10 +122,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: CircleAvatar(
                 radius: 52,
                 backgroundColor: _ringColors[_ringIndex], // the ring
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 48,
-                  backgroundImage: AssetImage('assets/me.jpg'),
+                  // Week 10 HW3: camera photo if you took one
+                  backgroundImage: _photo != null
+                      ? FileImage(_photo!)
+                      : const AssetImage('assets/me.jpg'),
                 ),
+              ),
+            ),
+            // Week 10 Homework 3: take a real profile photo
+            Center(
+              child: TextButton.icon(
+                onPressed: _takePhoto,
+                icon: const Icon(Icons.photo_camera),
+                label: const Text('Take photo'),
               ),
             ),
             const SizedBox(height: 12),
@@ -158,10 +196,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.grey, fontSize: 12),
               ),
             ],
+            // Week 10 Step 20: the campus video, tap to pause / resume
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...'),
+            ),
           ],
         ),
       ),
     );
   }
 }
- 

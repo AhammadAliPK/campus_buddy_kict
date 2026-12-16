@@ -11,6 +11,7 @@ class Course {
   final String? instructor; // may be missing
   final bool isFavorite; // true when the user stars this course
   final bool enrolled; // true when the user enrolls in it
+  final bool reminderOn; // Week 10 Step 12: bell on or off
 
   const Course(
     this.code,
@@ -23,6 +24,7 @@ class Course {
     this.instructor,
     this.isFavorite = false,
     this.enrolled = false,
+    this.reminderOn = false, // Week 10 Step 12
   });
 
   // A Course can't change, so "change" it = make a copy with differences.
@@ -37,6 +39,7 @@ class Course {
     String? instructor,
     bool? isFavorite,
     bool? enrolled,
+    bool? reminderOn, // Week 10 Step 12
   }) =>
       Course(
         code ?? this.code,
@@ -49,5 +52,6 @@ class Course {
         instructor: instructor ?? this.instructor,
         isFavorite: isFavorite ?? this.isFavorite,
         enrolled: enrolled ?? this.enrolled,
+        reminderOn: reminderOn ?? this.reminderOn, // Week 10 Step 12
       );
 }

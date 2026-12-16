@@ -4,10 +4,11 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
- 
+import 'package:campus_buddy_kict/services/reminder_service.dart'; // Week 10 Step 15
+
 // Day filter from Week 4, picked by tapping the day chips.
 const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
- 
+
 const _dayOrder = {
   'Monday': 1,
   'Tuesday': 2,
@@ -17,7 +18,7 @@ const _dayOrder = {
   'Saturday': 6,
   'Sunday': 7,
 };
- 
+
 // Works for 'Monday' and for 'Tuesday/Thursday' (uses the first day found).
 int _dayRank(String day) {
   var rank = 8;
@@ -26,27 +27,27 @@ int _dayRank(String day) {
   });
   return rank;
 }
- 
+
 // Week 4 homework 1: 'Tuesday/Thursday' -> 'Tue/Thu', '09:00–10:30' -> '09:00'.
 String _shortDay(String day) =>
     day.split('/').map((d) => d.length > 3 ? d.substring(0, 3) : d).join('/');
- 
+
 String _startTime(String time) =>
     time.split(RegExp(r'\s*[–-]\s*')).first.trim();
- 
+
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
- 
+
   @override
   State<CoursesScreen> createState() => _CoursesScreenState();
 }
- 
+
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
   bool _favOnly = false; // Homework 3: "favourites only" chip
   String? _filterDay; // null = all days
   late List<Course> _courses;
- 
+
   @override
   void initState() {
     super.initState();
@@ -55,25 +56,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
     // If build() kept sorting, every drag would snap back to day order.
     _courses.sort((a, b) => _dayRank(a.day).compareTo(_dayRank(b.day)));
   }
- 
+
   // The list on screen is a filtered view, so find the course in _courses
   // instead of trusting the row number.
   int _indexOf(Course course) => _courses.indexOf(course);
- 
+
   void _toggleFavorite(Course course) {
     final i = _indexOf(course);
     setState(() {
       _courses[i] = _courses[i].copyWith(isFavorite: !_courses[i].isFavorite);
     });
   }
- 
+
   void _toggleEnrolled(Course course) {
     final i = _indexOf(course);
     setState(() {
       _courses[i] = _courses[i].copyWith(enrolled: !_courses[i].enrolled);
     });
   }
- 
+
   Future<void> _addCourse() async {
     final course = await showDialog<Course>(
       context: context,
@@ -88,7 +89,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
     setState(() => _courses.insert(at == -1 ? _courses.length : at, course));
   }
- 
+
   // Step 5 + Homework 2: tap a row -> detail page -> it may answer.
   // Capture the course (not the row number) before await, because the list
   // on screen is filtered and sorted.
@@ -106,7 +107,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }
     // null = back button = nothing changes
   }
- 
+
   // Exercise: this button works here because this State owns _courses.
   Future<void> _clearFavourites() async {
     final yes = await Navigator.push<bool>(
@@ -120,7 +121,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       _courses = _courses.map((c) => c.copyWith(isFavorite: false)).toList();
     });
   }
- 
+
   // Week 9 Step 2 + 4: swipe finished -> remove the course, offer UNDO.
   // The list on screen is filtered and sorted, so the row number is NOT the
   // position in _courses: find the course itself, like _toggleFavorite does.
@@ -144,7 +145,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       ),
     );
   }
- 
+
   // Week 9 Step 3: ask first, but only for an enrolled course.
   Future<bool> _confirmSwipe(Course course) async {
     if (!course.enrolled) {
@@ -169,7 +170,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         ) ??
         false; // dialog closed by tapping outside -> treat as "Keep"
   }
- 
+
   // Exercise: drag-to-reorder. onReorderItem's newIndex is already adjusted
   // for the removal (no "if (newIndex > oldIndex) newIndex--;" needed).
   // The indexes are positions in [shown] (the filtered list on screen), so
@@ -185,7 +186,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       }
     });
   }
- 
+
   // Week 9 Step 6: long-press a row -> menu slides up from the bottom.
   void _showCourseMenu(Course course) {
     showModalBottomSheet(
@@ -216,7 +217,92 @@ class _CoursesScreenState extends State<CoursesScreen> {
       ),
     );
   }
- 
+
+  // Week 10 Exercise: weekday-correct next class.
+  // Works for 'Monday' and for 'Tuesday/Thursday' (picks the sooner day).
+  // Same day + still ahead -> today; otherwise later in the week (max 7 days).
+  //
+  // Test examples:
+  // 1. 'Monday' 09:00, asked Monday 08:00    -> today (Monday) 09:00
+  // 2. 'Monday' 09:00, asked Monday 10:00    -> next Monday 09:00 (+7 days)
+  // 3. 'Friday' 11:30, asked Tuesday 20:00   -> this Friday 11:30 (+3 days)
+  // 4. 'Tuesday/Thursday' 15:30, asked Wednesday 12:00 -> Thursday 15:30
+  DateTime _nextOccurrence(String day, String time, {DateTime? now}) {
+    const weekdays = {
+      'Monday': DateTime.monday,
+      'Tuesday': DateTime.tuesday,
+      'Wednesday': DateTime.wednesday,
+      'Thursday': DateTime.thursday,
+      'Friday': DateTime.friday,
+      'Saturday': DateTime.saturday,
+      'Sunday': DateTime.sunday,
+    };
+    final parts = _startTime(time).split(':');
+    final hour = int.parse(parts[0]);
+    final minute = int.parse(parts[1]);
+    now ??= DateTime.now();
+
+    DateTime? best;
+    weekdays.forEach((name, weekday) {
+      if (!day.contains(name)) return;
+      final daysAhead = (weekday - now!.weekday + 7) % 7; // 0 = today
+      var when = DateTime(
+          now.year, now.month, now.day + daysAhead, hour, minute);
+      // today but already started -> same day next week
+      if (!when.isAfter(now)) {
+        when = DateTime(
+            now.year, now.month, now.day + daysAhead + 7, hour, minute);
+      }
+      if (best == null || when.isBefore(best!)) best = when;
+    });
+
+    // No day name found (e.g. empty): fall back to today / tomorrow
+    if (best == null) {
+      var when = DateTime(now.year, now.month, now.day, hour, minute);
+      if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+      return when;
+    }
+    return best!;
+  }
+
+  // Week 10 Step 15: bell on -> schedule 15 min before class; bell off -> cancel
+  Future<void> _toggleReminder(Course course) async {
+    // Homework 2: notifications switched off -> say how to fix it,
+    // never fail silently
+    if (!course.reminderOn && !await ReminderService.areEnabled()) {
+      if (!mounted) return;
+      final isIos = Theme.of(context).platform == TargetPlatform.iOS;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 6),
+          content: Text(isIos
+              ? 'Notifications are off. Turn them on: Settings -> '
+                  'Notifications -> Campus Buddy KICT'
+              : 'Notifications are off. Turn them on: Settings -> Apps -> '
+                  'Campus Buddy KICT -> Notifications'),
+        ),
+      );
+      return; // bell stays off
+    }
+    if (course.reminderOn) {
+      await ReminderService.cancel(course.code.hashCode);
+    } else {
+      final when = _nextOccurrence(course.day, course.time)
+          .subtract(const Duration(minutes: 15));
+      await ReminderService.schedule(
+        course.code.hashCode, // stable id per course
+        course.code,
+        '${course.name} starts in 15 minutes',
+        when,
+      );
+    }
+    final i = _indexOf(course); // the list on screen is filtered + sorted
+    if (i == -1) return;
+    setState(() =>
+        _courses[i] = _courses[i].copyWith(reminderOn: !course.reminderOn));
+  }
+
   @override
   Widget build(BuildContext context) {
     int totalCh = 0;
@@ -226,14 +312,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
     final enrolledCh = _courses
         .where((c) => c.enrolled)
         .fold<int>(0, (sum, c) => sum + c.creditHours);
- 
+
     // Day filter + favourites filter, all on _courses. No sort here any more
     // (Exercise): the order on screen is YOUR order, so dragging sticks.
     final shown = _courses
         .where((c) => _filterDay == null || c.day.contains(_filterDay!))
         .where((c) => !_favOnly || c.isFavorite)
         .toList();
- 
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Courses'),
@@ -431,6 +517,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              // Week 10 Step 14: the bell, grey when off
+                              IconButton(
+                                icon: Icon(course.reminderOn
+                                    ? Icons.notifications_active
+                                    : Icons.notifications_none),
+                                tooltip: 'Remind me 15 min before',
+                                onPressed: () => _toggleReminder(course),
+                              ),
                               IconButton(
                                 icon: Icon(
                                   course.isFavorite
@@ -464,4 +558,3 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 }
- 
