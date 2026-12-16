@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
-import 'package:campus_buddy_kict/screens/placeholder_screen.dart'; // ← add at top
+import 'package:campus_buddy_kict/screens/notes_screen.dart'; // Week 11
 import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class ShellScreen extends StatefulWidget {
@@ -46,7 +46,7 @@ class _ShellScreenState extends State<ShellScreen> {
           HomeScreen(),
           CoursesScreen(),
           ProfileScreen(),
-          PlaceholderScreen(title: 'Notes', arrivesWeek: 11), // ← NEW (4th)
+          NotesScreen(), // Week 11 — the placeholder is gone
         ],
       ),
       bottomNavigationBar: NavigationBar(
