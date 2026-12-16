@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -21,6 +22,8 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 
   void _reload() => setState(() {
         _future = _service.fetchKlTimes();
+        final player = AudioPlayer();
+        player.play(AssetSource('sounds/bell.mp3'));
       });
 
   int _nextPrayerIndex(List<(String, String, IconData)> rows) {
