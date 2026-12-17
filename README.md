@@ -1,6 +1,6 @@
 # Campus Buddy KICT
 
-The CSCI 4311 Mobile Application Development app, built through Weeks 4–9 of
+The CSCI 4311 Mobile Application Development app, built through Weeks 4–11 of
 the lab. Package name: `campus_buddy_kict` (the folder is still
 `learning_steps`).
 
@@ -25,8 +25,9 @@ Flutter 3.47.6 / Dart 3.13.5 matches the version used in class.
 | About (named route `/about`) | `lib/screens/about_screen.dart` |
 | Campus links + offline map | `lib/screens/links_screen.dart` |
 | Prayer times | `lib/screens/prayer_screen.dart` |
-| Models | `lib/models/course.dart`, `lib/models/prayer_times.dart` |
-| Services | `lib/services/link_opener.dart`, `lib/services/prayer_service.dart` |
+| Notes (Week 10 SQLite CRUD/search) | `lib/screens/notes_screen.dart`, `lib/screens/note_editor_screen.dart` |
+| Models | `lib/models/course.dart`, `lib/models/note.dart`, `lib/models/prayer_times.dart` |
+| Services | `lib/services/link_opener.dart`, `lib/services/notes_db.dart`, `lib/services/prayer_service.dart` |
 | Starting data | `lib/data/courses.dart` |
 
 Written answers for the lab exercises and homework are in
@@ -48,6 +49,9 @@ Written answers for the lab exercises and homework are in
 - **Week 9** – pull-to-refresh, swipe-to-delete with undo and enrolled
   confirmation, avatar double-tap ring, long-press menu, reorder mode,
   pinch-zoom offline map, pin prayer rows.
+- **Week 10** – SQLite notes (`sqflite`) with add/edit form, required title
+  validation, newest-first list, swipe-delete with UNDO, search, refresh, and
+  loading/error/empty states.
 
 ## Tests
 

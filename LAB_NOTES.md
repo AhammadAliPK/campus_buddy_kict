@@ -1,11 +1,7 @@
-# CSCI 4311 — Lab notes (Weeks 4–9)
+# CSCI 4311 — Lab notes (Weeks 4–10)
 
 These are the written answers and homework notes for the Campus Buddy KICT
 labs. The app itself is described in `README.md`.
-
-> The project folder is not a git repository, so the `git add` / `git commit`
-> checkpoints at the end of each lab were not run. Everything else is
-> implemented.
 
 ---
 
@@ -204,10 +200,53 @@ Record the real observations during the lab session and attach them here.
 
 ---
 
+## Week 10 — SQLite Notes
+
+**Done**
+
+- `sqflite` and `path` added for the on-device database;
+  `sqflite_common_ffi` added as a dev dependency so database tests run on the
+  desktop test runner.
+- `lib/models/note.dart` — `Note` model (`id`, `title`, `body`, `updatedAt`)
+  with `fromRow` / `toRow` mapping and `copyWith`.
+- `lib/services/notes_db.dart` — small `NotesStore` contract plus the
+  `NotesDb` singleton. One shared open future prevents two simultaneous opens,
+  and a failed open is cleared so Retry can try again. Schema:
+
+  ```sql
+  CREATE TABLE notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )
+  ```
+
+  `listAll` returns newest first (`updated_at DESC, id DESC`); `insert`,
+  `update`, `delete` are parameterised; `search` matches title or body with
+  `LIKE`, escaping `%`, `_` and `\` so they are treated as literal characters.
+- `lib/screens/note_editor_screen.dart` — add/edit form with a required title
+  validator, multiline body, save errors shown in a SnackBar, and `true`
+  popped back after a successful save.
+- `lib/screens/notes_screen.dart` — replaced the Week 6 placeholder with:
+  loading/error/empty states, note cards, add FAB, tap-to-edit, swipe-delete
+  with UNDO (the note is re-inserted with its original id), search with clear
+  button, refresh button and pull-to-refresh.
+
+### Testing notes
+
+- `NotesDb.forTesting(factory, path)` opens an isolated in-memory database, so
+  `test/notes_test.dart` tests real SQLite CRUD, ordering, case-insensitive
+  search and literal `%` handling through `sqflite_common_ffi`.
+- Widget tests inject `FakeNotesStore` to cover empty state, title validation,
+  add/edit, swipe-delete with UNDO, search/clear and load-error retry.
+
+---
+
 ## Verification performed
 
-- `flutter analyze` — see the build log.
-- `flutter test` — widget tests for the course list/grid and unit tests for
-  `PrayerTimes.fromJson`.
+- `flutter analyze` — no issues.
+- `flutter test` — all tests pass (courses, shell, prayer parsing, notes model,
+  SQLite CRUD/search and notes UI).
 - Manual device-only checks still to confirm on your emulator/phone: browser,
   dialer, mail, share sheet, real network-off error path, and the map app.
