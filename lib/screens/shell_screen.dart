@@ -2,9 +2,22 @@ import 'package:flutter/cupertino.dart';
 import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
+import 'package:campus_buddy_kict/screens/notes_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
-class ShellScreen extends StatelessWidget {
+class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
+
+  @override
+  State<ShellScreen> createState() => _ShellScreenState();
+}
+
+class _ShellScreenState extends State<ShellScreen> {
+  @override
+  void initState() {
+    super.initState();
+    ReminderService.init(); // Week 10 — permission prompt + timezone setup
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +36,11 @@ class ShellScreen extends StatelessWidget {
             icon: Icon(CupertinoIcons.person),
             label: 'Profile',
           ),
+          BottomNavigationBarItem(
+            // Week 11 — Notes tab
+            icon: Icon(CupertinoIcons.doc_text),
+            label: 'Notes',
+          ),
         ],
       ),
       tabBuilder: (context, index) {
@@ -32,8 +50,10 @@ class ShellScreen extends StatelessWidget {
           case 1:
             return const CoursesScreen();
           case 2:
-          default:
             return const ProfileScreen();
+          case 3:
+          default:
+            return const NotesScreen();
         }
       },
     );

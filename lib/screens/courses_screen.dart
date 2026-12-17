@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -56,7 +57,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
 
     if (removed == true) {
-      setState(() => courses.removeAt(index));
+      final course = courses.removeAt(index);
+      cancelReminderOf(course);
+      setState(() {});
     }
   }
 
@@ -90,6 +93,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
   /// Step 4 — remove + UNDO snack bar
   void removeWithUndo(int index) {
     final removed = courses.removeAt(index); // remember WHAT you removed
+    cancelReminderOf(removed); // Week 10 — a removed course must not ring
     setState(() {});
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -101,10 +105,68 @@ class _CoursesScreenState extends State<CoursesScreen> {
           onPressed: () => setState(() {
             // put it back at the same place (or at the end if the list shrank)
             final at = index > courses.length ? courses.length : index;
-            courses.insert(at, removed);
+            courses.insert(at, removed.copyWith(reminderOn: false));
           }),
         ),
       ));
+  }
+
+  // ---------- Week 10: class reminders ----------
+
+  void cancelReminderOf(Course course) {
+    if (course.reminderOn) ReminderService.cancel(course.code.hashCode);
+  }
+
+  static const _weekdays = {
+    'Monday': DateTime.monday,
+    'Tuesday': DateTime.tuesday,
+    'Wednesday': DateTime.wednesday,
+    'Thursday': DateTime.thursday,
+    'Friday': DateTime.friday,
+    'Saturday': DateTime.saturday,
+    'Sunday': DateTime.sunday,
+  };
+
+  /// Next real date+time this class happens (in-class exercise: weekday-correct).
+  /// Examples:
+  ///   Monday 09:00, asked Monday 08:00    -> today 09:00
+  ///   Monday 09:00, asked Monday 10:00    -> next Monday 09:00 (+7 days)
+  ///   Friday 08:00, asked Wednesday 12:00 -> this Friday 08:00 (+2 days)
+  DateTime nextOccurrence(String day, String time) {
+    final parts = time.split(':');
+    final now = DateTime.now();
+    final target = _weekdays[day] ?? now.weekday; // unknown day -> today
+    final daysAhead = (target - now.weekday + 7) % 7;
+    var when = DateTime(now.year, now.month, now.day + daysAhead,
+        int.parse(parts[0]), int.parse(parts[1]));
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 7));
+    return when;
+  }
+
+  Future<void> toggleReminder(int index) async {
+    final course = courses[index];
+    if (course.reminderOn) {
+      await ReminderService.cancel(course.code.hashCode);
+    } else {
+      if (course.time.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('${course.code} has no class time set')));
+        return;
+      }
+      final when = nextOccurrence(course.day, course.time)
+          .subtract(const Duration(minutes: 15));
+      await ReminderService.schedule(
+        course.code.hashCode, // stable id per course
+        course.code,
+        '${course.name} starts in 15 minutes',
+        when,
+      );
+    }
+    // the list may have changed while we awaited — find the course again
+    final i = courses.indexWhere((c) => c.code == course.code);
+    if (i < 0 || !mounted) return;
+    setState(() =>
+        courses[i] = courses[i].copyWith(reminderOn: !course.reminderOn));
   }
 
   /// Step 6 — long-press menu that slides up from the bottom
@@ -347,7 +409,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
-                                              '${course.name} • ${course.day}',
+                                              '${course.name} • ${course.day}'
+                                              '${course.time.isEmpty ? '' : ' ${course.time}'}',
                                               style: const TextStyle(
                                                 color:
                                                     CupertinoColors.systemGrey,
@@ -355,6 +418,19 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                               ),
                                             ),
                                           ],
+                                        ),
+                                      ),
+                                      // Week 10 — reminder bell
+                                      CupertinoButton(
+                                        padding: EdgeInsets.zero,
+                                        onPressed: () => toggleReminder(index),
+                                        child: Icon(
+                                          course.reminderOn
+                                              ? CupertinoIcons.bell_fill
+                                              : CupertinoIcons.bell,
+                                          color: course.reminderOn
+                                              ? CupertinoColors.activeOrange
+                                              : CupertinoColors.systemGrey,
                                         ),
                                       ),
                                       CupertinoButton(

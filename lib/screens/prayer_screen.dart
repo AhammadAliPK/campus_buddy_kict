@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -15,6 +16,7 @@ class PrayerScreen extends StatefulWidget {
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   late Future<PrayerTimes> _future;
+  final _player = AudioPlayer(); // Week 10 — lives in the State, not build()
 
   @override
   void initState() {
@@ -22,8 +24,18 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchKlTimes(); // in a FIELD — never inside build
   }
 
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
   void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
+        // Week 10 — chime once, only when fresh data has just arrived
+        _future = _service.fetchKlTimes().then((times) {
+          if (mounted) _player.play(AssetSource('sounds/bell.wav'));
+          return times;
+        });
       });
 
   // ---------- helpers ----------
