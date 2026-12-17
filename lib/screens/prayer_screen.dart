@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
@@ -11,16 +12,30 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final _player = AudioPlayer(); // Week 10: one player, kept in the State
   late Future<PrayerTimes> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchKlTimes(); // in a FIELD, not inside build
+    _future = _load(); // in a FIELD, not inside build
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  // Week 10 Step 18: fetch, and chime once when fresh data arrives
+  Future<PrayerTimes> _load() async {
+    final times = await _service.fetchKlTimes();
+    _player.play(AssetSource('sounds/bell.mp3'));
+    return times;
   }
 
   void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
+        _future = _load();
       });
 
   // Week 8 Step 7: "13:11" -> minutes since midnight (791)
@@ -92,8 +107,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 '${rows[nextIndex].$1} in ${diff ~/ 60}h ${diff % 60}m';
           }
 
-          // Week 9 Step 1: pull down to refresh. The header moved INSIDE the
-          // ListView, so the whole screen can be dragged.
+          // Week 9 Step 1: pull down to refresh
           return RefreshIndicator(
             onRefresh: () async {
               _reload(); // fetch again — same as the refresh button

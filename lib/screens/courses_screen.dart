@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -161,6 +162,42 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
+  // Week 10 Step 13: next time this class starts (ignores the day for now)
+  DateTime _nextOccurrence(String day, String time) {
+    final parts = time.split(':');
+    final now = DateTime.now();
+    var when = DateTime(now.year, now.month, now.day, int.parse(parts[0]),
+        int.parse(parts[1]));
+    // crude: if that time already passed today -> tomorrow
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+    return when;
+  }
+
+  // Week 10 Step 15: bell on -> schedule 15 min before class; bell off -> cancel
+  Future<void> _toggleReminder(Course course) async {
+    if (course.time.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${course.code} has no class time set yet')));
+      return;
+    }
+    if (course.reminderOn) {
+      await ReminderService.cancel(course.code.hashCode);
+    } else {
+      final when = _nextOccurrence(course.day, course.time)
+          .subtract(const Duration(minutes: 15));
+      await ReminderService.schedule(
+        course.code.hashCode, // stable id per course
+        course.code,
+        '${course.name} starts in 15 minutes',
+        when,
+      );
+    }
+    final i = _courses.indexOf(course);
+    if (i == -1) return;
+    setState(() =>
+        _courses[i] = course.copyWith(reminderOn: !course.reminderOn));
+  }
+
   @override
   Widget build(BuildContext context) {
     int totalCh = 0;
@@ -311,15 +348,28 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               ),
                               title: Text(course.code),
                               subtitle: Text('${course.name} · ${course.day}'),
-                              trailing: IconButton(
-                                icon: Icon(
-                                  course.isFavorite
-                                      ? Icons.star
-                                      : Icons.star_border,
-                                  color:
-                                      course.isFavorite ? Colors.amber : null,
-                                ),
-                                onPressed: () => _toggleFavorite(course),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  // Week 10: the reminder bell
+                                  IconButton(
+                                    icon: Icon(course.reminderOn
+                                        ? Icons.notifications_active
+                                        : Icons.notifications_none),
+                                    onPressed: () => _toggleReminder(course),
+                                  ),
+                                  IconButton(
+                                    icon: Icon(
+                                      course.isFavorite
+                                          ? Icons.star
+                                          : Icons.star_border,
+                                      color: course.isFavorite
+                                          ? Colors.amber
+                                          : null,
+                                    ),
+                                    onPressed: () => _toggleFavorite(course),
+                                  ),
+                                ],
                               ),
                               onTap: () => _openDetail(course),
                               onLongPress: () => _showRowMenu(course),
