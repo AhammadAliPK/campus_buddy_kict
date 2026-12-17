@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart'; // Week 10 TEMP
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -16,6 +17,22 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
+          // ===== Week 10 TEMP test button — DELETE after Checkpoint 2 =====
+          IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            tooltip: 'Test notifications',
+            onPressed: () {
+              ReminderService.showNow(
+                  'Campus Buddy KICT', 'Notifications are working!');
+              ReminderService.schedule(
+                999,
+                'Scheduled test',
+                'If you see this 1 minute after tapping, it works',
+                DateTime.now().add(const Duration(minutes: 1)),
+              );
+            },
+          ),
+          // ===== end of TEMP =====
           // Week 6 — About page (named route)
           IconButton(
             icon: const Icon(Icons.info_outline),
@@ -33,14 +50,14 @@ class HomeScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // ---- Week 8: Prayer times, now working ----
+          // ---- Week 8: Prayer times ----
           Card(
             child: ListTile(
               leading: const Icon(Icons.access_time),
               title: const Text('Prayer times'),
-              subtitle: const Text('Today in Kuala Lumpur'), // ← NEW
+              subtitle: const Text('Today in Kuala Lumpur'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () async {                                // ← NEW
+              onTap: () async {
                 await Navigator.push<bool>(
                   context,
                   MaterialPageRoute(builder: (_) => const PrayerScreen()),
@@ -78,4 +95,4 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
-}
+} 

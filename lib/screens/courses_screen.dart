@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart'; // Week 10
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -136,6 +137,64 @@ class _CoursesScreenState extends State<CoursesScreen> {
         ),
       ),
     );
+  }
+
+  // ---------- Week 10 ----------
+
+  /// Small helper: show a short message at the bottom of this tab.
+  void showMessage(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(text),
+      ));
+  }
+
+  /// Step 13 — the next time this class happens (crude: ignores the day).
+  DateTime _nextOccurrence(String day, String time) {
+    final parts = time.split(':');
+    final now = DateTime.now();
+    var when = DateTime(now.year, now.month, now.day,
+        int.parse(parts[0]), int.parse(parts[1]));
+    // crude: if that time already passed today -> tomorrow
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+    return when;
+  }
+
+  /// Step 15 — bell tapped: cancel if on, otherwise schedule 15 min before.
+  Future<void> toggleReminder(int index) async {
+    final course = courses[index];
+
+    if (course.time.isEmpty) {
+      showMessage('${course.code} has no class time yet (set it in data/courses.dart)');
+      return;
+    }
+
+    if (course.reminderOn) {
+      await ReminderService.cancel(course.code.hashCode);
+      showMessage('${course.code}: reminder cancelled');
+    } else {
+      final when = _nextOccurrence(course.day, course.time)
+          .subtract(const Duration(minutes: 15));
+      if (!when.isAfter(DateTime.now())) {
+        showMessage('${course.code} starts in under 15 minutes — no reminder');
+        return;
+      }
+      await ReminderService.schedule(
+        course.code.hashCode, // stable id per course
+        course.code,
+        '${course.name} starts in 15 minutes',
+        when,
+      );
+      final hh = when.hour.toString().padLeft(2, '0');
+      final mm = when.minute.toString().padLeft(2, '0');
+      showMessage('${course.code}: reminder set for $hh:$mm');
+    }
+
+    if (!mounted) return;
+    setState(() => courses[index] =
+        courses[index].copyWith(reminderOn: !course.reminderOn));
   }
 
   // ---------- the screen ----------
@@ -347,7 +406,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
-                                              '${course.name} • ${course.day}',
+                                              course.time.isEmpty
+                                                  ? '${course.name} • ${course.day}'
+                                                  : '${course.name} • ${course.day} ${course.time}',
                                               style: const TextStyle(
                                                 color:
                                                     CupertinoColors.systemGrey,
@@ -355,6 +416,19 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                               ),
                                             ),
                                           ],
+                                        ),
+                                      ),
+                                      // Week 10 — the bell (Step 14 + 15)
+                                      CupertinoButton(
+                                        padding: EdgeInsets.zero,
+                                        onPressed: () => toggleReminder(index),
+                                        child: Icon(
+                                          course.reminderOn
+                                              ? Icons.notifications_active
+                                              : Icons.notifications_none,
+                                          color: course.reminderOn
+                                              ? CupertinoColors.activeOrange
+                                              : CupertinoColors.systemGrey,
                                         ),
                                       ),
                                       CupertinoButton(

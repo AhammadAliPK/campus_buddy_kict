@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart'; // Week 10
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -11,6 +12,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Week 9 — double-tap the photo to change its ring colour
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+
+  // Week 10 — a video controller this screen owns
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _video = VideoPlayerController.networkUrl(Uri.parse(
+      'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+    ));
+    _video.initialize().then((_) {
+      if (!mounted) return;
+      setState(() => _videoReady = true);
+      _video.setLooping(true);
+      _video.play();
+    });
+  }
+
+  @override
+  void dispose() {
+    _video.dispose(); // Week 10 — release it
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +141,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _buildInfoRow(label: 'University', value: 'IIUM'),
                   ],
                 ),
+              ),
+            ),
+
+            // Week 10 — campus video: tap to pause / resume
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: GestureDetector(
+                onTap: () => setState(() {
+                  _video.value.isPlaying ? _video.pause() : _video.play();
+                }),
+                child: _videoReady
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: AspectRatio(
+                          aspectRatio: _video.value.aspectRatio,
+                          child: VideoPlayer(_video),
+                        ),
+                      )
+                    : const Text('Loading video...'),
               ),
             ),
             const SizedBox(height: 24),

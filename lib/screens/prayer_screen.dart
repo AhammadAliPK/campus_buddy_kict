@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart'; // Week 10
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -14,6 +15,7 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final _player = AudioPlayer(); // Week 10 — kept in the State
   late Future<PrayerTimes> _future;
 
   @override
@@ -22,8 +24,18 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchKlTimes(); // in a FIELD — never inside build
   }
 
+  @override
+  void dispose() {
+    _player.dispose(); // Week 10
+    super.dispose();
+  }
+
   void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
+        // Week 10 — chime only when fresh data has really arrived
+        _future = _service.fetchKlTimes().then((times) {
+          _player.play(AssetSource('sounds/bell.mp3'));
+          return times;
+        });
       });
 
   // ---------- helpers ----------
@@ -151,17 +163,16 @@ class _PrayerScreenState extends State<PrayerScreen> {
           final next = _nextIndex(rows);
           return RefreshIndicator(
             onRefresh: () async {
-              _reload(); // fetch again — same as the ⟳ button
+              _reload();
               try {
-                await _future; // spinner stays until data/error is back
+                await _future;
               } catch (e) {
-                debugPrint('Refresh failed: $e'); // error screen shows it
+                debugPrint('Refresh failed: $e');
               }
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                // header is now INSIDE the ListView (no Column / Expanded)
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text('${times.gregorianDate} · Malaysia method',
