@@ -1,4 +1,4 @@
-# CSCI 4311 — Lab notes (Weeks 4–10)
+# CSCI 4311 — Lab notes (Weeks 4–11)
 
 These are the written answers and homework notes for the Campus Buddy KICT
 labs. The app itself is described in `README.md`.
@@ -243,10 +243,81 @@ Record the real observations during the lab session and attach them here.
 
 ---
 
+## Week 11 — Recurring Class Reminders
+
+**Done**
+
+- `flutter_local_notifications` and `timezone` added; Android and iOS
+  notification setup wired.
+- `lib/models/course.dart` — added `reminderOn` (default `false`), preserved by
+  `copyWith`.
+- `lib/services/reminder_schedule.dart` — pure scheduling helpers:
+  - `parseCourseStartTime` parses `09:00–10:30`, `9:05 - 10:30` or `09:00`
+    and rejects missing/malformed ranges or an end at/before the start.
+  - `parseCourseWeekday` maps day names case-insensitively to
+    `DateTime.monday`…`DateTime.sunday`.
+  - `reminderOccurrenceFor` computes the next occurrence 15 minutes before
+    class start (`defaultReminderLeadTime`). If today's reminder time is
+    already past, it rolls to next week; a class still in the future but
+    within 15 minutes sets `startsSoon` so the UI explains that the reminder
+    is scheduled for next week.
+  - Occurrences are timezone-free UTC wall-clock markers; `ReminderService`
+    copies their fields into `Asia/Kuala_Lumpur` time so scheduling does not
+    depend on the host timezone.
+  - `reminderNotificationId` uses FNV-1a on the normalized course code to
+    produce a stable positive 31-bit notification id, avoiding
+    `String.hashCode`'s cross-run instability.
+- `lib/services/reminder_service.dart` — `ReminderScheduler` abstraction and
+  `ReminderService` singleton. Initializes the plugin and timezone database
+  lazily with permission prompts disabled at init; requests Android 13+
+  notification permission (and iOS/macOS permission) only when the user
+  enables a reminder. Schedules a weekly `zonedSchedule` with
+  `DateTimeComponents.dayOfWeekAndTime` using an inexact allow-while-idle
+  alarm, and supports cancellation by id.
+- `lib/services/reminder_preferences.dart` — `ReminderPreferences` abstraction
+  backed by `SharedPreferences`, storing the sorted set of enabled course codes.
+- `lib/screens/courses_screen.dart` — bell toggle in each course row with a
+  busy spinner while scheduling/cancelling; enable flow checks valid start time
+  before asking permission, handles denial/scheduling failures with SnackBars,
+  persists enabled codes (warning if persistence fails), and restores enabled
+  reminders at startup while cancelling and dropping stale codes for removed
+  or invalid courses. Editing a course with a reminder cancels the old id and
+  reschedules (or turns the reminder off if the new time is invalid); removing
+  a course cancels and persists, and UNDO restores and reschedules. Tests can
+  inject fake scheduler/preferences/clock.
+- Android setup:
+  - `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED` permissions plus the
+    plugin's scheduled-notification and boot receivers in
+    `AndroidManifest.xml`.
+  - Core library desugaring (`desugar_jdk_libs:2.1.4`), `multiDexEnabled`,
+    and `compileSdk = 37` in `android/app/build.gradle.kts`.
+  - AGP upgraded to `9.1.1` with built-in Kotlin
+    (`android.builtInKotlin=true`); `org.jetbrains.kotlin.android` `2.3.21`
+    is declared `apply false` in `settings.gradle.kts` so Flutter's plugin
+    version check sees a supported KGP while AGP 9 supplies Kotlin itself.
+- iOS setup: `AppDelegate.swift` imports `UserNotifications` and sets
+  `UNUserNotificationCenter.current().delegate` so foreground notifications
+  are shown.
+
+### Testing notes
+
+- `test/reminder_schedule_test.dart` unit-tests time/day parsing, the
+  15-minute lead time, rolling to next week, the `startsSoon` boundary,
+  cross-midnight reminders, invalid input handling and stable notification ids.
+- `test/courses_reminder_test.dart` injects `FakeReminderScheduler`,
+  `FakeReminderPreferences` and a fixed clock to cover enable/disable,
+  permission denial, invalid start times, restored reminders, stale-code
+  startup cleanup, remove/UNDO cancel-and-reschedule, edit rescheduling,
+  scheduling failures and preference save/load failures.
+
+---
+
 ## Verification performed
 
 - `flutter analyze` — no issues.
 - `flutter test` — all tests pass (courses, shell, prayer parsing, notes model,
-  SQLite CRUD/search and notes UI).
+  SQLite CRUD/search, notes UI, reminder scheduling and reminder UI).
+- `flutter build apk --debug` — succeeds.
 - Manual device-only checks still to confirm on your emulator/phone: browser,
-  dialer, mail, share sheet, real network-off error path, and the map app.
+  dialer, mail, share sheet, real network-off error path, the map app, and
+  real delivered notifications (including after a device reboot).
