@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart'; // Week 10
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -14,6 +15,7 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final _player = AudioPlayer(); // Week 10 — kept in the State
   late Future<PrayerTimes> _future;
 
   @override
@@ -22,11 +24,21 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchKlTimes(); // in a FIELD — never inside build
   }
 
+  @override
+  void dispose() {
+    _player.dispose(); // Week 10
+    super.dispose();
+  }
+
   void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
+        // Week 10 — chime only when fresh data has really arrived
+        _future = _service.fetchKlTimes().then((times) {
+          _player.play(AssetSource('sounds/bell.mp3'));
+          return times;
+        });
       });
 
-  // ---------- helpers (Step 7 & 8) ----------
+  // ---------- helpers ----------
 
   List<PrayerRow> _rowsFor(PrayerTimes t) => [
         ('Fajr', t.fajr, Icons.nightlight),
@@ -37,7 +49,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
         ('Isha', t.isha, Icons.dark_mode),
       ];
 
-  /// 'HH:MM' -> minutes since midnight. null if it isn't a time (e.g. '—').
   int? _toMinutes(String hhmm) {
     final parts = hhmm.split(':');
     if (parts.length != 2) return null;
@@ -52,24 +63,22 @@ class _PrayerScreenState extends State<PrayerScreen> {
     return now.hour * 60 + now.minute;
   }
 
-  /// First row still ahead of now. After Isha -> 0 (tomorrow's Fajr).
   int _nextIndex(List<PrayerRow> rows) {
     final now = _nowMinutes();
     for (var i = 0; i < rows.length; i++) {
       final m = _toMinutes(rows[i].$2);
       if (m != null && m > now) return i;
     }
-    return 0;
+    return 0; // after Isha -> tomorrow's Fajr
   }
 
-  /// "Asr in 2h 15m"
   String _countdownText(PrayerTimes t) {
     final rows = _rowsFor(t);
     final next = _nextIndex(rows);
     final target = _toMinutes(rows[next].$2);
     if (target == null) return '';
     var diff = target - _nowMinutes();
-    if (diff <= 0) diff += 24 * 60; // tomorrow's Fajr
+    if (diff <= 0) diff += 24 * 60;
     return '${rows[next].$1} in ${diff ~/ 60}h ${diff % 60}m';
   }
 
@@ -122,12 +131,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
         ],
       ),
       body: FutureBuilder<PrayerTimes>(
-        // ===== BUG 1 experiment =====
-        future: _future, // CORRECT: the request was made once, in initState
-        // future: _service.fetchKlTimes(), // BUG: new request on EVERY rebuild
-        // To try the bug: put // in front of the CORRECT line,
-        // and remove the // from the BUG line.
-        // ============================
+        future: _future,
         builder: (context, snapshot) {
           // 1. still waiting
           if (snapshot.connectionState != ConnectionState.done) {
@@ -153,26 +157,31 @@ class _PrayerScreenState extends State<PrayerScreen> {
               ),
             );
           }
-          // 3. success
+          // 3. success — Week 9: pull down to refresh
           final times = snapshot.data!;
           final rows = _rowsFor(times);
           final next = _nextIndex(rows);
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text('${times.gregorianDate} · Malaysia method',
-                    style: Theme.of(context).textTheme.titleMedium),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (var i = 0; i < rows.length; i++)
-                      _prayerTile(context, rows[i], isNext: i == next),
-                  ],
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              try {
+                await _future;
+              } catch (e) {
+                debugPrint('Refresh failed: $e');
+              }
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text('${times.gregorianDate} · Malaysia method',
+                      style: Theme.of(context).textTheme.titleMedium),
                 ),
-              ),
-            ],
+                for (var i = 0; i < rows.length; i++)
+                  _prayerTile(context, rows[i], isNext: i == next),
+              ],
+            ),
           );
         },
       ),

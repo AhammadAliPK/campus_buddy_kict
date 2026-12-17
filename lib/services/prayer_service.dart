@@ -7,21 +7,12 @@ class PrayerService {
   static const _baseUrl = 'https://api.aladhan.com/v1';
 
   Future<PrayerTimes> fetchKlTimes() async {
-    debugPrint('>>> Fetching prayer times...'); // shows each request in the terminal
+    debugPrint('>>> Fetching prayer times...');
 
-    // ===== BUG 2 experiment =====
-    // CORRECT (with timeout):
     final response = await http
         .get(Uri.parse('$_baseUrl/timingsByCity'
             '?city=Kuala%20Lumpur&country=Malaysia&method=8'))
         .timeout(const Duration(seconds: 10));
-
-    // BUG (no timeout) — to try it: put // in front of the 4 CORRECT lines above,
-    // and remove the // from the 3 lines below.
-    // final response = await http
-    //     .get(Uri.parse('$_baseUrl/timingsByCity'
-    //         '?city=Kuala%20Lumpur&country=Malaysia&method=8'));
-    // ============================
 
     if (response.statusCode != 200) {
       throw Exception('API error: ${response.statusCode}');
