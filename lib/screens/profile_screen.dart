@@ -1,6 +1,7 @@
 // Muhammad Naqib bin Rosli · 2310795
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -36,6 +37,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
+    _loadProfile(); // Week 11: read the saved profile
 
     _video = VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
@@ -44,6 +46,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       setState(() => _videoReady = true);
       _video.play();
+    });
+  }
+
+  // Week 11: load nickname + bio from SQLite (first run: nothing saved yet)
+  Future<void> _loadProfile() async {
+    final row = await NotesDb.instance.loadProfile();
+    if (row == null || !mounted) return;
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
     });
   }
 
@@ -56,6 +70,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _toggleEdit() {
+    final wasEditing = _editing;
     setState(() {
       if (_editing) {
         final nick = _nicknameCtrl.text.trim();
@@ -65,6 +80,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
       _editing = !_editing;
     });
+    // Week 11: the Week 3 "save" moment now also writes to the database
+    if (wasEditing) {
+      NotesDb.instance.saveProfile(
+        nickname: _nickname,
+        bio: _bio,
+        matric: _matric,
+      );
+    }
   }
 
   void _reset() {
@@ -157,7 +180,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black54),
               ),
             ],
-            // Week 10: tap the video to pause / resume
             const SizedBox(height: 12),
             GestureDetector(
               onTap: () => setState(() {

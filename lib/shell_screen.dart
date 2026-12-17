@@ -19,7 +19,7 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   void initState() {
     super.initState();
-    ReminderService.init(); // Week 10: permission + timezone, once
+    ReminderService.init(); // Week 10
   }
 
   @override
@@ -30,7 +30,7 @@ class _ShellScreenState extends State<ShellScreen> {
         children: const [
           HomeScreen(),
           CoursesScreen(),
-          NotesScreen(),
+          NotesScreen(), // Week 11: real SQLite notes
           ProfileScreen(),
         ],
       ),
@@ -47,8 +47,8 @@ class _ShellScreenState extends State<ShellScreen> {
               selectedIcon: Icon(Icons.list),
               label: 'Courses'),
           NavigationDestination(
-              icon: Icon(Icons.note_outlined),
-              selectedIcon: Icon(Icons.note),
+              icon: Icon(Icons.sticky_note_2_outlined),
+              selectedIcon: Icon(Icons.sticky_note_2),
               label: 'Notes'),
           NavigationDestination(
               icon: Icon(Icons.person_outline),
