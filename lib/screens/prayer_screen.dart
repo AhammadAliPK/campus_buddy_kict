@@ -159,32 +159,31 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ('Isha', times.isha, Icons.dark_mode),
           ];
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  '${times.gregorianDate} · Malaysia method',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium,
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  children: [
-                    for (var index = 0; index < rows.length; index++)
-                      _prayerRow(
-                        rows[index].$1,
-                        rows[index].$2,
-                        rows[index].$3,
-                        index == nextPrayerIndex,
-                      ),
-                  ],
-                ),
-              ),
-            ],
+                for (var index = 0; index < rows.length; index++)
+                  _prayerRow(
+                    rows[index].$1,
+                    rows[index].$2,
+                    rows[index].$3,
+                    index == nextPrayerIndex,
+                  ),
+              ],
+            ),
           );
         },
       ),
