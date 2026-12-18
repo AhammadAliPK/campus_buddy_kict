@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+
 import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
 import 'package:campus_buddy_kict/screens/notes_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -15,42 +17,61 @@ class _ShellScreenState extends State<ShellScreen> {
   int _tab = 0;
 
   @override
+  void initState() {
+    super.initState();
+
+    // Week 10: initialise notifications.
+    ReminderService.init().catchError((Object error) {
+      debugPrint('Could not start reminders: $error');
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body:IndexedStack(
+      body: IndexedStack(
         index: _tab,
-        children: const [
-          HomeScreen(),
-          CoursesScreen(),
-          ProfileScreen(),
-          NotesScreen(),
+
+        children: [
+          const HomeScreen(),
+          const CoursesScreen(),
+          ProfileScreen(active: _tab == 2),
+          const NotesScreen(),
         ],
       ),
+
       bottomNavigationBar: NavigationBar(
-       selectedIndex: _tab,
-       onDestinationSelected: (i) => setState(() => _tab = i),
-       destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
-          label: 'Home'
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.list_outlined),
-          selectedIcon: Icon(Icons.list),
-          label: 'Courses'
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.person_outlined),
-          selectedIcon: Icon(Icons.person),
-          label: 'Profile'
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.note_outlined),
-          selectedIcon: Icon(Icons.note),
-          label: 'Notes',
-        ),
-       ],
+        selectedIndex: _tab,
+
+        onDestinationSelected: (i) {
+          setState(() => _tab = i);
+        },
+
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Home',
+          ),
+
+          NavigationDestination(
+            icon: Icon(Icons.list_outlined),
+            selectedIcon: Icon(Icons.list),
+            label: 'Courses',
+          ),
+
+          NavigationDestination(
+            icon: Icon(Icons.person_outlined),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profile',
+          ),
+
+          NavigationDestination(
+            icon: Icon(Icons.note_outlined),
+            selectedIcon: Icon(Icons.note),
+            label: 'Notes',
+          ),
+        ],
       ),
     );
   }

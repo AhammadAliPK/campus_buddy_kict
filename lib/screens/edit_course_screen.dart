@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/models/course.dart';
+import '../models/course.dart';
+import '../services/reminder_times.dart';
 
 class EditCourseScreen extends StatefulWidget {
   const EditCourseScreen({
@@ -14,38 +15,52 @@ class EditCourseScreen extends StatefulWidget {
 }
 
 class _EditCourseScreenState extends State<EditCourseScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _form = GlobalKey<FormState>();
 
-  late String _code;
-  late String _name;
-  late int _creditHours;
-  late String _day;
+  late Course _course;
 
   @override
   void initState() {
     super.initState();
-
-    _code = widget.course.code;
-    _name = widget.course.name;
-    _creditHours = widget.course.creditHours;
-    _day = widget.course.day;
+    _course = widget.course;
   }
 
-  void _saveCourse() {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+  void _save() {
+    if (!_form.currentState!.validate()) return;
 
-    _formKey.currentState!.save();
+    _form.currentState!.save();
 
-    final updatedCourse = widget.course.copyWith(
-      code: _code,
-      name: _name,
-      creditHours: _creditHours,
-      day: _day,
+    Navigator.pop(context, _course);
+  }
+
+  Widget _field(
+    String label,
+    String value,
+    ValueChanged<String> save, {
+    String? hint,
+    String? Function(String)? validate,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextFormField(
+        initialValue: value,
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: hint,
+          border: const OutlineInputBorder(),
+        ),
+        validator: (input) {
+          final text = input?.trim() ?? '';
+
+          if (text.isEmpty) {
+            return 'This field is required';
+          }
+
+          return validate?.call(text);
+        },
+        onSaved: (input) => save(input!.trim()),
+      ),
     );
-
-    Navigator.pop(context, updatedCourse);
   }
 
   @override
@@ -54,93 +69,88 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
       appBar: AppBar(
         title: const Text('Edit Course'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
+      body: Form(
+        key: _form,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextFormField(
-                initialValue: _code,
-                decoration: const InputDecoration(
-                  labelText: 'Course Code',
-                  border: OutlineInputBorder(),
+              _field(
+                'Course Code',
+                _course.code,
+                (v) => _course = _course.copyWith(
+                  code: v.toUpperCase(),
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter a course code';
-                  }
-                  return null;
-                },
-                onSaved: (value) => _code = value!.trim(),
               ),
 
-              const SizedBox(height: 16),
-
-              TextFormField(
-                initialValue: _name,
-                decoration: const InputDecoration(
-                  labelText: 'Course Name',
-                  border: OutlineInputBorder(),
+              _field(
+                'Course Name',
+                _course.name,
+                (v) => _course = _course.copyWith(
+                  name: v,
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter a course name';
-                  }
-                  return null;
-                },
-                onSaved: (value) => _name = value!.trim(),
               ),
 
-              const SizedBox(height: 16),
-
-              TextFormField(
-                initialValue: _creditHours.toString(),
-                decoration: const InputDecoration(
-                  labelText: 'Credit Hours',
-                  border: OutlineInputBorder(),
+              _field(
+                'Credit Hours',
+                '${_course.creditHours}',
+                (v) => _course = _course.copyWith(
+                  creditHours: int.parse(v),
                 ),
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  final credits = int.tryParse(value?.trim() ?? '');
-
-                  if (credits == null || credits <= 0) {
-                    return 'Please enter valid credit hours';
-                  }
-                  return null;
-                },
-                onSaved: (value) {
-                  _creditHours = int.parse(value!.trim());
+                validate: (v) {
+                  return (int.tryParse(v) ?? 0) > 0
+                      ? null
+                      : 'Enter a positive whole number';
                 },
               ),
 
-              const SizedBox(height: 16),
-
-              TextFormField(
-                initialValue: _day,
-                decoration: const InputDecoration(
-                  labelText: 'Day',
-                  border: OutlineInputBorder(),
+              _field(
+                'Day',
+                _course.day,
+                (v) => _course = _course.copyWith(
+                  day: v,
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter a day';
-                  }
-                  return null;
+                hint: 'Monday or Tuesday & Thursday',
+                validate: (v) {
+                  final days = v.toLowerCase().split(
+                    RegExp(r'&|,|\band\b'),
+                  );
+
+                  return days.every(
+                    (d) => ReminderTimes.weekdays.containsKey(
+                      d.trim(),
+                    ),
+                  )
+                      ? null
+                      : 'Enter full weekday names';
                 },
-                onSaved: (value) => _day = value!.trim(),
               ),
 
-              const SizedBox(height: 24),
-
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _saveCourse,
-                  icon: const Icon(Icons.save),
-                  label: const Text('Save Changes'),
+              // Week 10: editable class time.
+              _field(
+                'Class time',
+                _course.time,
+                (v) => _course = _course.copyWith(
+                  time: v,
                 ),
+                hint: '14:00 or 14:00 - 15:20',
+                validate: (v) {
+                  if (v == 'TBA') return null;
+
+                  try {
+                    ReminderTimes.startTime(v);
+                    return null;
+                  } on FormatException catch (e) {
+                    return e.message;
+                  }
+                },
+              ),
+
+              FilledButton.icon(
+                onPressed: _save,
+                icon: const Icon(Icons.save),
+                label: const Text('Save Changes'),
               ),
             ],
           ),

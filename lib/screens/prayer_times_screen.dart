@@ -1,195 +1,330 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:campus_buddy_kict/models/prayer_times.dart';
-import 'package:campus_buddy_kict/services/prayer_service.dart';
+
+import '../models/prayer_times.dart';
+import '../services/prayer_service.dart';
+import '../services/reminder_service.dart';
 
 class PrayerTimesScreen extends StatefulWidget {
   const PrayerTimesScreen({super.key});
 
   @override
-  State<PrayerTimesScreen> createState() => _PrayerTimesScreenState();
+  State<PrayerTimesScreen> createState() =>
+      _PrayerTimesScreenState();
 }
 
 class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
-  static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
+  static const _cities = [
+    'Kuala Lumpur',
+    'Kuantan',
+    'Johor Bahru',
+  ];
 
   static const _cityKey = 'prayer_times_city';
 
-  static const _prayerNames = {'Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'};
-
   static const _pinKey = 'prayer_times_daily_pin';
-  String? _pinnedName;
-  String? _pinnedDay;
+
+  static const _prayers = {
+    'Fajr',
+    'Dhuhr',
+    'Asr',
+    'Maghrib',
+    'Isha',
+  };
+
+  final _prefs = SharedPreferencesAsync();
 
   final _service = PrayerService();
-  final _preferences = SharedPreferencesAsync();
 
-  String _selectedCity = 'Kuala Lumpur';
-  bool _restoringCity = true;
-  bool _savingCity = false;
+  // Week 10: audio player.
+  final _player = AudioPlayer();
 
-  bool _keepRowsWhileLoading = false;
-  late Future<PrayerTimes> _future;
-  Timer? _clockTimer;
+  String _city = _cities.first;
+
+  String? _pin;
+
+  bool _fajrOn = false;
+  bool _busy = true;
+
+  PrayerTimes? _times;
+
+  String? _error;
+
+  Timer? _clock;
 
   @override
   void initState() {
     super.initState();
 
-    _future = _restoreCityAndFetchTimes();
+    _restore();
 
-    // Update the countdown without making another API request.
-    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) {
-        setState(() {});
-      }
-    });
+    // Update the prayer countdown every 30 seconds.
+    _clock = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) {
+        if (mounted) {
+          setState(() {});
+        }
+      },
+    );
   }
 
   @override
   void dispose() {
-    _clockTimer?.cancel();
+    _clock?.cancel();
+    _player.dispose();
+
     super.dispose();
   }
 
-  Future<PrayerTimes> _restoreCityAndFetchTimes() async {
-    var city = 'Kuala Lumpur';
-    String? savedPin;
+  void _message(String text) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+        ),
+      );
+  }
+
+  // Restore the saved city, pinned prayer and reminder.
+  Future<void> _restore() async {
+    try {
+      final city = await _prefs.getString(_cityKey);
+
+      if (city != null && _cities.contains(city)) {
+        _city = city;
+      }
+
+      _pin = await _prefs.getString(_pinKey);
+    } catch (e) {
+      debugPrint('Could not restore city or pin: $e');
+    }
 
     try {
-      final savedCity = await _preferences.getString(_cityKey);
+      final ids = await ReminderService.pendingIds();
 
-      if (savedCity != null && _cities.contains(savedCity)) {
-        city = savedCity;
-      }
-      savedPin = await _preferences.getString(_pinKey);
-    } catch (error) {
-      debugPrint('Could not restore the saved city: $error');
+      _fajrOn = ids.contains(ReminderService.fajrId);
+    } catch (e) {
+      _message('Could not read the Fajr reminder.');
     }
 
     if (mounted) {
-      setState(() {
-        _selectedCity = city;
-        _restoringCity = false;
-        final parts = savedPin?.split('|');
-        if (parts != null && parts.length == 2) {
-          _pinnedDay = parts.first;
-          _pinnedName = parts.last;
-        }
-      });
+      await _load();
     }
+  }
 
-    return _service.fetchTimes(city: city);
+  Future<void> _load({bool chime = false}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+
+    try {
+      final times = await _service.fetchTimes(
+        city: _city,
+      );
+
+      if (!mounted) return;
+
+      setState(() => _times = times);
+
+      // Assignment 8: update the daily Fajr notification
+      // whenever fresh prayer times are received.
+      if (_fajrOn) {
+        try {
+          if (await ReminderService.allowed()) {
+            await ReminderService.scheduleFajr(
+              times.fajr,
+            );
+          } else {
+            _message(ReminderService.settingsMessage);
+          }
+        } catch (e) {
+          _message(
+            'Could not update the previous Fajr reminder.',
+          );
+        }
+      }
+
+      // Week 10: play the chime after a successful refresh.
+      if (chime && mounted) {
+        try {
+          await _player.stop();
+
+          if (mounted) {
+            await _player.play(
+              AssetSource('sounds/bell.mp3'),
+            );
+          }
+        } catch (e) {
+          _message(
+            'Times refreshed, but the chime could not play.',
+          );
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      _error = e is TimeoutException
+          ? 'The request timed out.'
+          : e is FormatException
+              ? 'Unexpected response from the server.'
+              : 'Could not load times for $_city. '
+                  'Check your connection.';
+
+      _times = null;
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  // Week 9: pull down to refresh.
+  Future<void> _reload() async {
+    if (!_busy) {
+      await _load(chime: true);
+    }
   }
 
   Future<void> _changeCity(String? city) async {
-    if (city == null ||
-        city == _selectedCity ||
-        _restoringCity ||
-        _savingCity) {
+    if (city == null || city == _city || _busy) {
       return;
     }
 
     setState(() {
-      _selectedCity = city;
-      _savingCity = true;
-      _keepRowsWhileLoading = false;
-      _future = _service.fetchTimes(city: city);
+      _busy = true;
+      _city = city;
+      _times = null;
+      _error = null;
     });
 
     try {
-      await _preferences.setString(_cityKey, city);
-    } catch (error) {
-      debugPrint('Could not save the selected city: $error');
+      await _prefs.setString(_cityKey, city);
+    } catch (e) {
+      _message(
+        'Could not save the city for next time.',
+      );
+    }
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('City changed, but could not save it for next time.'),
-          ),
+    if (mounted) {
+      await _load();
+    }
+  }
+
+  // Assignment 8: toggle daily Fajr reminder.
+  Future<void> _toggleFajr() async {
+    if (_busy) return;
+
+    setState(() => _busy = true);
+
+    try {
+      final allowed = await ReminderService.allowed();
+
+      if (!mounted) return;
+
+      final time = _times?.fajr;
+
+      if (_fajrOn) {
+        await ReminderService.cancel(
+          ReminderService.fajrId,
+        );
+
+        _fajrOn = false;
+
+        _message(
+          allowed
+              ? 'Daily Fajr reminder off.'
+              : ReminderService.settingsMessage,
+        );
+      } else if (!allowed) {
+        // Assignment 8: permission-denied UX.
+        _message(ReminderService.settingsMessage);
+      } else if (time == null) {
+        _message('Refresh prayer times first.');
+      } else {
+        await ReminderService.scheduleFajr(time);
+
+        _fajrOn = true;
+
+        _message(
+          'Daily reminder set for Fajr at $time.',
         );
       }
+    } catch (e) {
+      _message(
+        'Could not change the Fajr reminder. Please try again.',
+      );
     } finally {
       if (mounted) {
-        setState(() {
-          _savingCity = false;
-        });
+        setState(() => _busy = false);
       }
     }
   }
 
-  Future<void> _reload({bool keepRows = false}) async {
-    if (_restoringCity) return;
-    final request = _service.fetchTimes(city: _selectedCity);
-    setState(() {
-      _keepRowsWhileLoading = keepRows;
-      _future = request;
-    });
+  String _day(DateTime d) {
+    return '${d.year}-${d.month}-${d.day}';
+  }
+
+  // Week 9: pin a prayer for the current day.
+  Future<bool> _pinToday(String name) async {
+    final pin = '${_day(DateTime.now())}|$name';
+
+    setState(() => _pin = pin);
 
     try {
-      await request;
-    } catch (error) {
-      // FutureBuilder shows the error and Retry button for this request.
-      debugPrint('Prayer time refresh failed: $error');
-    }
-  }
-
-  DateTime? _timeToday(String value, DateTime now) {
-    final parts = value.split(':');
-
-    if (parts.length != 2) {
-      return null;
+      await _prefs.setString(_pinKey, pin);
+    } catch (e) {
+      _message('Could not save the pinned prayer.');
     }
 
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-
-    if (hour == null ||
-        minute == null ||
-        hour < 0 ||
-        hour > 23 ||
-        minute < 0 ||
-        minute > 59) {
-      return null;
-    }
-
-    return DateTime(now.year, now.month, now.day, hour, minute);
-  }
-
-  String _countdown(DateTime nextTime, DateTime now) {
-    final totalMinutes = (nextTime.difference(now).inSeconds / 60).ceil();
-    final hours = totalMinutes ~/ 60;
-    final minutes = totalMinutes % 60;
-
-    if (hours == 0) {
-      return '${minutes}m';
-    }
-
-    return '${hours}h ${minutes}m';
-  }
-
-  String _dayKey(DateTime day) => '${day.year}-${day.month}-${day.day}';
-
-  Future<bool> _pinForToday(String name) async {
-    final day = _dayKey(DateTime.now());
-    setState(() {
-      _pinnedDay = day;
-      _pinnedName = name;
-    });
-    try {
-      await _preferences.setString(_pinKey, '$day|$name');
-    } catch (error) {
-      debugPrint('Could not save the pinned row: $error');
-    }
-    // This swipe moves a row within the list, so cancel the dismissal.
     return false;
   }
 
-  Widget _buildTimes(PrayerTimes times) {
+  Widget _body() {
+    final times = _times;
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.wifi_off,
+              size: 48,
+            ),
+
+            const SizedBox(height: 12),
+
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+            ),
+
+            const SizedBox(height: 12),
+
+            FilledButton(
+              onPressed: _busy ? null : _reload,
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (times == null) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
     final now = DateTime.now();
-    final colours = Theme.of(context).colorScheme;
 
     final rows = <(String, String, IconData)>[
       ('Imsak', times.imsak, Icons.access_time),
@@ -202,124 +337,136 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       ('Isha', times.isha, Icons.dark_mode),
     ];
 
-    String? nextPrayer;
-    DateTime? nextTime;
+    String? next;
 
+    var countdown = 'All prayers for today have passed.';
+
+    // Identify the next prayer before moving the pinned row.
     for (final (name, time, _) in rows) {
-      // Only the five prayers qualify for the next-prayer highlight.
-      if (!_prayerNames.contains(name)) {
+      if (!_prayers.contains(name)) continue;
+
+      final parts = time.split(':');
+
+      if (parts.length != 2) continue;
+
+      final h = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+
+      if (h == null ||
+          m == null ||
+          h < 0 ||
+          h > 23 ||
+          m < 0 ||
+          m > 59) {
         continue;
       }
 
-      final prayerTime = _timeToday(time, now);
+      final when = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        h,
+        m,
+      );
 
-      if (prayerTime != null && prayerTime.isAfter(now)) {
-        nextPrayer = name;
-        nextTime = prayerTime;
-        break;
-      }
+      if (!when.isAfter(now)) continue;
+
+      next = name;
+
+      final minutes = (
+        when.difference(now).inMilliseconds / 60000
+      ).ceil();
+
+      final left = minutes < 60
+          ? '${minutes}m'
+          : '${minutes ~/ 60}h ${minutes % 60}m';
+
+      countdown = '$name in $left';
+
+      break;
     }
 
-    final countdownText = nextTime != null
-        ? '$nextPrayer in ${_countdown(nextTime, now)}'
-        : 'All prayers for today have passed.';
-
-    // Find the next prayer chronologically before moving the pinned row.
-    final pinned = _pinnedDay == _dayKey(now) ? _pinnedName : null;
-    final pinnedIndex = rows.indexWhere((row) => row.$1 == pinned);
-    if (pinnedIndex > 0) {
-      rows.insert(0, rows.removeAt(pinnedIndex));
+    bool pinned(String name) {
+      return _pin == '${_day(now)}|$name';
     }
+
+    final index = rows.indexWhere(
+      (r) => pinned(r.$1),
+    );
+
+    if (index > 0) {
+      rows.insert(0, rows.removeAt(index));
+    }
+
+    final colours = Theme.of(context).colorScheme;
 
     return RefreshIndicator(
-      onRefresh: () => _reload(keepRows: true),
+      onRefresh: _reload,
+
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(12),
+
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Column(
-              children: [
-                Text(
-                  countdownText,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colours.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${times.gregorianDate} · $_selectedCity',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
+          Text(
+            countdown,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: colours.primary,
+              fontWeight: FontWeight.bold,
             ),
           ),
+
+          const SizedBox(height: 6),
+
+          Text(
+            '${times.gregorianDate} · $_city',
+            textAlign: TextAlign.center,
+          ),
+
           const Divider(),
+
           for (final (name, time, icon) in rows)
             Dismissible(
               key: ValueKey(name),
+
               direction: DismissDirection.startToEnd,
+
+              confirmDismiss: (_) => _pinToday(name),
+
               background: Container(
+                color: colours.primaryContainer,
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.only(left: 24),
-                color: colours.primaryContainer,
                 child: const Icon(Icons.push_pin),
               ),
-              confirmDismiss: (_) => _pinForToday(name),
+
               child: Card(
-                color: name == nextPrayer ? colours.primaryContainer : null,
+                color: name == next
+                    ? colours.primaryContainer
+                    : null,
+
                 child: ListTile(
-                  leading: Icon(name == pinned ? Icons.push_pin : icon),
+                  leading: Icon(
+                    pinned(name) ? Icons.push_pin : icon,
+                  ),
+
                   title: Text(name),
-                  subtitle: name == nextPrayer
+
+                  subtitle: name == next
                       ? const Text('Next prayer')
                       : null,
+
                   trailing: Text(
                     time,
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge,
                   ),
                 ),
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildError(Object? error) {
-    final message = error is TimeoutException
-        ? 'The request took too long. Please try again.'
-        : error is FormatException
-        ? 'The server returned an unexpected response. Please try again.'
-        : 'Please try again. If it keeps failing, check your connection.';
-
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.wifi_off, size: 56),
-            const SizedBox(height: 12),
-            Text(
-              'Could not load times for $_selectedCity.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _reload,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -329,57 +476,64 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Prayer times'),
+
         actions: [
+          // Assignment 8: daily Fajr bell.
           IconButton(
-            onPressed: _restoringCity ? null : _reload,
-            icon: const Icon(Icons.refresh),
+            tooltip: _fajrOn
+                ? 'Cancel daily Fajr reminder'
+                : 'Set daily Fajr reminder',
+
+            icon: Icon(
+              _fajrOn
+                  ? Icons.notifications_active
+                  : Icons.notifications_none,
+            ),
+
+            onPressed: _busy ? null : _toggleFajr,
+          ),
+
+          IconButton(
             tooltip: 'Refresh prayer times',
+            icon: const Icon(Icons.refresh),
+            onPressed: _busy ? null : _reload,
           ),
         ],
       ),
+
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
+
             child: Row(
               children: [
-                const Text('City:'),
-                const SizedBox(width: 16),
+                const Text('City: '),
+
+                const SizedBox(width: 12),
+
                 Expanded(
                   child: DropdownButton<String>(
-                    value: _selectedCity,
+                    value: _city,
                     isExpanded: true,
+
                     items: [
                       for (final city in _cities)
-                        DropdownMenuItem<String>(
+                        DropdownMenuItem(
                           value: city,
                           child: Text(city),
                         ),
                     ],
-                    onChanged: _restoringCity || _savingCity
-                        ? null
-                        : _changeCity,
+
+                    onChanged: _busy ? null : _changeCity,
                   ),
                 ),
               ],
             ),
           ),
+
           Expanded(
-            child: FutureBuilder<PrayerTimes>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done &&
-                    !(_keepRowsWhileLoading && snapshot.hasData)) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                if (snapshot.hasError) {
-                  return _buildError(snapshot.error);
-                }
-
-                return _buildTimes(snapshot.data!);
-              },
-            ),
+            child: _body(),
           ),
         ],
       ),

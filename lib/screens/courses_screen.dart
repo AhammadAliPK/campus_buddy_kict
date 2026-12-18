@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/data/courses.dart';
-import 'package:campus_buddy_kict/models/course.dart';
-import 'package:campus_buddy_kict/add_course_dialog.dart';
-import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
-import 'package:campus_buddy_kict/screens/clear_favourites_screen.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+import '../add_course_dialog.dart';
+import '../data/courses.dart';
+import '../models/course.dart';
+import '../services/reminder_service.dart';
+import '../services/reminder_times.dart';
+import 'clear_favourites_screen.dart';
+import 'course_detail_screen.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -12,39 +18,214 @@ class CoursesScreen extends StatefulWidget {
   State<CoursesScreen> createState() => _CoursesScreenState();
 }
 
-class _CoursesScreenState extends State<CoursesScreen> {
-  bool _isGrid = false;
-  bool _favoritesOnly = false;
-  late List<Course> _courses;
+class _CoursesScreenState extends State<CoursesScreen>
+    with WidgetsBindingObserver {
+  final _courses = List<Course>.of(sampleCourses);
+
+  final _busy = <String>{};
+
+  bool _grid = false;
+  bool _favourites = false;
+
+  Timer? _timer;
+
+  int _index(Course c) {
+    return _courses.indexWhere((x) => x.code == c.code);
+  }
 
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses);
+
+    if (!ReminderService.supported) return;
+
+    WidgetsBinding.instance.addObserver(this);
+
+    _sync();
+
+    // Refresh bell icons when scheduled reminders expire.
+    _timer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) {
+        if (_courses.any((c) => c.reminderOn)) {
+          _sync();
+        }
+      },
+    );
   }
 
-  void _toggleFavorite(int index) {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _sync();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+
+    WidgetsBinding.instance.removeObserver(this);
+
+    super.dispose();
+  }
+
+  // Check which notifications are still scheduled.
+  Future<void> _sync() async {
+    try {
+      final ids = await ReminderService.pendingIds();
+
+      if (!mounted) return;
+
+      setState(() {
+        for (var i = 0; i < _courses.length; i++) {
+          final c = _courses[i];
+
+          if (_busy.contains(c.code)) continue;
+
+          final on = ids.contains(
+            ReminderService.courseId(c.code),
+          );
+
+          if (on != c.reminderOn) {
+            _courses[i] = c.copyWith(
+              reminderOn: on,
+            );
+          }
+        }
+      });
+    } catch (e) {
+      debugPrint('Could not read reminders: $e');
+    }
+  }
+
+  void _message(String text, [SnackBarAction? action]) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          action: action,
+        ),
+      );
+  }
+
+  // Week 10: schedule or cancel a class reminder.
+  Future<void> _bell(Course c) async {
+    if (_busy.contains(c.code)) return;
+
+    setState(() => _busy.add(c.code));
+
+    final id = ReminderService.courseId(c.code);
+
+    try {
+      final allowed = await ReminderService.allowed();
+
+      if (!mounted) return;
+
+      if (c.reminderOn) {
+        await ReminderService.cancel(id);
+
+        _message(
+          allowed
+              ? '${c.code} reminder off.'
+              : ReminderService.settingsMessage,
+        );
+      } else {
+        // Assignment 8: permission-denied handling.
+        if (!allowed) {
+          _message(ReminderService.settingsMessage);
+          return;
+        }
+
+        if (c.time == 'TBA') {
+          _message(
+            'Open this course and edit its class time first.',
+          );
+          return;
+        }
+
+        // In-class exercise: use the correct weekday.
+        final when = ReminderTimes.classReminder(
+          c.day,
+          c.time,
+          tz.TZDateTime.now(tz.local),
+        );
+
+        await ReminderService.schedule(
+          id,
+          c.code,
+          '${c.name} starts in 15 minutes',
+          when,
+        );
+
+        final stamp = when.toString().substring(0, 16);
+
+        _message(
+          '${c.code} reminder set for $stamp',
+        );
+      }
+
+      if (!mounted) return;
+
+      final i = _index(c);
+
+      if (i < 0) {
+        await ReminderService.cancel(id);
+        return;
+      }
+
+      setState(() {
+        _courses[i] = _courses[i].copyWith(
+          reminderOn: !c.reminderOn,
+        );
+      });
+    } on FormatException catch (e) {
+      _message(e.message);
+    } catch (e) {
+      _message(
+        'Could not update reminder. '
+        '${ReminderService.settingsMessage}',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _busy.remove(c.code));
+      }
+    }
+  }
+
+  void _star(Course c) {
+    final i = _index(c);
+
+    if (i < 0) return;
+
     setState(() {
-      _courses[index] = _courses[index].copyWith(
-        isFavorite: !_courses[index].isFavorite,
+      _courses[i] = _courses[i].copyWith(
+        isFavorite: !_courses[i].isFavorite,
       );
     });
   }
 
-  Future<bool> _confirmRemoval(Course course) async {
-    if (!course.enrolled) return true;
+  // Week 9: confirm removal of an enrolled course.
+  Future<bool> _confirm(Course c) async {
+    if (!c.enrolled) return true;
+
     return await showDialog<bool>(
           context: context,
-          builder: (dialogContext) => AlertDialog(
+          builder: (ctx) => AlertDialog(
             title: const Text('Remove enrolled course?'),
-            content: Text('You are enrolled in ${course.code}. Remove it?'),
+            content: Text(
+              'You are enrolled in ${c.code}. Remove it?',
+            ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
+                onPressed: () => Navigator.pop(ctx, false),
                 child: const Text('Keep'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
+                onPressed: () => Navigator.pop(ctx, true),
                 child: const Text('Remove'),
               ),
             ],
@@ -53,126 +234,395 @@ class _CoursesScreenState extends State<CoursesScreen> {
         false;
   }
 
-  void _removeWithUndo(Course course) {
-    final index = _courses.indexWhere((item) => item.code == course.code);
-    if (index < 0) return;
-    final removed = _courses[index];
-    setState(() => _courses.removeAt(index));
+  // Cancel a reminder when a course is removed or edited.
+  Future<void> _cancelOld(Course c) async {
+    if (!c.reminderOn) return;
 
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.removeCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('${removed.code} removed'),
-        action: SnackBarAction(
-          label: 'UNDO',
-          onPressed: () {
-            if (!mounted || _courses.any((item) => item.code == removed.code)) {
-              return;
-            }
-            final position = index > _courses.length ? _courses.length : index;
-            setState(() => _courses.insert(position, removed));
-          },
-        ),
+    try {
+      await ReminderService.cancel(
+        ReminderService.courseId(c.code),
+      );
+    } catch (e) {
+      _message(
+        'Could not cancel the old reminder for ${c.code}.',
+      );
+    }
+  }
+
+  // Week 9: remove a course and provide an UNDO action.
+  void _remove(Course c) {
+    final i = _index(c);
+
+    if (i < 0) return;
+
+    final old = _courses[i];
+
+    setState(() => _courses.removeAt(i));
+
+    final cancelled = _cancelOld(old);
+
+    _message(
+      '${old.code} removed',
+      SnackBarAction(
+        label: 'UNDO',
+        onPressed: () async {
+          await cancelled;
+
+          if (!mounted || _index(old) >= 0) return;
+
+          final restored = old.copyWith(
+            reminderOn: false,
+          );
+
+          setState(() {
+            _courses.insert(
+              i > _courses.length ? _courses.length : i,
+              restored,
+            );
+          });
+
+          if (old.reminderOn) {
+            await _bell(restored);
+          }
+        },
       ),
     );
   }
 
-  Future<void> _showCourseMenu(Course course) async {
+  // Week 9: long-press bottom sheet.
+  Future<void> _menu(Course c) async {
     final action = await showModalBottomSheet<String>(
       context: context,
-      builder: (sheetContext) => SafeArea(
+      builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
               leading: const Icon(Icons.star),
               title: const Text('Toggle favourite'),
-              onTap: () => Navigator.pop(sheetContext, 'favourite'),
+              onTap: () => Navigator.pop(ctx, 'star'),
             ),
             ListTile(
               leading: const Icon(Icons.delete),
               title: const Text('Remove'),
-              onTap: () => Navigator.pop(sheetContext, 'remove'),
+              onTap: () => Navigator.pop(ctx, 'remove'),
             ),
           ],
         ),
       ),
     );
-    if (!mounted || action == null) return;
 
-    final index = _courses.indexWhere((item) => item.code == course.code);
-    if (index < 0) return;
-    if (action == 'favourite') {
-      _toggleFavorite(index);
-    } else if (await _confirmRemoval(course) && mounted) {
-      _removeWithUndo(course);
+    if (!mounted) return;
+
+    if (action == 'star') {
+      _star(c);
+    }
+
+    if (action == 'remove' && await _confirm(c) && mounted) {
+      _remove(c);
     }
   }
 
-  Future<void> _addCourse() async {
+  // Open the course details and receive edited information.
+  Future<void> _details(Course c) async {
+    final result = await Navigator.push<Object?>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CourseDetailScreen(course: c),
+      ),
+    );
+
+    if (!mounted) return;
+
+    final i = _index(c);
+
+    if (i < 0) return;
+
+    if (result == true) {
+      _remove(c);
+      return;
+    }
+
+    if (result is! Course) return;
+
+    final old = _courses[i];
+
+    if (_courses.any(
+      (x) => x != old && x.code == result.code,
+    )) {
+      _message('That course code already exists.');
+      return;
+    }
+
+    final changed =
+        old.code != result.code ||
+        old.name != result.name ||
+        old.day != result.day ||
+        old.time != result.time;
+
+    final updated = result.copyWith(
+      reminderOn: old.reminderOn && !changed,
+    );
+
+    setState(() => _courses[i] = updated);
+
+    // Reschedule the reminder if the timetable changes.
+    if (changed && old.reminderOn) {
+      await _cancelOld(old);
+
+      if (mounted && _courses.contains(updated)) {
+        await _bell(updated);
+      }
+    }
+  }
+
+  Future<void> _add() async {
     final course = await showDialog<Course>(
       context: context,
-      builder: (_) =>
-          AddCourseDialog(existingCodes: _courses.map((c) => c.code).toList()),
+      builder: (_) => AddCourseDialog(
+        existingCodes: _courses.map((c) => c.code).toList(),
+      ),
     );
 
     if (!mounted || course == null) return;
 
     setState(() {
       _courses.add(course);
-      _favoritesOnly = false;
+      _favourites = false;
     });
   }
 
-  Future<void> _confirmClearFavourites() async {
-    final confirmed = await Navigator.push<bool>(
+  Future<void> _clear() async {
+    final yes = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => const ClearFavouritesScreen()),
+      MaterialPageRoute(
+        builder: (_) => const ClearFavouritesScreen(),
+      ),
     );
-    if (!mounted || confirmed != true) return;
+
+    if (!mounted || yes != true) return;
 
     setState(() {
-      for (int i = 0; i < _courses.length; i++) {
-        _courses[i] = _courses[i].copyWith(isFavorite: false);
+      for (var i = 0; i < _courses.length; i++) {
+        _courses[i] = _courses[i].copyWith(
+          isFavorite: false,
+        );
       }
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    int totalCh = 0;
-    for (final c in _courses) {
-      totalCh = totalCh + c.creditHours;
+  Widget _row(Course c, int index) {
+    final busy = _busy.contains(c.code);
+
+    return Dismissible(
+      key: ValueKey(c.code),
+
+      direction: busy
+          ? DismissDirection.none
+          : DismissDirection.endToStart,
+
+      confirmDismiss: (_) => _confirm(c),
+
+      onDismissed: (_) => _remove(c),
+
+      background: Container(
+        color: Colors.red,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 24),
+        child: const Icon(
+          Icons.delete,
+          color: Colors.white,
+        ),
+      ),
+
+      child: ListTile(
+        onTap: busy ? null : () => _details(c),
+
+        onLongPress: busy ? null : () => _menu(c),
+
+        tileColor: index.isOdd
+            ? Colors.black.withValues(alpha: 0.03)
+            : null,
+
+        leading: CircleAvatar(
+          child: Icon(
+            c.enrolled ? Icons.check_circle : c.icon,
+            color: c.enrolled ? Colors.green : null,
+          ),
+        ),
+
+        title: Text(c.code),
+
+        subtitle: Text(
+          '${c.name}\n'
+          '${c.day} ${c.time} · ${c.venue}\n'
+          '${c.instructor ?? "TBA"}',
+        ),
+
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Week 10: class reminder bell.
+            IconButton(
+              tooltip: c.reminderOn
+                  ? 'Cancel reminder'
+                  : 'Remind me 15 minutes before class',
+              icon: Icon(
+                c.reminderOn
+                    ? Icons.notifications_active
+                    : Icons.notifications_none,
+              ),
+              onPressed: busy ? null : () => _bell(c),
+            ),
+
+            // Favourite button.
+            IconButton(
+              icon: Icon(
+                c.isFavorite
+                    ? Icons.star
+                    : Icons.star_border,
+                color: c.isFavorite ? Colors.amber : null,
+              ),
+              onPressed: () => _star(c),
+            ),
+
+            // Week 9: drag handle.
+            ReorderableDelayedDragStartListener(
+              index: index,
+              child: const Padding(
+                padding: EdgeInsets.all(8),
+                child: Icon(Icons.drag_handle),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _list() {
+    if (_courses.isEmpty) {
+      return Center(
+        child: FilledButton.icon(
+          onPressed: _add,
+          icon: const Icon(Icons.add),
+          label: const Text('Add course'),
+        ),
+      );
     }
 
-    final enrolledCh = _courses
-        .where((c) => c.enrolled)
-        .fold<int>(0, (sum, c) => sum + c.creditHours);
+    if (_grid) {
+      return GridView.count(
+        crossAxisCount: 2,
+        padding: const EdgeInsets.all(8),
+        children: [
+          for (final c in _courses)
+            Card(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(c.icon, size: 40),
+                  Text(
+                    c.code,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    c.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+
     final shown = _courses
         .asMap()
         .entries
-        .where((entry) => !_favoritesOnly || entry.value.isFavorite)
+        .where(
+          (e) => !_favourites || e.value.isFavorite,
+        )
         .toList();
+
+    if (shown.isEmpty) {
+      return const Center(
+        child: Text('No favourite courses.'),
+      );
+    }
+
+    // Week 9 exercise: reorder courses.
+    return ReorderableListView.builder(
+      buildDefaultDragHandles: false,
+
+      itemCount: shown.length,
+
+      itemBuilder: (_, i) => _row(
+        shown[i].value,
+        i,
+      ),
+
+      onReorderItem: (from, to) {
+        final visible = shown
+            .map((e) => e.value)
+            .toList();
+
+        final moved = visible.removeAt(from);
+
+        visible.insert(to, moved);
+
+        setState(() {
+          for (var i = 0; i < shown.length; i++) {
+            _courses[shown[i].key] = visible[i];
+          }
+        });
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = _courses.fold<int>(
+      0,
+      (sum, c) => sum + c.creditHours,
+    );
+
+    final enrolled = _courses
+        .where((c) => c.enrolled)
+        .fold<int>(
+          0,
+          (sum, c) => sum + c.creditHours,
+        );
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Courses'),
         actions: [
-          IconButton(icon: const Icon(Icons.add), onPressed: _addCourse),
           IconButton(
-            icon: _isGrid ? const Icon(Icons.grid_on) : const Icon(Icons.list),
-            tooltip: 'Grid view',
-            onPressed: () =>
-                setState(() => _isGrid = !_isGrid), // D. wires this up
+            icon: const Icon(Icons.add),
+            onPressed: _add,
           ),
+
+          IconButton(
+            icon: Icon(
+              _grid ? Icons.list : Icons.grid_on,
+            ),
+            onPressed: () {
+              setState(() => _grid = !_grid);
+            },
+          ),
+
           IconButton(
             icon: const Icon(Icons.star_outline),
             tooltip: 'Clear all favourites',
-            onPressed: _confirmClearFavourites,
+            onPressed: _clear,
           ),
         ],
       ),
+
       body: Column(
         children: [
           Card(
@@ -180,195 +630,24 @@ class _CoursesScreenState extends State<CoursesScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                '${_courses.length} courses · $totalCh credit hours\n'
-                'Enrolled: $enrolledCh CH',
+                '${_courses.length} courses · '
+                '$total credit hours\n'
+                'Enrolled: $enrolled CH',
               ),
             ),
           ),
-          if (!_isGrid)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FilterChip(
-                  selected: _favoritesOnly,
-                  label: const Text('★ Favorites only'),
-                  onSelected: (value) {
-                    setState(() {
-                      _favoritesOnly = value;
-                    });
-                  },
-                ),
-              ),
+
+          if (!_grid)
+            FilterChip(
+              label: const Text('★ Favourites only'),
+              selected: _favourites,
+              onSelected: (v) {
+                setState(() => _favourites = v);
+              },
             ),
+
           Expanded(
-            child: _courses.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('No courses — add one below'),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: _addCourse,
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add course'),
-                        ),
-                      ],
-                    ),
-                  )
-                : _isGrid
-                ? GridView.builder(
-                    padding: const EdgeInsets.all(8),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 8,
-                          crossAxisSpacing: 8,
-                        ),
-                    itemCount: _courses.length,
-                    itemBuilder: (context, index) {
-                      final course = _courses[index];
-                      return Card(
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(course.icon, size: 40),
-                              const SizedBox(height: 8),
-                              Text(
-                                course.code,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                course.name,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  )
-                : shown.isEmpty
-                ? const Center(child: Text('No favourite courses.'))
-                : ReorderableListView.builder(
-                    buildDefaultDragHandles: false,
-                    onReorderItem: (oldIndex, newIndex) {
-                      if (oldIndex == newIndex) return;
-                      // Move visible courses without shifting hidden favourites-filter rows.
-                      final visible = shown.map((entry) => entry.value).toList();
-                      final moved = visible.removeAt(oldIndex);
-                      visible.insert(newIndex, moved);
-                      setState(() {
-                        for (var i = 0; i < visible.length; i++) {
-                          _courses[shown[i].key] = visible[i];
-                        }
-                      });
-                    },
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: shown.length,
-                    itemBuilder: (context, index) {
-                      final entry = shown[index];
-                      final course = entry.value;
-                      final courseIndex = entry.key;
-                      // Swipe removal is available in list view only.
-                      return Dismissible(
-                        key: ValueKey(course.code),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          color: Colors.red.shade400,
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 24),
-                          child: const Icon(Icons.delete, color: Colors.white),
-                        ),
-                        confirmDismiss: (_) => _confirmRemoval(course),
-                        onDismissed: (_) => _removeWithUndo(course),
-                        child: ListTile(
-                          onLongPress: () => _showCourseMenu(course),
-                          tileColor: index.isOdd
-                              ? Colors.black.withValues(alpha: 0.03)
-                              : null,
-                          leading: CircleAvatar(
-                            backgroundColor: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer,
-                            child: Icon(
-                              course.enrolled ? Icons.check_circle : course.icon,
-                              color: course.enrolled
-                                  ? Colors.green
-                                  : Theme.of(context)
-                                        .colorScheme
-                                        .onPrimaryContainer,
-                            ),
-                          ),
-                          title: Text(course.code),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(course.name),
-                              Text(
-                                '${course.day} ${course.time} . ${course.venue}',
-                              ),
-                              Text(course.instructor ?? 'TBA'),
-                            ],
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: Icon(
-                                  course.isFavorite ? Icons.star : Icons.star_border,
-                                  color: course.isFavorite ? Colors.amber : null,
-                                ),
-                                onPressed: () => _toggleFavorite(courseIndex),
-                              ),
-                              ReorderableDelayedDragStartListener(
-                                index: index,
-                                child: Semantics(
-                                  label: 'Hold and drag to reorder',
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(8),
-                                    child: Icon(Icons.drag_handle),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          onTap: () async {
-                            final selectedCourse = course;
-
-                            final result = await Navigator.push<Object?>(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    CourseDetailScreen(course: selectedCourse),
-                              ),
-                            );
-                            if (!mounted) return;
-
-                            final currentIndex = _courses.indexOf(selectedCourse);
-
-                            if (currentIndex == -1) return;
-
-                            if (result == true) {
-                              setState(() {
-                                _courses.removeAt(currentIndex);
-                              });
-                            } else if (result is Course) {
-                              setState(() {
-                                _courses[currentIndex] = result;
-                              });
-                            }
-                          },
-                        ),
-                      );
-                    },
-                  ),
+            child: _list(),
           ),
         ],
       ),
