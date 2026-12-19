@@ -18,7 +18,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    ReminderService.init();
+    ReminderService.init().then((_) => restoreCourseReminders());
   }
 
   @override

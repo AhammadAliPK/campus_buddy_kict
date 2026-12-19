@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/course_detail_screen.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 const _weekdays = {
@@ -49,6 +50,31 @@ int reminderId(String code) {
   return id;
 }
 
+Future<void> scheduleCourseReminder(Course course) async {
+  final start = nextOccurrence(course.day, course.time, DateTime.now());
+  await ReminderService.schedule(
+    reminderId(course.code),
+    course.code,
+    '${course.name} starts in 15 minutes · ${course.venue}',
+    start.subtract(const Duration(minutes: 15)),
+  );
+}
+
+Future<void> restoreCourseReminders() async {
+  try {
+    final courses = await NotesDb.instance.loadCourses(sampleCourses);
+    for (final course in courses.where((c) => c.reminderOn)) {
+      try {
+        await scheduleCourseReminder(course);
+      } catch (e) {
+        debugPrint('Reminder for ${course.code} not restored: $e');
+      }
+    }
+  } catch (e) {
+    debugPrint('Reminders not restored: $e');
+  }
+}
+
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
 
@@ -62,40 +88,58 @@ class _CoursesScreenState extends State<CoursesScreen> {
   bool _favouritesOnly = false;
   static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
-  late List<Course> _courses;
+  List<Course> _courses = List.of(sampleCourses);
 
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses);
+    _loadCourses();
   }
 
-  void _toggleFavorite(Course course) {
-    final i = _courses.indexOf(course);
-    setState(() {
-      _courses[i] = course.copyWith(isFavorite: !course.isFavorite);
-    });
+  Future<void> _loadCourses() async {
+    try {
+      final courses = await NotesDb.instance.loadCourses(sampleCourses);
+      if (mounted) setState(() => _courses = courses);
+    } catch (e) {
+      debugPrint('Courses not loaded, using sample list: $e');
+    }
   }
 
-  void _toggleEnrolled(Course course) {
-    final i = _courses.indexOf(course);
-    setState(() {
-      _courses[i] = course.copyWith(enrolled: !course.enrolled);
-    });
+  void _save(Future<void> Function() write) =>
+      write().catchError((Object e) => debugPrint('Course not saved: $e'));
+
+  void _replace(Course old, Course updated) {
+    final i = _courses.indexOf(old);
+    if (i < 0) return;
+    setState(() => _courses[i] = updated);
+    _save(() => NotesDb.instance.saveCourse(updated));
   }
+
+  void _remove(Course course) {
+    setState(() => _courses.remove(course));
+    if (course.reminderOn) {
+      ReminderService.cancel(reminderId(course.code))
+          .catchError((Object e) => debugPrint('Cancel failed: $e'));
+    }
+    _save(() => NotesDb.instance.deleteCourse(course.code));
+  }
+
+  void _toggleFavorite(Course course) =>
+      _replace(course, course.copyWith(isFavorite: !course.isFavorite));
+
+  void _toggleEnrolled(Course course) =>
+      _replace(course, course.copyWith(enrolled: !course.enrolled));
 
   Future<void> _toggleReminder(Course course) async {
-    final id = reminderId(course.code);
     if (course.reminderOn) {
-      await ReminderService.cancel(id);
+      await ReminderService.cancel(reminderId(course.code));
     } else {
       final messenger = ScaffoldMessenger.of(context);
       void say(String text) => messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(text)));
-      final DateTime start;
       try {
-        start = nextOccurrence(course.day, course.time, DateTime.now());
+        nextOccurrence(course.day, course.time, DateTime.now());
       } on FormatException {
         say('${course.code} has no class time yet');
         return;
@@ -107,20 +151,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
         say(ReminderService.permissionHelp);
         return;
       }
-      final when = start.subtract(const Duration(minutes: 15));
-      await ReminderService.schedule(
-        id,
-        course.code,
-        '${course.name} starts in 15 minutes · ${course.venue}',
-        when,
-      );
+      await scheduleCourseReminder(course);
     }
     if (!mounted) return;
-    final i = _courses.indexOf(course);
-    if (i < 0) return;
-    setState(() {
-      _courses[i] = course.copyWith(reminderOn: !course.reminderOn);
-    });
+    _replace(course, course.copyWith(reminderOn: !course.reminderOn));
   }
 
   Future<void> _confirmRemove(Course course) async {
@@ -141,21 +175,28 @@ class _CoursesScreenState extends State<CoursesScreen> {
         ],
       ),
     );
-    if (remove == true) setState(() => _courses.remove(course));
+    if (remove == true) _remove(course);
   }
 
   void _removeWithUndo(Course course) {
     final index = _courses.indexOf(course);
-    final removed = _courses.removeAt(index);
-    setState(() {});
+    _remove(course);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${removed.code} removed'),
+        content: Text('${course.code} removed'),
         action: SnackBarAction(
           label: 'UNDO',
-          onPressed: () => setState(
-            () => _courses.insert(index.clamp(0, _courses.length), removed),
-          ),
+          onPressed: () {
+            setState(
+              () => _courses.insert(index.clamp(0, _courses.length), course),
+            );
+            _save(() => NotesDb.instance.saveCourse(course));
+            if (course.reminderOn) {
+              scheduleCourseReminder(
+                course,
+              ).catchError((Object e) => debugPrint('Reschedule failed: $e'));
+            }
+          },
         ),
       ),
     );
@@ -195,7 +236,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         builder: (context) => CourseDetailScreen(course: course),
       ),
     );
-    if (removed == true) setState(() => _courses.remove(course));
+    if (removed == true) _remove(course);
   }
 
   Future<void> _addCourse() async {
@@ -203,8 +244,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
       context: context,
       builder: (_) => const AddCourseDialog(),
     );
-    if (course == null) return;
+    if (course == null || !mounted) return;
+    if (_courses.any((c) => c.code == course.code)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${course.code} is already in your list')),
+      );
+      return;
+    }
     setState(() => _courses.add(course));
+    _save(() => NotesDb.instance.saveCourse(course));
   }
 
   @override

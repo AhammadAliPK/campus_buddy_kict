@@ -65,6 +65,7 @@ class HomeScreen extends StatelessWidget {
               title: const Text('About this app'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.pushNamed(context, '/about'),
+              onLongPress: () => Navigator.pushNamed(context, '/debug'),
             ),
           ),
         ],

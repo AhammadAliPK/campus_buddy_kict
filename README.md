@@ -17,6 +17,7 @@ Aqil Hazmi · 2311655
 | 8 | Live prayer times for Kuala Lumpur from the AlAdhan API, next prayer highlighted |
 | 9 | Pull to refresh, swipe to remove with undo, long-press menu, double-tap profile ring, zoomable offline campus map |
 | 10 | Class reminders 15 minutes before class, daily Fajr reminder, chime when prayer times load, campus video, profile photo from camera |
+| 11 | Notes tab saved in SQLite (add, edit, swipe to delete, search), profile and courses saved in the database, course reminders restored on app start, hidden database viewer (long-press "About this app") |
 
 ## Running the app
 
@@ -25,16 +26,16 @@ flutter pub get
 flutter run
 ```
 
-Notifications, the camera and video need a real Android phone or an emulator. Chrome works for the rest of the app.
+Notifications, the camera, video and the database (notes and saved courses) need a real Android phone or an emulator. Chrome works for the rest of the app.
 
 ## Packages
 
-url_launcher, share_plus, http, flutter_local_notifications, timezone, audioplayers, video_player, image_picker
+url_launcher, share_plus, http, flutter_local_notifications, timezone, audioplayers, video_player, image_picker, sqflite, path
 
 ## Known limitations
 
 - Reminders may not arrive after the app is swiped away on some phones (for example Xiaomi and Huawei), because their battery savers stop background apps.
 - Android uses inexact scheduling to save battery, so a reminder can arrive a few minutes late.
 - The Fajr reminder repeats at the Fajr time from the day it was set. Turn it off and on again to update it, since Fajr time shifts slightly over the weeks.
-- Courses, profile edits and the profile photo are kept in memory only, so they reset when the app restarts. Saving them is planned for Week 11 (SQLite).
+- The profile photo is not saved yet, so it resets when the app restarts. Notes, courses and profile text are saved in SQLite.
 - Class times and venues in the sample data are placeholders.
