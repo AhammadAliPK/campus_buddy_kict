@@ -81,4 +81,67 @@ class ReminderService {
   }
 
   static Future<void> cancel(int id) => _plugin.cancel(id: id);
+
+  // <- ADD (homework 1): the same notification EVERY day at hour:minute.
+  // matchDateTimeComponents: time = "repeat whenever the clock shows this
+  // time", so the date part only decides the first one (today or tomorrow).
+  static Future<void> scheduleDaily(
+    int id,
+    String title,
+    String body,
+    int hour,
+    int minute,
+  ) async {
+    final now = tz.TZDateTime.now(tz.local);
+    var first = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+    if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
+    await _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: first,
+      notificationDetails: _details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.time, // daily
+    );
+  }
+
+  // <- ADD (homework 2): null = notifications will show. Otherwise a
+  // message saying what's wrong and how to fix it — so the app never
+  // fails silently.
+  static Future<String?> problem() async {
+    if (!_ready) return "Notifications aren't available on this device.";
+    const off = 'Notifications are off for Campus Buddy KICT. Switch them on: ';
+
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null) {
+      if (await android.areNotificationsEnabled() ?? false) return null;
+      // Android may still show its "Allow?" dialog again (not after the
+      // second "Don't allow") — try once before sending them to Settings
+      if (await android.requestNotificationsPermission() ?? false) return null;
+      return '${off}Settings → Apps → Campus Buddy KICT → Notifications';
+    }
+
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    if (ios != null) {
+      final perms = await ios.checkPermissions();
+      if (perms?.isEnabled ?? false) return null;
+      // iOS never asks twice — Settings is the only way back
+      return '${off}Settings → Notifications → Campus Buddy KICT';
+    }
+    return null; // other platforms have no permission switch
+  }
 }

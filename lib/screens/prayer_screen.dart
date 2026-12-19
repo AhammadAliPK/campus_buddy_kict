@@ -2,6 +2,7 @@ import 'package:audioplayers/audioplayers.dart'; // <- ADD (Week 10 Step 18)
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart'; // ← NEW (HW 8)
 import 'package:shared_preferences/shared_preferences.dart';
 
 class PrayerScreen extends StatefulWidget {
@@ -19,6 +20,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
   static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
   static const _cityKey = 'prayer_city';
   String? _city;
+
+  // ← NEW (homework 8.1): daily Fajr reminder, remembered like the city
+  static const _fajrKey = 'fajr_reminder';
+  static const _fajrId = 7001; // its own notification number
+  bool _fajrOn = false;
+  PrayerTimes? _latest; // newest times we have, for the reminder
 
   // <- ADD (Week 10 Step 18): ONE player kept in the State (the lab's
   // `final player = AudioPlayer()` inside _reload makes a new one on every
@@ -53,11 +60,92 @@ class _PrayerScreenState extends State<PrayerScreen> {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString(_cityKey);
       if (_cities.contains(saved)) city = saved!;
+      _fajrOn = prefs.getBool(_fajrKey) ?? false; // ← NEW (HW 8.1)
     } catch (e) {
       debugPrint('PrayerScreen: could not read the saved city — $e');
     }
     if (mounted) setState(() => _city = city);
-    return _service.fetchTimes(city);
+    return _fetch(city); // ← CHANGED (HW 8.1): was _service.fetchTimes
+  }
+
+  // ← NEW (HW 8.1): every fetch goes through here. Fajr moves a little
+  // each day, so whenever fresh times arrive and the reminder is on, it is
+  // re-set to today's time (same id = replaces the old one).
+  Future<PrayerTimes> _fetch(String city) =>
+      _service.fetchTimes(city).then((times) {
+        _latest = times;
+        if (_fajrOn) _scheduleDaily('Fajr', times.fajr, city);
+        return times;
+      });
+
+  // ← NEW (HW 8.1): '{name} at {time}', every day. false = no usable time.
+  Future<bool> _scheduleDaily(String name, String time, String city) async {
+    final parts = time.split(':'); // '05:58' (or '—' if the API had none)
+    final h = parts.length == 2 ? int.tryParse(parts[0]) : null;
+    final m = parts.length == 2 ? int.tryParse(parts[1]) : null;
+    if (h == null || m == null) return false;
+    try {
+      await ReminderService.scheduleDaily(
+        _fajrId,
+        '$name at $time',
+        'Time for $name in $city',
+        h,
+        m,
+      );
+      return true;
+    } catch (e) {
+      debugPrint('PrayerScreen: could not schedule $name — $e');
+      return false;
+    }
+  }
+
+  void _snack(String text, {int seconds = 4}) => ScaffoldMessenger.of(context)
+      .showSnackBar(
+        SnackBar(
+          content: Text(text),
+          duration: Duration(seconds: seconds),
+        ),
+      );
+
+  // ← NEW (HW 8.1): the alarm button in the AppBar
+  Future<void> _toggleFajr() async {
+    final turnOn = !_fajrOn;
+    final times = _latest;
+    final city = _city;
+    if (turnOn) {
+      if (times == null || city == null) {
+        _snack("Wait for today's times to load first");
+        return;
+      }
+      // homework 2: never fail silently
+      final problem = await ReminderService.problem();
+      if (!mounted) return;
+      if (problem != null) {
+        _snack(problem, seconds: 8);
+        return;
+      }
+      if (!await _scheduleDaily('Fajr', times.fajr, city)) {
+        if (mounted) _snack('Could not set the Fajr reminder');
+        return;
+      }
+    } else {
+      await ReminderService.cancel(_fajrId).catchError((Object e) {
+        debugPrint('PrayerScreen: could not cancel Fajr — $e');
+      });
+    }
+    if (!mounted) return;
+    setState(() => _fajrOn = turnOn);
+    _snack(
+      turnOn
+          ? 'Daily Fajr reminder on — next at ${times!.fajr}'
+          : 'Daily Fajr reminder off',
+    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_fajrKey, turnOn);
+    } catch (e) {
+      debugPrint('PrayerScreen: could not save the Fajr setting — $e');
+    }
   }
 
   void _reload() {
@@ -66,7 +154,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     setState(() {
       // <- UPDATE (Week 10 Step 18): chime when fresh data ARRIVES — not at
       // the tap (data isn't back yet) and not in build (rebuilds would replay)
-      _future = _service.fetchTimes(city).then((times) {
+      _future = _fetch(city).then((times) {
         if (mounted) _chime();
         return times;
       });
@@ -77,7 +165,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Future<void> _pickCity(String city) async {
     setState(() {
       _city = city;
-      _future = _service.fetchTimes(city);
+      _future = _fetch(city); // ← CHANGED (HW 8.1): reminder follows city
     });
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -156,6 +244,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            // ← NEW (homework 8.1): daily Fajr reminder on/off
+            icon: Icon(_fajrOn ? Icons.alarm_on : Icons.alarm_add),
+            tooltip: _fajrOn ? 'Fajr reminder on' : 'Remind me at Fajr daily',
+            onPressed: _toggleFajr,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),

@@ -170,6 +170,19 @@ class _CoursesScreenState extends State<CoursesScreen> {
       if (course.reminderOn) {
         await ReminderService.cancel(course.code.hashCode);
       } else {
+        // ← NEW (homework 2): permission off -> say how to fix it, bell
+        // stays off (otherwise it would look on but never ring)
+        final problem = await ReminderService.problem();
+        if (!mounted) return;
+        if (problem != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(problem),
+              duration: const Duration(seconds: 8), // long enough to read
+            ),
+          );
+          return;
+        }
         final when = await _scheduleReminder(course);
         if (!mounted) return;
         if (when == null) {

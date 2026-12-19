@@ -1,4 +1,8 @@
+import 'dart:io'; // ← NEW (HW 8.3): File
+
+import 'package:flutter/foundation.dart'; // ← NEW (HW 8.3): kIsWeb
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart'; // ← NEW (HW 8.3)
 import 'package:video_player/video_player.dart'; // <- ADD (Week 10 Step 20)
 
 class ProfileScreen extends StatefulWidget {
@@ -19,6 +23,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final VideoPlayerController _video; // <- ADD (Week 10 Step 20)
   bool _videoReady = false; // <- ADD
   bool _videoFailed = false; // <- ADD (not in the lab): no internet etc.
+
+  // ← NEW (homework 8.3): the photo you just took (null = assets/me.jpg).
+  // Why it vanishes after a restart: _photo only lives in this State's
+  // memory — a restart builds a fresh State with _photo = null, and nothing
+  // saved the photo's path to permanent storage (the file itself also sits
+  // in the app's temporary cache folder, which Android may clear).
+  final _picker = ImagePicker();
+  XFile? _photo;
+
+  Future<void> _takePhoto() async {
+    try {
+      final photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        maxWidth: 600, // an avatar doesn't need a 12-megapixel file
+      );
+      if (photo == null || !mounted) return; // cancelled the camera
+      setState(() => _photo = photo);
+    } catch (e) {
+      // e.g. no camera, or camera permission refused
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not take a photo: $e')));
+    }
+  }
+
+  ImageProvider get _avatarImage {
+    final photo = _photo;
+    if (photo == null) return const AssetImage('assets/me.jpg');
+    // FileImage(File(path)) as in the homework. On web there are no
+    // files — the path is a blob: URL — so load it like a web image.
+    return kIsWeb ? NetworkImage(photo.path) : FileImage(File(photo.path));
+  }
 
   @override
   void initState() {
@@ -97,14 +133,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: CircleAvatar(
                   radius: 52,
                   backgroundColor: _ringColors[_ringIndex], // the ring
-                  child: const CircleAvatar(
+                  child: CircleAvatar(
                     radius: 48,
-                    backgroundImage: AssetImage('assets/me.jpg'),
+                    backgroundImage: _avatarImage, // ← CHANGED (HW 8.3)
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            Center(
+              // ← NEW (homework 8.3)
+              child: TextButton.icon(
+                onPressed: _takePhoto,
+                icon: const Icon(Icons.photo_camera),
+                label: Text(_photo == null ? 'Take profile photo' : 'Retake'),
+              ),
+            ),
             if (_editing) ...[
               TextField(
                 controller: _nicknameCtrl,
