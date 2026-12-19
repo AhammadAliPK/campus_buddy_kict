@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -17,17 +22,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
+
+  File? _profilePhoto;
+  final ImagePicker _picker = ImagePicker();
+
   @override
   void initState() {
     super.initState();
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
+
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
+    _video.initialize().then((_) {
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
 
   @override
   void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
+    _video.dispose();
     super.dispose();
   }
 
@@ -62,17 +84,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (confirmed == true) {
       setState(() {
-        setState(() {
-          _nickname = 'Guest Student';
-          _bio = 'Kuliyyah of ICT · Year 4 · Loves nasi ayam and clean code.';
+        _nickname = 'Guest Student';
+        _bio = 'Kuliyyah of ICT · Year 4 · Loves nasi ayam and clean code.';
 
-          _nicknameCtrl.text = _nickname;
-          _bioCtrl.text = _bio;
+        _nicknameCtrl.text = _nickname;
+        _bioCtrl.text = _bio;
 
-          _editing = true;
-        });
+        _editing = true;
       });
     }
+  }
+
+  Future<void> _takePhoto() async {
+    final XFile? photo = await _picker.pickImage(source: ImageSource.camera);
+
+    if (photo == null || !mounted) return;
+
+    setState(() {
+      _profilePhoto = File(photo.path);
+    });
   }
 
   @override
@@ -95,16 +125,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
             GestureDetector(
               onDoubleTap: () =>
                   setState(() => _ringIndex = (_ringIndex + 1) % 3),
-              child: CircleAvatar(
-                radius: 52,
-                backgroundColor: _ringColors[_ringIndex],
-                child: const CircleAvatar(
-                  radius: 48,
-                  backgroundImage: NetworkImage('https://picsum.photos/200'),
+              child: Center(
+                child: Stack(
+                  children: [
+                    CircleAvatar(
+                      radius: 50,
+                      backgroundImage: _profilePhoto != null
+                          ? FileImage(File(_profilePhoto!.path))
+                          : null,
+                      child: _profilePhoto == null
+                          ? const Icon(Icons.camera_alt, size: 35)
+                          : null,
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: CircleAvatar(
+                        radius: 17,
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          iconSize: 18,
+                          onPressed: _takePhoto,
+                          icon: const Icon(
+                            Icons.camera_alt,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-
             const SizedBox(height: 12),
 
             if (_editing) ...[
@@ -151,6 +204,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black54),
               ),
             ],
+
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...'),
+            ),
           ],
         ),
       ),

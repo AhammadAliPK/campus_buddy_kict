@@ -1,7 +1,9 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -12,7 +14,9 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final _player = AudioPlayer();
   late Future<PrayerTimes> _future;
+  bool _fajrReminderOn = false;
 
   String selectedCity = 'Kuala Lumpur';
   List<(String, String, IconData)> pinnedRows = [];
@@ -22,11 +26,21 @@ class _PrayerScreenState extends State<PrayerScreen> {
     super.initState();
     _future = _service.fetchK1Times(selectedCity);
     _loadSavedCity();
+    _loadReminderStatus();
   }
 
   void _reload() => setState(() {
     _future = _service.fetchK1Times(selectedCity);
+
+    final player = AudioPlayer();
+    player.play(AssetSource('sounds/bell.mp3'));
   });
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
 
   // Function to change city
   void _changeCity(String city) async {
@@ -105,12 +119,122 @@ class _PrayerScreenState extends State<PrayerScreen> {
     return "-";
   }
 
+  // Reminder
+
+  Future<void> _toggleFajrReminder(String fajrTime) async {
+    // If reminder is already enabled, disable it
+    if (_fajrReminderOn) {
+      await ReminderService.cancel(1001);
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('fajrReminderOn', false);
+
+      if (!mounted) return;
+
+      setState(() {
+        _fajrReminderOn = false;
+      });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Fajr reminder disabled.')));
+
+      return;
+    }
+
+    // Request notification permission
+    final granted = await ReminderService.requestNotificationsPermission();
+
+    if (!mounted) return;
+
+    if (!granted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            Theme.of(context).platform == TargetPlatform.iOS
+                ? 'Notifications denied. Go to Settings -> Notifications -> '
+                      'Campus Buddy KICT to enable them.'
+                : 'Notifications denied. Go to Settings -> Apps -> '
+                      'Campus Buddy KICT -> Notifications to enable them.',
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    // Get Fajr time
+    final parts = fajrTime.split(':');
+
+    final prayerTime = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+
+    // Schedule daily reminder
+    await ReminderService.scheduleDailyPrayer('Fajr', prayerTime);
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('fajrReminderOn', true);
+
+    if (!mounted) return;
+
+    setState(() {
+      _fajrReminderOn = true;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Daily Fajr reminder enabled!')),
+    );
+  }
+
+  // Save reminder
+  Future<void> _loadReminderStatus() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    if (!mounted) return;
+
+    setState(() {
+      _fajrReminderOn = prefs.getBool('fajrReminderOn') ?? false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Prayer times'),
         actions: [
+          IconButton(
+            icon: Icon(
+              _fajrReminderOn
+                  ? Icons.notifications_active
+                  : Icons.notifications_none,
+            ),
+            tooltip: 'Daily Fajr reminder',
+            onPressed: () async {
+              try {
+                final times = await _future;
+
+                if (!mounted) return;
+
+                await _toggleFajrReminder(times.fajr);
+              } catch (_) {
+                if (!mounted) return;
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Unable to load Fajr time. Please try again.',
+                    ),
+                  ),
+                );
+              }
+            },
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
