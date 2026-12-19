@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart'; // ← NEW (HW 8.3): kIsWeb
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart'; // ← NEW (HW 8.3)
 import 'package:video_player/video_player.dart'; // <- ADD (Week 10 Step 20)
+import 'package:campus_buddy_kict/services/notes_db.dart'; // ← NEW (Week 11)
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -17,6 +18,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
+  String _matric = ''; // ← NEW (Week 11 Step 24): the table has a matric column
+  final _matricCtrl = TextEditingController(); // ← NEW
   bool _editing = false;
   int _ringIndex = 0; // ← NEW (Week 9 Step 5)
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple]; // ← NEW
@@ -62,6 +65,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
     // pre-fill from current state
+    _loadProfile(); // ← NEW (Week 11 Step 24)
 
     // <- ADD (Week 10 Step 20). Note: the Profile tab lives in the shell's
     // IndexedStack, which builds every tab at app start — so this starts
@@ -91,8 +95,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
+    _matricCtrl.dispose(); // ← NEW
     _video.dispose(); // <- ADD (Week 10 Step 20)
     super.dispose();
+  }
+
+  // ← NEW (Week 11 Step 24): the saved profile replaces the defaults
+  Future<void> _loadProfile() async {
+    try {
+      final saved = await NotesDb.instance.loadProfile();
+      if (saved == null || !mounted) return; // first run: keep defaults
+      setState(() {
+        _nickname = saved.nickname;
+        _bio = saved.bio;
+        _matric = saved.matric;
+      });
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
+    } catch (e) {
+      debugPrint('ProfileScreen: could not load the profile — $e');
+    }
   }
 
   void _toggleEdit() {
@@ -101,9 +124,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
         // leaving edit mode: copy controller values into state
         _nickname = _nicknameCtrl.text.trim();
         _bio = _bioCtrl.text.trim();
+        _matric = _matricCtrl.text.trim(); // ← NEW
+        _saveProfile(); // ← NEW (Week 11 Step 24): ...and into the DB
       }
+      _editing = !_editing; // ← CHANGED: moved inside setState
     });
-    _editing = !_editing;
+  }
+
+  // ← NEW (Week 11 Step 24)
+  Future<void> _saveProfile() async {
+    try {
+      await NotesDb.instance.saveProfile(
+        nickname: _nickname,
+        bio: _bio,
+        matric: _matric,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Profile not saved: $e')));
+    }
   }
 
   @override
@@ -168,6 +208,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+              TextField(
+                // ← NEW (Week 11 Step 24)
+                controller: _matricCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Matric no.',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.badge),
+                ),
+              ),
+              const SizedBox(height: 12),
               ElevatedButton.icon(
                 onPressed: _toggleEdit,
                 icon: const Icon(Icons.save),
@@ -185,6 +235,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.black54),
               ),
+              if (_matric.isNotEmpty) // ← NEW (Week 11 Step 24)
+                Text(
+                  'Matric: $_matric',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.black54),
+                ),
             ],
             const SizedBox(height: 12), // <- ADD (Week 10 Step 20)
             GestureDetector(

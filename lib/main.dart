@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/shell_screen.dart'; // ← CHANGED
-import 'package:campus_buddy_kict/screens/about_screen.dart'; // ← NEW
+import 'package:campus_buddy_kict/shell_screen.dart'; 
+import 'package:campus_buddy_kict/screens/about_screen.dart'; 
+import 'package:campus_buddy_kict/services/notes_db.dart';
+import 'package:campus_buddy_kict/models/note.dart';
 
-void main() => runApp(const CampusBuddyKictApp());
+void main() {
+  runApp(const CampusBuddyKictApp());
+  Future<void>(() async {   // TEMP
+    await NotesDb.instance.insert(Note(title: 'Test', body: 'DB works', updatedAt: DateTime.now()));
+    print(await NotesDb.instance.listAll());
+  });
+}
 
 class CampusBuddyKictApp extends StatelessWidget {
   const CampusBuddyKictApp({super.key});
