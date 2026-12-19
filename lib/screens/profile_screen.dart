@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -22,6 +25,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _matricCtrl = TextEditingController(); //add matric state
   bool _editing = false;
   int _ringIndex = 0;
+  String? _photoPath;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
   @override
@@ -65,6 +69,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  Future<void> _takeProfilePhoto() async {
+    final photo = await ImagePicker().pickImage(source: ImageSource.camera);
+    if (photo != null && mounted) {
+      setState(() => _photoPath = photo.path);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -88,11 +99,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: CircleAvatar(
                 radius: 52,
                 backgroundColor: _ringColors[_ringIndex],
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 48,
-                  backgroundImage: NetworkImage('https://picsum.photos/200'),
+                  backgroundImage: _photoPath == null
+                      ? const NetworkImage('https://picsum.photos/200')
+                      : FileImage(File(_photoPath!)),
                 ),
               ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _takeProfilePhoto,
+              icon: const Icon(Icons.camera_alt),
+              label: const Text('Take profile photo'),
             ),
             const SizedBox(height: 12),
             if (_editing) ...[

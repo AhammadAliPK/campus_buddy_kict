@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/courses.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favourites_confirmation_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -120,6 +121,21 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
     if (course == null) return; // the user cancelled, so do nothing
     setState(() => _courses.add(course));
+  }
+
+  DateTime _nextOccurrence(String day, String time) {
+    final parts = time.split(':');
+    final now = DateTime.now();
+    var when = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+    // crude: if that time already passed today -> tomorrow
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+    return when;
   }
 
   bool _isGrid = false;
@@ -322,14 +338,73 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           ),
                           title: Text(course.code),
                           subtitle: Text('${course.name} . ${course.day}'),
-                          trailing: IconButton(
-                            icon: Icon(
-                              course.isFavorite
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              color: course.isFavorite ? Colors.amber : null,
-                            ),
-                            onPressed: () => _toggleFavorite(index),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(
+                                  course.reminderOn
+                                      ? Icons.notifications_active
+                                      : Icons.notifications_none,
+                                ),
+                                onPressed: () async {
+                                  final courseIndex = _courses.indexWhere(
+                                    (item) => item.code == course.code,
+                                  );
+                                  if (courseIndex == -1) return;
+
+                                  if (course.reminderOn) {
+                                    await ReminderService.cancel(
+                                      course.code.hashCode,
+                                    );
+                                  } else {
+                                    final allowed =
+                                        await ReminderService.notificationsAllowed();
+                                    if (!context.mounted) return;
+                                    if (!allowed) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Enable notifications in Settings > Apps > Campus Buddy KICT > Notifications (Android) or Settings > Notifications > Campus Buddy KICT (iPhone).',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    final when =
+                                        _nextOccurrence(course.day, course.time)
+                                            .subtract(
+                                              const Duration(minutes: 15),
+                                            );
+                                    await ReminderService.schedule(
+                                      course.code.hashCode,
+                                      course.code,
+                                      '${course.name} starts in 15 minutes',
+                                      when,
+                                    );
+                                  }
+
+                                  if (!mounted) return;
+                                  setState(() {
+                                    _courses[courseIndex] = _courses[courseIndex]
+                                        .copyWith(
+                                          reminderOn: !course.reminderOn,
+                                        );
+                                  });
+                                },
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  course.isFavorite
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  color: course.isFavorite
+                                      ? Colors.amber
+                                      : null,
+                                ),
+                                onPressed: () => _toggleFavorite(index),
+                              ),
+                            ],
                           ),
                           onTap: () async {
                             final result = await Navigator.push<Object?>(

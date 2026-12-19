@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_services.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -11,7 +13,9 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final _player = AudioPlayer();
   late Future<PrayerTimes> _future;
+  bool _fajrReminderOn = false;
 
   int _minutesAfterMidnight(String time) {
     final parts = time.split(':');
@@ -89,8 +93,56 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   void _reload() {
     setState(() {
-      _future = _service.fetchKlTimes();
+      _future = _service.fetchKlTimes().then((times) {
+        if (mounted) {
+          _player.play(AssetSource('sounds/bell.wav'));
+        }
+        return times;
+      });
     });
+  }
+
+  Future<void> _toggleFajrReminder() async {
+    if (_fajrReminderOn) {
+      await ReminderService.cancel(1001);
+      if (mounted) setState(() => _fajrReminderOn = false);
+      return;
+    }
+
+    if (!await ReminderService.notificationsAllowed() && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Enable notifications in Settings > Apps > Campus Buddy KICT > Notifications (Android) or Settings > Notifications > Campus Buddy KICT (iPhone).',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final times = await _future;
+    final parts = times.fajr.split(':');
+    final now = DateTime.now();
+    final fajr = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+    await ReminderService.scheduleDaily(
+      1001,
+      'Fajr',
+      'Fajr at ${times.fajr}',
+      fajr,
+    );
+    if (mounted) setState(() => _fajrReminderOn = true);
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
   }
 
   @override
@@ -115,6 +167,14 @@ class _PrayerScreenState extends State<PrayerScreen> {
           },
         ),
         actions: [
+          IconButton(
+            icon: Icon(
+              _fajrReminderOn
+                  ? Icons.notifications_active
+                  : Icons.notifications_none,
+            ),
+            onPressed: _toggleFajrReminder,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
