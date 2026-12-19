@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
 import 'package:campus_buddy_kict/screens/notes_screen.dart'; // ← NEW (homework 1)
+import 'package:campus_buddy_kict/services/reminder_service.dart'; // <- ADD (Week 10)
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -13,6 +14,12 @@ class ShellScreen extends StatefulWidget {
 
 class _ShellScreenState extends State<ShellScreen> {
   int _tab = 0;
+
+  @override // <- ADD (Week 10 Step 7)
+  void initState() {
+    super.initState();
+    ReminderService.init(); // asks for notification permission once
+  }
 
   @override
   Widget build(BuildContext context) {

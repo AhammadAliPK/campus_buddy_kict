@@ -49,7 +49,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
     final c = widget.course;
     final instructor = _instructorCtrl.text.trim();
     // Built with the constructor (not copyWith) so an emptied instructor
-    // field really becomes null → shows 'TBA'. Star + enrolled are kept.
+    // field really becomes null → shows 'TBA'. Star, enrolled + bell are kept.
     final edited = Course(
       c.code,
       _nameCtrl.text.trim(),
@@ -61,6 +61,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
       instructor: instructor.isEmpty ? null : instructor,
       isFavorite: c.isFavorite,
       enrolled: c.enrolled,
+      reminderOn: c.reminderOn, // <- ADD (Week 10): editing keeps the bell
     );
     Navigator.pop(context, edited); // close AND answer
   }

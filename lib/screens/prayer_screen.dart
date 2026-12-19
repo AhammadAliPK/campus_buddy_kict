@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart'; // <- ADD (Week 10 Step 18)
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
@@ -19,10 +20,30 @@ class _PrayerScreenState extends State<PrayerScreen> {
   static const _cityKey = 'prayer_city';
   String? _city;
 
+  // <- ADD (Week 10 Step 18): ONE player kept in the State (the lab's
+  // `final player = AudioPlayer()` inside _reload makes a new one on every
+  // refresh and never frees it). Made on first use, freed in dispose.
+  AudioPlayer? _player;
+
   @override
   void initState() {
     super.initState();
     _future = _loadFirst(); // in a FIELD, so build never re-fetches
+  }
+
+  @override
+  void dispose() {
+    _player?.dispose(); // <- ADD
+    super.dispose();
+  }
+
+  void _chime() {
+    final player = _player ??= AudioPlayer();
+    // AssetSource starts inside assets/ -> 'sounds/...', no 'assets/' prefix.
+    // .wav: generated for you; download a bell.mp3 and change this if you like
+    player.play(AssetSource('sounds/bell.wav')).catchError((Object e) {
+      debugPrint('PrayerScreen: chime failed — $e');
+    });
   }
 
   // Homework 3: read the saved city, then fetch its times.
@@ -43,7 +64,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
     final city = _city;
     if (city == null) return; // still reading the saved city
     setState(() {
-      _future = _service.fetchTimes(city);
+      // <- UPDATE (Week 10 Step 18): chime when fresh data ARRIVES — not at
+      // the tap (data isn't back yet) and not in build (rebuilds would replay)
+      _future = _service.fetchTimes(city).then((times) {
+        if (mounted) _chime();
+        return times;
+      });
     });
   }
 

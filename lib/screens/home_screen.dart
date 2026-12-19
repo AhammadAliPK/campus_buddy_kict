@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart'; // <- ADD (Week 10)
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -37,6 +38,25 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
+          // <- ADD (Week 10 Steps 8 + 11) TEMPORARY test button: show it at
+          // CHECKPOINT 2, then delete this IconButton (only this one — your
+          // share and info buttons were already here and stay)
+          IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            tooltip: 'Test notifications',
+            onPressed: () {
+              ReminderService.showNow(
+                'Campus Buddy KICT',
+                'Notifications are working!',
+              );
+              ReminderService.schedule(
+                999,
+                'Scheduled test',
+                'If you see this 1 minute after tapping, it works',
+                DateTime.now().add(const Duration(minutes: 1)),
+              );
+            },
+          ),
           const IconButton(
             // ← NEW (Week 7 Step 9): same helper as the links page
             icon: Icon(Icons.share),

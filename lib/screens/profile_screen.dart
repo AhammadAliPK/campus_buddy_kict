@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart'; // <- ADD (Week 10 Step 20)
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -15,6 +16,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _editing = false;
   int _ringIndex = 0; // ← NEW (Week 9 Step 5)
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple]; // ← NEW
+  late final VideoPlayerController _video; // <- ADD (Week 10 Step 20)
+  bool _videoReady = false; // <- ADD
+  bool _videoFailed = false; // <- ADD (not in the lab): no internet etc.
 
   @override
   void initState() {
@@ -22,12 +26,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
     // pre-fill from current state
+
+    // <- ADD (Week 10 Step 20). Note: the Profile tab lives in the shell's
+    // IndexedStack, which builds every tab at app start — so this starts
+    // playing while you are still on Home. The clip is short; if it has
+    // finished when you open Profile, tap it and it starts again.
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
+    _video
+        .initialize()
+        .then((_) {
+          if (!mounted) return; // screen closed while loading
+          setState(() => _videoReady = true);
+          _video.play();
+        })
+        .catchError((Object e) {
+          // not in the lab: offline, or a platform without video_player
+          // (Windows desktop) -> show a message instead of crashing
+          debugPrint('ProfileScreen: video failed — $e');
+          if (mounted) setState(() => _videoFailed = true);
+        });
   }
 
   @override
   void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
+    _video.dispose(); // <- ADD (Week 10 Step 20)
     super.dispose();
   }
 
@@ -115,6 +143,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black54),
               ),
             ],
+            const SizedBox(height: 12), // <- ADD (Week 10 Step 20)
+            GestureDetector(
+              // <- ADD: tap to pause / resume
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : Text(
+                      _videoFailed
+                          ? 'Video unavailable — check your internet'
+                          : 'Loading video...',
+                      textAlign: TextAlign.center,
+                    ),
+            ),
           ],
         ),
       ),
