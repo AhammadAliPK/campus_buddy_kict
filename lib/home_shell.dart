@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/home_screen.dart';
 import 'package:campus_buddy_kict/courses_screen.dart';
 import 'package:campus_buddy_kict/profile_screen.dart';
+import 'package:campus_buddy_kict/screens/notes_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class HomeShell extends StatefulWidget {
@@ -25,7 +26,12 @@ class _HomeShellState extends State<HomeShell> {
     return Scaffold(
       body: IndexedStack(
         index: _tab,
-        children: const [HomeScreen(), CoursesScreen(), ProfileScreen()],
+        children: const [
+          HomeScreen(),
+          CoursesScreen(),
+          ProfileScreen(),
+          NotesScreen(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
@@ -34,6 +40,11 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.list), label: 'Courses'),
           NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
+          NavigationDestination(
+            icon: Icon(Icons.sticky_note_2_outlined),
+            selectedIcon: Icon(Icons.sticky_note_2),
+            label: 'Notes',
+          ),
         ],
       ),
     );
