@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/shell_screen.dart';
 import 'package:campus_buddy_kict/screens/about_screen.dart';
+import 'package:campus_buddy_kict/screens/debug_db_screen.dart';
 
 void main() => runApp(const CampusBuddyKictApp());
 
@@ -15,8 +16,10 @@ class CampusBuddyKictApp extends StatelessWidget {
       ),
       home: const ShellScreen(),
       routes: {
-          '/about': (context) => AboutScreen(),
-      }
+        '/about': (context) => AboutScreen(),
+        // Week 11 homework 3 (optional, hidden): raw notes dump.
+        '/debug/db': (context) => const DebugDbScreen(),
+      },
     );
   }
 }

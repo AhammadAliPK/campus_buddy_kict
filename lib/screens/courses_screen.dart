@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/data/sample_courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
@@ -27,25 +28,77 @@ class _CoursesScreenState extends State<CoursesScreen> {
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses);
+    _courses = List.of(sampleCourses); // instant first frame
+    _loadCourses(); // Week 11 homework 1: replace with DB contents
+  }
+
+  // ---- Week 11 homework 1+2: SQLite persistence + reminder restore ----
+
+  /// Load courses from the courses table; first run seeds
+  /// sampleCourses (inside loadOrSeedCourses). DB unavailable
+  /// (widget tests) -> keep the in-memory sample list.
+  Future<void> _loadCourses() async {
+    try {
+      final loaded = await NotesDb.instance.loadOrSeedCourses(sampleCourses);
+      if (!mounted) return;
+      setState(() => _courses = loaded);
+      await _restoreReminders(loaded);
+    } catch (_) {
+      // Keep sampleCourses already on screen.
+    }
+  }
+
+  /// Homework 2: on app start, re-schedule every reminderOn course,
+  /// so Week 10 bells survive a kill/restart (they live in the DB).
+  Future<void> _restoreReminders(List<Course> courses) async {
+    await ReminderService.init();
+    for (final c in courses.where((c) => c.reminderOn)) {
+      try {
+        final when = _nextOccurrence(
+          c.day,
+          c.time,
+        ).subtract(const Duration(minutes: 15));
+        await ReminderService.schedule(
+          c.code.hashCode,
+          c.code,
+          '${c.name} starts in 15 minutes',
+          when,
+        );
+      } catch (_) {
+        // Notifications plugin unavailable on this platform/test:
+        // the flag stays saved in the DB for the next real launch.
+      }
+    }
+  }
+
+  Future<void> _persistCourse(Course c) async {
+    try {
+      await NotesDb.instance.upsertCourse(c);
+    } catch (_) {}
+  }
+
+  Future<void> _persistDelete(String code) async {
+    try {
+      await NotesDb.instance.deleteCourse(code);
+    } catch (_) {}
   }
 
   void _toggleFavorite(Course course) {
     final i = _courses.indexWhere((c) => c.code == course.code);
     if (i == -1) return;
     setState(() {
-      _courses[i] =
-          _courses[i].copyWith(isFavorite: !_courses[i].isFavorite);
+      _courses[i] = _courses[i].copyWith(isFavorite: !_courses[i].isFavorite);
     });
+    _persistCourse(_courses[i]);
   }
 
   void _toggleEnrolled(Course course) {
     final i = _courses.indexWhere((c) => c.code == course.code);
     if (i == -1) return;
     setState(() {
-      _courses[i] =
-          _courses[i].copyWith(enrolled: !_courses[i].enrolled);
+      _courses[i] = _courses[i].copyWith(enrolled: !_courses[i].enrolled);
     });
+    _persistCourse(_courses[i]);
   }
 
   int _weekdayNumber(String day) {
@@ -114,8 +167,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
       await ReminderService.cancel(course.code.hashCode);
       final i = _courses.indexWhere((c) => c.code == course.code);
       if (i != -1 && context.mounted) {
-        setState(() => _courses[i] =
-            _courses[i].copyWith(reminderOn: false));
+        setState(() => _courses[i] = _courses[i].copyWith(reminderOn: false));
+        _persistCourse(_courses[i]); // homework 1: flag into courses table
       }
       return;
     }
@@ -147,8 +200,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
       return;
     }
 
-    final when = _nextOccurrence(course.day, course.time)
-        .subtract(const Duration(minutes: 15));
+    final when = _nextOccurrence(
+      course.day,
+      course.time,
+    ).subtract(const Duration(minutes: 15));
     await ReminderService.schedule(
       course.code.hashCode, // stable id per course
       course.code,
@@ -157,20 +212,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
     final i = _courses.indexWhere((c) => c.code == course.code);
     if (i != -1 && context.mounted) {
-      setState(
-          () => _courses[i] = _courses[i].copyWith(reminderOn: true));
+      setState(() => _courses[i] = _courses[i].copyWith(reminderOn: true));
+      _persistCourse(_courses[i]); // homework 1+2: restored on next start
     }
   }
 
   Future<void> _addCourse() async {
     final course = await showDialog<Course>(
       context: context,
-      builder: (_) => AddCourseDialog(
-        existingCodes: _courses.map((c) => c.code).toList(),
-      ),
+      builder: (_) =>
+          AddCourseDialog(existingCodes: _courses.map((c) => c.code).toList()),
     );
     if (course == null) return;
     setState(() => _courses.add(course));
+    _persistCourse(course); // homework 1: add writes to the DB
   }
 
   Future<void> _confirmRemove(Course course) async {
@@ -192,9 +247,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
       ),
     );
     if (confirmed == true) {
-      setState(
-        () => _courses.removeWhere((c) => c.code == course.code),
-      );
+      setState(() => _courses.removeWhere((c) => c.code == course.code));
+      _persistDelete(course.code); // homework 1: remove writes to the DB
     }
   }
 
@@ -224,10 +278,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       appBar: AppBar(
         title: const Text('My Timetable'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: _addCourse,
-          ),
+          IconButton(icon: const Icon(Icons.add), onPressed: _addCourse),
           IconButton(
             tooltip: _showGrid ? 'Show List' : 'Show Grid',
             icon: Icon(_showGrid ? Icons.list : Icons.grid_view),
@@ -247,8 +298,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
               );
               if (yes == true) {
                 setState(() {
-                  _courses = [for (final c in _courses) c.copyWith(isFavorite: false)];
+                  _courses = [
+                    for (final c in _courses) c.copyWith(isFavorite: false),
+                  ];
                 });
+                for (final c in _courses) {
+                  _persistCourse(c);
+                }
               }
             },
           ),
@@ -295,8 +351,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             ),
           ),
           Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: Align(
               alignment: Alignment.centerLeft,
               child: FilterChip(
@@ -365,8 +420,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   context: context,
                   builder: (context) => AlertDialog(
                     title: const Text('Remove enrolled course?'),
-                    content:
-                        Text('${course.code} is enrolled — remove anyway?'),
+                    content: Text(
+                      '${course.code} is enrolled — remove anyway?',
+                    ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(context, false),
@@ -383,24 +439,36 @@ class _CoursesScreenState extends State<CoursesScreen> {
           },
           onDismissed: (_) {
             final removed = course;
-            final actualIndex =
-                _courses.indexWhere((c) => c.code == course.code);
+            final actualIndex = _courses.indexWhere(
+              (c) => c.code == course.code,
+            );
             if (actualIndex != -1) {
               _courses.removeAt(actualIndex);
             }
             setState(() {});
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text('${removed.code} removed'),
-              action: SnackBarAction(
-                label: 'UNDO',
-                onPressed: () => setState(() => _courses.insert(
-                    actualIndex.clamp(0, _courses.length), removed)),
+            _persistDelete(removed.code); // homework 1: swipe-remove -> DB
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('${removed.code} removed'),
+                action: SnackBarAction(
+                  label: 'UNDO',
+                  onPressed: () {
+                    setState(
+                      () => _courses.insert(
+                        actualIndex.clamp(0, _courses.length),
+                        removed,
+                      ),
+                    );
+                    _persistCourse(removed); // undo re-inserts the row
+                  },
+                ),
               ),
-            ));
+            );
           },
           child: ListTile(
-            tileColor:
-                index.isOdd ? Colors.black.withValues(alpha: 0.03) : null,
+            tileColor: index.isOdd
+                ? Colors.black.withValues(alpha: 0.03)
+                : null,
             leading: Icon(
               course.enrolled ? Icons.check_circle : course.icon,
               color: course.enrolled
@@ -415,9 +483,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: Icon(course.reminderOn
-                      ? Icons.notifications_active
-                      : Icons.notifications_none),
+                  icon: Icon(
+                    course.reminderOn
+                        ? Icons.notifications_active
+                        : Icons.notifications_none,
+                  ),
                   color: course.reminderOn
                       ? Theme.of(context).colorScheme.primary
                       : null,
@@ -445,46 +515,56 @@ class _CoursesScreenState extends State<CoursesScreen> {
               );
               if (result == true) {
                 setState(
-                    () => _courses.removeWhere((c) => c.code == tapped.code));
+                  () => _courses.removeWhere((c) => c.code == tapped.code),
+                );
+                _persistDelete(tapped.code);
               } else if (result is Course) {
                 final i = _courses.indexWhere((c) => c.code == tapped.code);
-                if (i != -1) setState(() => _courses[i] = result);
+                if (i != -1) {
+                  setState(() => _courses[i] = result);
+                  _persistCourse(result); // edited course -> DB
+                }
               }
             },
             onLongPress: () => showModalBottomSheet(
               context: context,
               builder: (context) => SafeArea(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  ListTile(
-                    leading: const Icon(Icons.star),
-                    title: const Text('Toggle favourite'),
-                    onTap: () {
-                      _toggleFavorite(course);
-                      Navigator.pop(context); // close the menu
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.school),
-                    title: const Text('Toggle enrolled'),
-                    onTap: () {
-                      _toggleEnrolled(course);
-                      Navigator.pop(context); // close the menu
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.delete),
-                    title: const Text('Remove'),
-                    onTap: () {
-                      final i =
-                          _courses.indexWhere((c) => c.code == course.code);
-                      if (i != -1) {
-                        _courses.removeAt(i);
-                        setState(() {});
-                      }
-                      Navigator.pop(context); // close the menu
-                    },
-                  ),
-                ]),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.star),
+                      title: const Text('Toggle favourite'),
+                      onTap: () {
+                        _toggleFavorite(course);
+                        Navigator.pop(context); // close the menu
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.school),
+                      title: const Text('Toggle enrolled'),
+                      onTap: () {
+                        _toggleEnrolled(course);
+                        Navigator.pop(context); // close the menu
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.delete),
+                      title: const Text('Remove'),
+                      onTap: () {
+                        final i = _courses.indexWhere(
+                          (c) => c.code == course.code,
+                        );
+                        if (i != -1) {
+                          _courses.removeAt(i);
+                          setState(() {});
+                          _persistDelete(course.code);
+                        }
+                        Navigator.pop(context); // close the menu
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -521,10 +601,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 ),
               );
               if (result == true) {
-                setState(() => _courses.removeWhere((c) => c.code == tapped.code));
+                setState(
+                  () => _courses.removeWhere((c) => c.code == tapped.code),
+                );
+                _persistDelete(tapped.code);
               } else if (result is Course) {
                 final i = _courses.indexWhere((c) => c.code == tapped.code);
-                if (i != -1) setState(() => _courses[i] = result);
+                if (i != -1) {
+                  setState(() => _courses[i] = result);
+                  _persistCourse(result); // edited course -> DB
+                }
               }
             },
             onLongPress: () => _confirmRemove(course),
@@ -536,9 +622,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   Row(
                     children: [
                       Icon(
-                        course.enrolled
-                            ? Icons.check_circle
-                            : course.icon,
+                        course.enrolled ? Icons.check_circle : course.icon,
                         color: course.enrolled
                             ? Colors.green
                             : Theme.of(context).colorScheme.primary,
@@ -564,12 +648,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         icon: Icon(
-                          course.isFavorite
-                              ? Icons.star
-                              : Icons.star_border,
+                          course.isFavorite ? Icons.star : Icons.star_border,
                         ),
-                        color:
-                            course.isFavorite ? Colors.amber : null,
+                        color: course.isFavorite ? Colors.amber : null,
                         onPressed: () => _toggleFavorite(course),
                       ),
                     ],

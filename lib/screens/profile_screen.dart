@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -30,16 +31,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
-    _video = VideoPlayerController.networkUrl(Uri.parse(
-      'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
-    ));
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
     // Test-safe: no native video plugin in widget tests / offline — the
     // placeholder text stays instead of crashing initState.
-    _video.initialize().then((_) {
-      if (!mounted) return;
-      setState(() => _videoReady = true);
-      _video.play().catchError((Object _) {});
-    }).catchError((Object _) {});
+    _video
+        .initialize()
+        .then((_) {
+          if (!mounted) return;
+          setState(() => _videoReady = true);
+          _video.play().catchError((Object _) {});
+        })
+        .catchError((Object _) {});
+    _loadProfile(); // Week 11 Step 24: restore nickname/bio/matric
+  }
+
+  /// Week 11 Step 24: load the saved profile row (id = 1) from SQLite.
+  /// No row yet (first run) or no DB plugin (widget tests) -> keep the
+  /// built-in defaults above.
+  Future<void> _loadProfile() async {
+    try {
+      final row = await NotesDb.instance.loadProfile();
+      if (row == null || !mounted) return;
+      setState(() {
+        _nickname = row['nickname'] ?? _nickname;
+        _bio = row['bio'] ?? _bio;
+        _matric = row['matric'] ?? _matric;
+        _nicknameCtrl.text = _nickname;
+        _bioCtrl.text = _bio;
+        _matricCtrl.text = _matric;
+      });
+    } catch (_) {
+      // Offline/test fallback: defaults stay on screen.
+    }
+  }
+
+  /// Week 11 Step 24: write the just-saved values to the profile table.
+  Future<void> _saveProfile() async {
+    try {
+      await NotesDb.instance.saveProfile(
+        nickname: _nickname,
+        bio: _bio,
+        matric: _matric,
+      );
+    } catch (_) {
+      // Persistence is best-effort here; the UI state already updated.
+    }
   }
 
   @override
@@ -52,9 +92,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   /// Homework 3: take a real profile photo with the camera.
-  /// NOTE: it vanishes after restart because we only keep the temp-file
-  /// path in memory — nothing is copied to app storage or a database
-  /// (Week 11 fixes this with persistence).
+  /// NOTE: the photo still vanishes after restart (temp file only);
+  /// Week 11 Step 24 persists the text profile (nickname/bio/matric)
+  /// to SQLite — see _loadProfile/_saveProfile.
   Future<void> _takePhoto() async {
     final photo = await _picker.pickImage(source: ImageSource.camera);
     if (photo == null) return;
@@ -62,6 +102,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _toggleEdit() {
+    final saving = _editing;
     setState(() {
       if (_editing) {
         // leaving edit mode: copy controller values into state
@@ -72,6 +113,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
       _editing = !_editing;
     });
+    // Week 11 Step 24: wherever the Week 3 save commits, write the DB too.
+    if (saving) _saveProfile();
   }
 
   void _resetProfile() {
@@ -83,6 +126,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _bioCtrl.text = _bio;
       _matricCtrl.text = _matric;
     });
+    _saveProfile(); // reset survives restart as well
   }
 
   @override
@@ -116,8 +160,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         radius: 48,
                         backgroundImage: _photo == null
                             ? const AssetImage('assets/images/profile.jpg')
-                            : FileImage(File(_photo!.path))
-                                as ImageProvider,
+                            : FileImage(File(_photo!.path)) as ImageProvider,
                       ),
                     ),
                   ),
