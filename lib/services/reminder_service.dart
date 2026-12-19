@@ -23,8 +23,21 @@ class ReminderService {
   // Step 5: ask permission, set up once
   static bool _ready = false;
 
-  static Future<void> init() async {
-    if (_ready) return;
+  // ← CHANGED (Week 11 homework 2): everyone who calls init() gets the SAME
+  // future, so it runs once and anyone can `await` it. The Courses tab
+  // restores its bells at app start, maybe before the shell's init() call
+  // has finished — scheduling then would hit the unset timezone
+  // (LateInitializationError). Now schedule() simply waits for it.
+  static Future<void>? _initFuture;
+  static Future<void> init() => _initFuture ??= _init();
+
+  // throws instead of failing silently when notifications can't work here
+  static Future<void> _ensureReady() async {
+    await init();
+    if (!_ready) throw StateError("Notifications aren't available here");
+  }
+
+  static Future<void> _init() async {
     // try/catch (not in the lab): on a platform the plugin can't run on
     // (Windows desktop, widget tests) the app should still start
     try {
@@ -55,12 +68,15 @@ class ReminderService {
   }
 
   // Step 6: show a notification right now
-  static Future<void> showNow(String title, String body) => _plugin.show(
-    id: 0,
-    title: title,
-    body: body,
-    notificationDetails: _details,
-  );
+  static Future<void> showNow(String title, String body) async {
+    await _ensureReady(); // ← NEW (Week 11 HW 2)
+    await _plugin.show(
+      id: 0,
+      title: title,
+      body: body,
+      notificationDetails: _details,
+    );
+  }
 
   // Step 10: schedule one for later, and its twin cancel()
   static Future<void> schedule(
@@ -70,6 +86,7 @@ class ReminderService {
     DateTime when,
   ) async {
     if (!when.isAfter(DateTime.now())) return; // past = no-op
+    await _ensureReady(); // ← NEW (Week 11 HW 2)
     await _plugin.zonedSchedule(
       id: id,
       title: title,
@@ -80,7 +97,11 @@ class ReminderService {
     );
   }
 
-  static Future<void> cancel(int id) => _plugin.cancel(id: id);
+  static Future<void> cancel(int id) async {
+    await init(); // ← NEW (Week 11 HW 2)
+    if (!_ready) return; // nothing can have been scheduled here
+    await _plugin.cancel(id: id);
+  }
 
   // <- ADD (homework 1): the same notification EVERY day at hour:minute.
   // matchDateTimeComponents: time = "repeat whenever the clock shows this
@@ -92,6 +113,7 @@ class ReminderService {
     int hour,
     int minute,
   ) async {
+    await _ensureReady(); // ← NEW (Week 11 HW 2)
     final now = tz.TZDateTime.now(tz.local);
     var first = tz.TZDateTime(
       tz.local,
@@ -117,6 +139,7 @@ class ReminderService {
   // message saying what's wrong and how to fix it — so the app never
   // fails silently.
   static Future<String?> problem() async {
+    await init(); // ← NEW (Week 11 HW 2)
     if (!_ready) return "Notifications aren't available on this device.";
     const off = 'Notifications are off for Campus Buddy KICT. Switch them on: ';
 

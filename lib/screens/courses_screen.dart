@@ -5,6 +5,7 @@ import 'package:campus_buddy_kict/add_course_dialog.dart'; // ← NEW
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart'; // ← NEW
 import 'package:campus_buddy_kict/screens/confirm_screen.dart'; // ← NEW (exercise)
 import 'package:campus_buddy_kict/services/reminder_service.dart'; // <- ADD (Week 10)
+import 'package:campus_buddy_kict/services/notes_db.dart'; // ← NEW (W11 homework)
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -19,15 +20,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
   // ← CHANGED (Week 10 exercise): DateTime's own weekday numbers
   // (monday = 1 ... sunday = 7) — same values as before, so the Week 9 sort
   // still works, and _nextOccurrence can compare with now.weekday
-  static const _dayOrder = {
-    'Monday': DateTime.monday,
-    'Tuesday': DateTime.tuesday,
-    'Wednesday': DateTime.wednesday,
-    'Thursday': DateTime.thursday,
-    'Friday': DateTime.friday,
-    'Saturday': DateTime.saturday,
-    'Sunday': DateTime.sunday,
-  };
+  // (← MOVED in Week 11: now Course.weekdays, so the database's first-run
+  // seed can sort by day too)
+  static const _dayOrder = Course.weekdays;
 
   @override
   void initState() {
@@ -38,6 +33,61 @@ class _CoursesScreenState extends State<CoursesScreen> {
     _courses = List.of(
       sampleCourses,
     )..sort((a, b) => (_dayOrder[a.day] ?? 8).compareTo(_dayOrder[b.day] ?? 8));
+    // ← NEW (Week 11 homework 1): the samples above show for a split second
+    // (or for good, where there's no SQLite: web, Windows, tests) — then
+    // the saved courses replace them
+    _loadCourses();
+  }
+
+  // ---- ← NEW (Week 11 homework 1 + 2): the courses table ----
+
+  bool _dbReady = false; // false = no database (yet): keep the list in memory
+
+  Future<void> _loadCourses() async {
+    try {
+      // first run: the table was just created WITH the sample courses in
+      // it (see NotesDb._createCourses), so this is never empty by surprise
+      final saved = await NotesDb.instance.loadCourses();
+      if (!mounted) return;
+      setState(() => _courses = saved);
+      _dbReady = true;
+    } catch (e) {
+      debugPrint('CoursesScreen: no database, courses stay in memory — $e');
+      return;
+    }
+    await _restoreReminders(); // homework 2
+  }
+
+  // Homework 2: scheduled notifications are kept by the phone, but the
+  // flags were lost on restart (Week 10). Now the flags come back from the
+  // DB, so set every bell again — schedule() with the same id replaces any
+  // copy the phone still has, and moves a passed one to the next class.
+  Future<void> _restoreReminders() async {
+    for (final c in _courses.where((c) => c.reminderOn)) {
+      try {
+        await _scheduleReminder(c);
+      } catch (e) {
+        debugPrint('CoursesScreen: could not restore ${c.code} — $e');
+      }
+    }
+  }
+
+  // one course changed (star, enrolled, bell, edit)
+  void _dbSave(Course c) {
+    if (!_dbReady) return;
+    final position = _courses.indexOf(c);
+    if (position == -1) return;
+    NotesDb.instance.saveCourse(c, position).catchError((Object e) {
+      debugPrint('CoursesScreen: could not save ${c.code} — $e');
+    });
+  }
+
+  // the list's shape changed (add, remove, undo, reorder)
+  void _dbSaveAll() {
+    if (!_dbReady) return;
+    NotesDb.instance.saveAllCourses(_courses).catchError((Object e) {
+      debugPrint('CoursesScreen: could not save the courses — $e');
+    });
   }
 
   bool _isGrid = false; // ← NEW
@@ -50,6 +100,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         isFavorite: !_courses[index].isFavorite,
       );
     });
+    _dbSave(_courses[index]); // ← NEW (W11 homework 1)
   }
 
   void _toggleEnrolled(int index) {
@@ -59,6 +110,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         enrolled: !_courses[index].enrolled,
       );
     });
+    _dbSave(_courses[index]); // ← NEW (W11 homework 1)
   }
 
   Future<void> _addCourse() async {
@@ -70,6 +122,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
     if (course == null) return; // the user cancelled, so do nothing
     setState(() => _courses.add(course));
+    _dbSaveAll(); // ← NEW (W11 homework 1)
   }
 
   // ← NEW (Week 9 exercise): oldIndex/newIndex count rows ON SCREEN, which
@@ -93,6 +146,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         _courses.insert(_courses.indexOf(after[newIndex - 1]) + 1, moved);
       }
     });
+    _dbSaveAll(); // ← NEW (W11 homework 1): your order survives a restart
   }
 
   // <- ADD (Week 10 Step 13, made weekday-correct = in-class exercise).
@@ -205,6 +259,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() {
       _courses[i] = course.copyWith(reminderOn: !course.reminderOn);
     });
+    _dbSave(_courses[i]); // ← NEW (W11 homework 2): the bell survives too
   }
 
   // ← NEW (exercise): works here because this screen owns _courses
@@ -221,6 +276,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() {
       _courses = [for (final c in _courses) c.copyWith(isFavorite: false)];
     });
+    if (_dbReady) {
+      // ← NEW (W11 homework 1): one UPDATE for every row
+      NotesDb.instance.clearFavourites().catchError((Object e) {
+        debugPrint('CoursesScreen: could not clear favourites — $e');
+      });
+    }
   }
 
   @override
@@ -408,6 +469,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           final removed = _courses.removeAt(i); // remember WHAT
                           _cancelReminder(removed); // ← NEW (Week 10)
                           setState(() {});
+                          _dbSaveAll(); // ← NEW (W11 homework 1)
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('${removed.code} removed'),
@@ -423,6 +485,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                       removed,
                                     ),
                                   );
+                                  _dbSaveAll(); // ← NEW (W11 homework 1)
                                   // ← NEW (Week 10): bell was on -> set again
                                   if (removed.reminderOn) {
                                     _scheduleReminder(removed);
@@ -509,11 +572,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             if (answer == true) {
                               _cancelReminder(course); // ← NEW (Week 10)
                               setState(() => _courses.remove(course));
+                              _dbSaveAll(); // ← NEW (W11 homework 1)
                             } else if (answer is Course) {
                               // ← NEW (homework 2): replace that row
                               setState(() {
                                 _courses[_courses.indexOf(course)] = answer;
                               });
+                              _dbSave(answer); // ← NEW (W11 homework 1)
                               // ← NEW (Week 10): day/time may have changed,
                               // so move the reminder (same id replaces it)
                               if (answer.reminderOn &&
@@ -529,6 +594,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                       reminderOn: false,
                                     );
                                   });
+                                  _dbSave(_courses[j]); // ← NEW (W11 HW)
                                 }
                               }
                             }
@@ -557,6 +623,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                         course,
                                       ); // ← NEW (Week 10)
                                       setState(() => _courses.remove(course));
+                                      _dbSaveAll(); // ← NEW (W11 homework 1)
                                       Navigator.pop(context); // close the menu
                                     },
                                   ),

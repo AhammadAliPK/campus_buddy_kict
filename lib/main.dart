@@ -1,16 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/shell_screen.dart'; 
-import 'package:campus_buddy_kict/screens/about_screen.dart'; 
-import 'package:campus_buddy_kict/services/notes_db.dart';
-import 'package:campus_buddy_kict/models/note.dart';
+import 'package:campus_buddy_kict/shell_screen.dart';
+import 'package:campus_buddy_kict/screens/about_screen.dart';
+import 'package:campus_buddy_kict/screens/debug_db_screen.dart'; // ← NEW (W11 HW 3)
 
-void main() {
-  runApp(const CampusBuddyKictApp());
-  Future<void>(() async {   // TEMP
-    await NotesDb.instance.insert(Note(title: 'Test', body: 'DB works', updatedAt: DateTime.now()));
-    print(await NotesDb.instance.listAll());
-  });
-}
+void main() => runApp(const CampusBuddyKictApp());
 
 class CampusBuddyKictApp extends StatelessWidget {
   const CampusBuddyKictApp({super.key});
@@ -23,7 +16,10 @@ class CampusBuddyKictApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
       home: const ShellScreen(), // ← CHANGED
-      routes: {'/about': (context) => const AboutScreen()},
+      routes: {
+        '/about': (context) => const AboutScreen(),
+        '/debug-db': (context) => const DebugDbScreen(), // ← NEW (W11 HW 3)
+      },
     );
   }
 }

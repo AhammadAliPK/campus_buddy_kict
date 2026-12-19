@@ -1,6 +1,7 @@
 // <- UPDATE (Week 11) — replaces the Week 6 "coming soon" stub
 import 'dart:async'; // Timer, for the search debounce
 
+import 'package:flutter/foundation.dart'; // kDebugMode
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/note.dart';
 import 'package:campus_buddy_kict/services/notes_db.dart';
@@ -140,7 +141,14 @@ class _NotesScreenState extends State<NotesScreen> {
                 ),
                 onChanged: _onSearchChanged,
               )
-            : const Text('My notes'),
+            // ← NEW (W11 homework 3): hidden door to the debug screen —
+            // long-press the title; only in debug builds, never for users
+            : GestureDetector(
+                onLongPress: kDebugMode
+                    ? () => Navigator.pushNamed(context, '/debug-db')
+                    : null,
+                child: const Text('My notes'),
+              ),
         actions: [
           IconButton(
             icon: Icon(_searching ? Icons.close : Icons.search),
