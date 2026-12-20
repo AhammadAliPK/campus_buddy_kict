@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -110,6 +111,81 @@ class _CoursesScreenState extends State<CoursesScreen> {
         _courses[i] = _courses[i].copyWith(isFavorite: false);
       }
     });
+  }
+
+  // Steps 13 + in-class exercise: the next real class time.
+  // Handles a range like '15:30–16:50' (uses the start) and two days like
+  // 'Monday & Wednesday' (the earliest upcoming one wins).
+  // Returns null when the time can't be read (e.g. 'TBA').
+  //
+  // Test examples:
+  //   'Monday' 09:00, asked Monday 08:00    -> today 09:00
+  //   'Monday' 09:00, asked Monday 10:00    -> next Monday 09:00 (7 days later)
+  //   'Monday & Wednesday' 14:00, asked Tuesday 12:00 -> Wednesday 14:00
+  DateTime? _nextOccurrence(String day, String time) {
+    final start = time.split(RegExp(r'[–-]')).first.trim();
+    final parts = start.split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+
+    const weekdays = {
+      'monday': DateTime.monday,
+      'tuesday': DateTime.tuesday,
+      'wednesday': DateTime.wednesday,
+      'thursday': DateTime.thursday,
+      'friday': DateTime.friday,
+      'saturday': DateTime.saturday,
+      'sunday': DateTime.sunday,
+    };
+    final now = DateTime.now();
+    final days = weekdays.entries
+        .where((e) => day.toLowerCase().contains(e.key))
+        .map((e) => e.value)
+        .toList();
+
+    if (days.isEmpty) {
+      // unknown day name: the crude Step 13 rule (today, else tomorrow)
+      var when = DateTime(now.year, now.month, now.day, h, m);
+      if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+      return when;
+    }
+
+    DateTime? best;
+    for (final d in days) {
+      final ahead = (d - now.weekday + 7) % 7; // 0 = today
+      var when = DateTime(now.year, now.month, now.day + ahead, h, m);
+      if (!when.isAfter(now)) {
+        when = DateTime(now.year, now.month, now.day + ahead + 7, h, m);
+      }
+      if (best == null || when.isBefore(best)) best = when;
+    }
+    return best;
+  }
+
+  // Step 15: bell on = schedule 15 min before class, bell off = cancel
+  Future<void> _toggleReminder(Course course) async {
+    if (course.reminderOn) {
+      await ReminderService.cancel(course.code.hashCode);
+    } else {
+      final next = _nextOccurrence(course.day, course.time);
+      if (next == null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('${course.code} has no class time to remind you')));
+        return;
+      }
+      await ReminderService.schedule(
+        course.code.hashCode, // stable id per course
+        course.code,
+        '${course.name} starts in 15 minutes',
+        next.subtract(const Duration(minutes: 15)),
+      );
+    }
+    final i = _courses.indexOf(course); // works with filters on
+    if (i == -1 || !mounted) return;
+    setState(() =>
+        _courses[i] = _courses[i].copyWith(reminderOn: !course.reminderOn));
   }
 
   @override
@@ -320,14 +396,28 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 '${course.day} ${course.time} · ${course.venue}\n'
                                 '${course.instructor ?? 'TBA'}'),
                             isThreeLine: true,
-                            trailing: IconButton(
-                              icon: Icon(
-                                course.isFavorite
-                                    ? Icons.star
-                                    : Icons.star_border,
-                                color: course.isFavorite ? Colors.amber : null,
-                              ),
-                              onPressed: () => _toggleFavorite(course),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: Icon(course.reminderOn
+                                      ? Icons.notifications_active
+                                      : Icons.notifications_none),
+                                  tooltip: 'Remind me 15 min before class',
+                                  onPressed: () => _toggleReminder(course),
+                                ),
+                                IconButton(
+                                  icon: Icon(
+                                    course.isFavorite
+                                        ? Icons.star
+                                        : Icons.star_border,
+                                    color: course.isFavorite
+                                        ? Colors.amber
+                                        : null,
+                                  ),
+                                  onPressed: () => _toggleFavorite(course),
+                                ),
+                              ],
                             ),
                             onTap: () => _openDetail(course),
                             onLongPress: () => showModalBottomSheet(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -19,9 +20,20 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchKlTimes(); // in a FIELD, not inside build
   }
 
+  final _player = AudioPlayer(); // kept in the State, not in build()
+
   void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
+        _future = _service.fetchKlTimes().then((times) {
+          _player.play(AssetSource('sounds/bell.mp3')); // fresh data arrived
+          return times;
+        });
       });
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
 
   // Step 7: 'HH:MM' -> minutes since midnight. Returns null for '—'.
   int? _minutesOf(String time) {
