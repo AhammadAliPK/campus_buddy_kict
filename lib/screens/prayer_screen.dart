@@ -96,38 +96,43 @@ class _PrayerScreenState extends State<PrayerScreen> {
             }
           }
 
-          return Column(
-            children: [
-              // Step 8: "Asr in 2h 15m"
-              if (nextIndex != null)
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload(); // fetch again — same as the ⟳ button
+              await _future; // spinner stays until data/error is back
+            },
+            child: ListView(
+              children: [
+                // Week 8 Step 8: "Asr in 2h 15m"
+                if (nextIndex != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                        '${rows[nextIndex].$1} in '
+                        '${minutesLeft ~/ 60}h ${minutesLeft % 60}m',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: Theme.of(context).colorScheme.primary)),
+                  ),
                 Padding(
-                  padding: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.all(12),
                   child: Text(
-                      '${rows[nextIndex].$1} in '
-                      '${minutesLeft ~/ 60}h ${minutesLeft % 60}m',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.primary)),
+                    '${times.gregorianDate} · Malaysia method',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text('${times.gregorianDate} · Malaysia method',
-                    style: Theme.of(context).textTheme.titleMedium),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final (i, (name, time, icon)) in rows.indexed)
-                      if (i == nextIndex)
-                        Card(
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          child: _row(context, name, time, icon),
-                        )
-                      else
-                        _row(context, name, time, icon),
-                  ],
-                ),
-              ),
-            ],
+                // Week 8 Step 7: the next prayer gets a coloured Card
+                for (final (i, (name, time, icon)) in rows.indexed)
+                  if (i == nextIndex)
+                    Card(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      child: _row(context, name, time, icon),
+                    )
+                  else
+                    _row(context, name, time, icon),
+              ],
+            ),
           );
         },
       ),
