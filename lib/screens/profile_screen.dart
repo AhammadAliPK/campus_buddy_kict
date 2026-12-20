@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -19,6 +22,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
   late final VideoPlayerController _video;
+
+  // Assignment 8 (3): camera photo.
+  // Why it vanishes after a restart: the photo path is only kept in this
+  // State's memory (_photo), which is created fresh on every app start,
+  // and nothing saves it to permanent storage (Week 11 fixes that).
+  XFile? _photo;
+
+  Future<void> _takePhoto() async {
+    final photo = await ImagePicker().pickImage(source: ImageSource.camera);
+    if (photo == null || !mounted) return; // cancelled
+    setState(() => _photo = photo);
+  }
   bool _videoReady = false;
   @override
   void initState() {
@@ -79,6 +94,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
           ),
+          IconButton(
+            icon: const Icon(Icons.photo_camera),
+            tooltip: 'Take a profile photo',
+            onPressed: _takePhoto,
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -92,9 +112,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: CircleAvatar(
                 radius: 52,
                 backgroundColor: _ringColors[_ringIndex], // the ring
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 48,
-                  backgroundImage: AssetImage('assets/me.jpg'),
+                  backgroundImage: _photo == null
+                      ? const AssetImage('assets/me.jpg')
+                      : (kIsWeb
+                          ? NetworkImage(_photo!.path)
+                          : FileImage(File(_photo!.path))) as ImageProvider,
                 ),
               ),
             ),

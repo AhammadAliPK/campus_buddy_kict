@@ -3,7 +3,6 @@ import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/services/app_share.dart';
-import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 // Week 6 exercise answer:
 // The favourites live in _courses, which is private state inside
@@ -38,20 +37,6 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
-          // TEMPORARY (Checkpoint 2): delete this button afterwards
-          IconButton(
-            icon: const Icon(Icons.notifications_active_outlined),
-            onPressed: () {
-              ReminderService.showNow(
-                  'Campus Buddy KICT', 'Notifications are working!');
-              ReminderService.schedule(
-                999,
-                'Scheduled test',
-                'If you see this 1 minute after tapping, it works',
-                DateTime.now().add(const Duration(minutes: 1)),
-              );
-            },
-          ),
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'Share Campus Buddy KICT',

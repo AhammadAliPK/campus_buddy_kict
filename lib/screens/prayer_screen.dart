@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -13,6 +14,46 @@ class PrayerScreen extends StatefulWidget {
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   late Future<PrayerTimes> _future;
+
+  // Assignment 8 (1): daily Fajr reminder
+  static const _fajrId = 1001;
+  bool _fajrOn = false;
+
+  Future<void> _toggleFajr() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (_fajrOn) {
+      await ReminderService.cancel(_fajrId);
+      setState(() => _fajrOn = false);
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Daily Fajr reminder off')));
+      return;
+    }
+    if (!await ReminderService.isAllowed()) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(ReminderService.howToEnable),
+        duration: const Duration(seconds: 6),
+      ));
+      return;
+    }
+    final PrayerTimes times;
+    try {
+      times = await _future;
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Load the prayer times first, then try again')));
+      return;
+    }
+    final parts = times.fajr.split(':'); // '05:50'
+    final h = int.tryParse(parts[0]);
+    final m = parts.length > 1 ? int.tryParse(parts[1]) : null;
+    if (h == null || m == null) return;
+    await ReminderService.scheduleDaily(
+        _fajrId, 'Fajr at ${times.fajr}', 'Time for Fajr prayer', h, m);
+    if (!mounted) return;
+    setState(() => _fajrOn = true);
+    messenger.showSnackBar(SnackBar(
+        content: Text('Fajr reminder set for ${times.fajr} every day')));
+  }
 
   @override
   void initState() {
@@ -72,6 +113,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: const Text('Prayer times · KL'),
         actions: [
+          IconButton(
+            icon: Icon(_fajrOn ? Icons.alarm_on : Icons.alarm_add),
+            tooltip: 'Daily Fajr reminder',
+            onPressed: _toggleFajr,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),

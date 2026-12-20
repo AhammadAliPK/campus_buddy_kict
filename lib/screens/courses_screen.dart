@@ -166,6 +166,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   // Step 15: bell on = schedule 15 min before class, bell off = cancel
   Future<void> _toggleReminder(Course course) async {
+    // Assignment 8 (2): permission denied -> say how to fix it
+    if (!course.reminderOn && !await ReminderService.isAllowed()) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(ReminderService.howToEnable),
+        duration: const Duration(seconds: 6),
+      ));
+      return;
+    }
     if (course.reminderOn) {
       await ReminderService.cancel(course.code.hashCode);
     } else {

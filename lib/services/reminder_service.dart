@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -27,24 +28,51 @@ class ReminderService {
 
   static Future<void> init() async {
     if (_ready) return;
-    tzdata.initializeTimeZones();
-    tz.setLocalLocation(tz.getLocation('Asia/Kuala_Lumpur'));
+    try {
+      tzdata.initializeTimeZones();
+      tz.setLocalLocation(tz.getLocation('Asia/Kuala_Lumpur'));
 
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const ios = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-    );
-    await _plugin.initialize(
-      settings: const InitializationSettings(android: android, iOS: ios),
-    );
+      const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const ios = DarwinInitializationSettings(
+        requestAlertPermission: true,
+        requestBadgePermission: true,
+        requestSoundPermission: true,
+      );
+      await _plugin.initialize(
+        settings: const InitializationSettings(android: android, iOS: ios),
+      );
 
-    // Android 13+: runtime permission
+      // Android 13+: runtime permission
+      final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await androidImpl?.requestNotificationsPermission();
+      _ready = true;
+    } catch (e) {
+      // e.g. running in Chrome, where this plugin has no implementation
+      debugPrint('ReminderService.init failed: $e');
+    }
+  }
+
+  // Assignment 8 (2): can we actually send notifications right now?
+  static Future<bool> isAllowed() async {
+    if (!_ready) return false;
     final androidImpl = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
-    await androidImpl?.requestNotificationsPermission();
-    _ready = true;
+    if (androidImpl != null) {
+      return await androidImpl.areNotificationsEnabled() ?? false;
+    }
+    return true; // iPhone: decided once at the first prompt
+  }
+
+  // Assignment 8 (2): where the user switches notifications back on
+  static String get howToEnable {
+    if (kIsWeb) {
+      return 'Notifications only work on a phone or emulator, not in the browser.';
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return 'Notifications are off. Turn them on in Settings -> Notifications -> Campus Buddy KICT.';
+    }
+    return 'Notifications are off. Turn them on in Settings -> Apps -> Campus Buddy KICT -> Notifications.';
   }
 
   static Future<void> showNow(String title, String body) =>
@@ -61,6 +89,24 @@ class ReminderService {
       scheduledDate: tz.TZDateTime.from(when, tz.local),
       notificationDetails: _details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
+
+  // Assignment 8 (1): repeats every day at hour:minute
+  static Future<void> scheduleDaily(
+      int id, String title, String body, int hour, int minute) async {
+    final now = tz.TZDateTime.now(tz.local);
+    var first =
+        tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+    if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
+    await _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: first,
+      notificationDetails: _details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.time, // = every day
     );
   }
 
