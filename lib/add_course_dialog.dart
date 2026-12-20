@@ -48,28 +48,35 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
+    final formattedCode = _codeCtrl.text.trim().toUpperCase().replaceAll(
+      ' ',
+      '',
+    );
+
+    final code = formattedCode.replaceFirstMapped(
+      RegExp(r'^([A-Z]{4})(\d{4})$'),
+      (match) => '${match[1]} ${match[2]}',
+    );
+
     final Course course;
 
     if (widget.course == null) {
-      // Add a new course.
       course = Course(
-        _codeCtrl.text.trim().toUpperCase(),
+        code,
         _nameCtrl.text.trim(),
         _creditHours,
         _day,
         Icons.auto_stories,
       );
     } else {
-      // Update the existing course.
       course = widget.course!.copyWith(
-        code: _codeCtrl.text.trim().toUpperCase(),
+        code: code,
         name: _nameCtrl.text.trim(),
         creditHours: _creditHours,
         day: _day,
       );
     }
 
-    // Return the course to the previous screen.
     Navigator.pop(context, course);
   }
 
