@@ -1,4 +1,3 @@
-
 class PrayerTimes {
   final String imsak;
   final String fajr;
@@ -26,8 +25,7 @@ class PrayerTimes {
     Map<String, dynamic> timingsJson,
     String gregorianDate,
   ) {
-    String t(String key) =>
-        (timingsJson[key] as String?)?.split(' ')[0] ?? '—';
+    String t(String key) => (timingsJson[key] as String?)?.split(' ')[0] ?? '—';
 
     return PrayerTimes(
       imsak: t('Imsak'),

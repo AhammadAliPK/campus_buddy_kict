@@ -1,18 +1,13 @@
-
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 
 class EditCourseScreen extends StatefulWidget {
-  const EditCourseScreen({
-    super.key,
-    required this.course,
-  });
+  const EditCourseScreen({super.key, required this.course});
 
   final Course course;
 
   @override
-  State<EditCourseScreen> createState() =>
-      _EditCourseScreenState();
+  State<EditCourseScreen> createState() => _EditCourseScreenState();
 }
 
 class _EditCourseScreenState extends State<EditCourseScreen> {
@@ -38,21 +33,13 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
   void initState() {
     super.initState();
 
-    _codeController = TextEditingController(
-      text: widget.course.code,
-    );
+    _codeController = TextEditingController(text: widget.course.code);
 
-    _nameController = TextEditingController(
-      text: widget.course.name,
-    );
+    _nameController = TextEditingController(text: widget.course.name);
 
-    _timeController = TextEditingController(
-      text: widget.course.time,
-    );
+    _timeController = TextEditingController(text: widget.course.time);
 
-    _venueController = TextEditingController(
-      text: widget.course.venue,
-    );
+    _venueController = TextEditingController(text: widget.course.venue);
 
     _day = widget.course.day;
     _creditHours = widget.course.creditHours;
@@ -87,9 +74,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Course'),
-      ),
+      appBar: AppBar(title: const Text('Edit Course')),
 
       body: Form(
         key: _formKey,
@@ -135,10 +120,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                 border: OutlineInputBorder(),
               ),
               items: _days.map((day) {
-                return DropdownMenuItem(
-                  value: day,
-                  child: Text(day),
-                );
+                return DropdownMenuItem(value: day, child: Text(day));
               }).toList(),
               onChanged: (value) {
                 if (value != null) {

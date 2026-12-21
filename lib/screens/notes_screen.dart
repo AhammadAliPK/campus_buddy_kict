@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class NotesScreen extends StatelessWidget {
@@ -7,14 +6,9 @@ class NotesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Notes'),
-      ),
+      appBar: AppBar(title: const Text('My Notes')),
       body: const Center(
-        child: Text(
-          'Notes — coming soon',
-          style: TextStyle(fontSize: 18),
-        ),
+        child: Text('Notes — coming soon', style: TextStyle(fontSize: 18)),
       ),
     );
   }

@@ -1,14 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 
 class AddCourseDialog extends StatefulWidget {
   final Set<String> existingCodes;
 
-  const AddCourseDialog({
-    super.key,
-    required this.existingCodes,
-  });
+  const AddCourseDialog({super.key, required this.existingCodes});
 
   @override
   State<AddCourseDialog> createState() => _AddCourseDialogState();
@@ -25,13 +21,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   // Day dropdown
   String _day = 'Monday';
 
-  static const _days = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-  ];
+  static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
   // Credit hours slider
   int _creditHours = 3;
@@ -105,9 +95,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
               // 2. Course name
               TextFormField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Course name',
-                ),
+                decoration: const InputDecoration(labelText: 'Course name'),
                 validator: (v) {
                   if (v?.trim().isEmpty ?? true) {
                     return 'Name is required';
@@ -144,14 +132,9 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
               // 3. Day dropdown
               DropdownButtonFormField<String>(
                 initialValue: _day,
-                decoration: const InputDecoration(
-                  labelText: 'Day',
-                ),
+                decoration: const InputDecoration(labelText: 'Day'),
                 items: _days.map((d) {
-                  return DropdownMenuItem<String>(
-                    value: d,
-                    child: Text(d),
-                  );
+                  return DropdownMenuItem<String>(value: d, child: Text(d));
                 }).toList(),
                 onChanged: (v) {
                   if (v != null) {
@@ -198,10 +181,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Add'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Add')),
       ],
     );
   }

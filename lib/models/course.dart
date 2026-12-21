@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class Course {
@@ -7,6 +6,7 @@ class Course {
   final int creditHours;
   final String day;
   final IconData icon;
+  final bool reminderOn;
 
   // Week 4 Assignment 3
   final String time;
@@ -28,9 +28,9 @@ class Course {
     this.instructor,
     this.isFavorite = false,
     this.enrolled = false,
+    this.reminderOn = false,
   });
 
-  
   Course copyWith({
     String? code,
     String? name,
@@ -42,6 +42,7 @@ class Course {
     String? instructor,
     bool? isFavorite,
     bool? enrolled,
+    bool? reminderOn,
   }) {
     return Course(
       code: code ?? this.code,
@@ -54,6 +55,7 @@ class Course {
       instructor: instructor ?? this.instructor,
       isFavorite: isFavorite ?? this.isFavorite,
       enrolled: enrolled ?? this.enrolled,
+      reminderOn: reminderOn ?? this.reminderOn,
     );
   }
 }

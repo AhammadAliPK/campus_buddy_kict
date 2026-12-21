@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,12 +10,7 @@ class LinkItem {
   final IconData icon;
   final String uri;
 
-  const LinkItem(
-    this.title,
-    this.subtitle,
-    this.icon,
-    this.uri,
-  );
+  const LinkItem(this.title, this.subtitle, this.icon, this.uri);
 }
 
 const _links = [
@@ -52,34 +46,22 @@ const _links = [
   ),
 ];
 
+class LinksScreen extends StatefulWidget {
+  const LinksScreen({super.key});
 
-  class LinksScreen extends StatefulWidget {
-    const LinksScreen({super.key});
+  @override
+  State<LinksScreen> createState() => _LinksScreenState();
+}
 
-    @override
-    State<LinksScreen> createState() => _LinksScreenState();
-  }
+class _LinksScreenState extends State<LinksScreen> {
+  bool _openInApp = false;
 
-  class _LinksScreenState extends State<LinksScreen> {
-    bool _openInApp = false;
-
-  
-  Future<void> _open(
-    BuildContext context,
-    String uri,
-  ) async {
-    final ok = await LinkOpener.open(
-      uri,
-      inApp: _openInApp,
-    );
+  Future<void> _open(BuildContext context, String uri) async {
+    final ok = await LinkOpener.open(uri, inApp: _openInApp);
 
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Cannot open $uri on this device',
-          ),
-        ),
+        SnackBar(content: Text('Cannot open $uri on this device')),
       );
     }
   }
@@ -88,19 +70,21 @@ const _links = [
     _open(context, 'tel:+60361964000');
   }
 
-  
   void _emailAdvisor(BuildContext context) {
     final emailUri = Uri(
       scheme: 'mailto',
       path: 'siti_asma@iium.edu.my',
-      query: Uri(queryParameters: {
-        'subject': 'Academic Advising Session',
-        'body': 'Assalamualaikum,\n\n'
-            'I would like to request an academic advising session.\n\n'
-            'Name: Syarifah Noraqielah\n'
-            'Matric No: 2310400\n\n'
-            'Thank you.',
-      }).query,
+      query: Uri(
+        queryParameters: {
+          'subject': 'Academic Advising Session',
+          'body':
+              'Assalamualaikum,\n\n'
+              'I would like to request an academic advising session.\n\n'
+              'Name: Syarifah Noraqielah\n'
+              'Matric No: 2310400\n\n'
+              'Thank you.',
+        },
+      ).query,
     );
 
     _open(context, emailUri.toString());
@@ -112,43 +96,37 @@ const _links = [
       Platform.isAndroid
           ? 'geo:3.0717,101.7182?q=IIUM+Gombak+Campus'
           : 'https://maps.apple.com/'
-              '?q=IIUM+Gombak+Campus'
-              '&ll=3.0717,101.7182',
+                '?q=IIUM+Gombak+Campus'
+                '&ll=3.0717,101.7182',
     );
   }
 
   void _share() {
     SharePlus.instance.share(
-      ShareParams(
-        text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.',
-      ),
+      ShareParams(text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.'),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Campus links'),
-      ),
+      appBar: AppBar(title: const Text('Campus links')),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-        SwitchListTile(
-          title: const Text('Open in-app'),
-          subtitle: const Text(
-            'Open website links inside Campus Buddy KICT',
+          SwitchListTile(
+            title: const Text('Open in-app'),
+            subtitle: const Text('Open website links inside Campus Buddy KICT'),
+            secondary: const Icon(Icons.open_in_browser),
+            value: _openInApp,
+            onChanged: (value) {
+              setState(() {
+                _openInApp = value;
+              });
+            },
           ),
-          secondary: const Icon(Icons.open_in_browser),
-          value: _openInApp,
-          onChanged: (value) {
-            setState(() {
-              _openInApp = value;
-            });
-          },
-        ),
 
-        const Divider(),
+          const Divider(),
 
           ..._links.map(
             (link) => Card(
@@ -180,7 +158,7 @@ const _links = [
               Platform.isAndroid
                   ? 'geo:3.84618,103.30821?q=IIUM+Kuantan+Campus'
                   : 'https://www.google.com/maps/search/?api=1'
-                    '&query=IIUM+Kuantan+Campus',
+                        '&query=IIUM+Kuantan+Campus',
             ),
           ),
 
@@ -192,9 +170,7 @@ const _links = [
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const MapViewerScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
               );
             },
           ),
@@ -231,8 +207,7 @@ class MapViewerScreen extends StatefulWidget {
   const MapViewerScreen({super.key});
 
   @override
-  State<MapViewerScreen> createState() =>
-      _MapViewerScreenState();
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
 }
 
 class _MapViewerScreenState extends State<MapViewerScreen> {
@@ -247,9 +222,7 @@ class _MapViewerScreenState extends State<MapViewerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Campus map'),
-      ),
+      appBar: AppBar(title: const Text('Campus map')),
       body: Column(
         children: [
           const Padding(
@@ -265,11 +238,7 @@ class _MapViewerScreenState extends State<MapViewerScreen> {
               key: _viewerKey,
               minScale: 1,
               maxScale: 5,
-              child: Center(
-                child: Image.asset(
-                  'assets/campus_map.png',
-                ),
-              ),
+              child: Center(child: Image.asset('assets/campus_map.png')),
             ),
           ),
 

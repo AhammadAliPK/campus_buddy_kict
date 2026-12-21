@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'package:campus_buddy_kict/models/course.dart';
@@ -6,16 +5,12 @@ import 'package:campus_buddy_kict/screens/edit_course_screen.dart';
 import 'package:campus_buddy_kict/models/course_detail_result.dart';
 
 class CourseDetailScreen extends StatefulWidget {
-  const CourseDetailScreen({
-    super.key,
-    required this.course,
-  });
+  const CourseDetailScreen({super.key, required this.course});
 
   final Course course;
 
   @override
-  State<CourseDetailScreen> createState() =>
-      _CourseDetailScreenState();
+  State<CourseDetailScreen> createState() => _CourseDetailScreenState();
 }
 
 class _CourseDetailScreenState extends State<CourseDetailScreen> {
@@ -28,20 +23,13 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   }
 
   void _returnToCourses() {
-    Navigator.pop(
-      context,
-      CourseDetailResult(updatedCourse: _course),
-    );
+    Navigator.pop(context, CourseDetailResult(updatedCourse: _course));
   }
 
   Future<void> _editCourse() async {
     final updated = await Navigator.push<Course>(
       context,
-      MaterialPageRoute(
-        builder: (_) => EditCourseScreen(
-          course: _course,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => EditCourseScreen(course: _course)),
     );
 
     if (!mounted || updated == null) {
@@ -81,19 +69,14 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    _course.icon,
-                    size: 48,
-                  ),
+                  Icon(_course.icon, size: 48),
 
                   const SizedBox(width: 16),
 
                   Expanded(
                     child: Text(
                       _course.name,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall,
+                      style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ),
                 ],
@@ -101,17 +84,13 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
 
               const SizedBox(height: 16),
 
-              Text(
-                '${_course.creditHours} credit hours · ${_course.day}',
-              ),
+              Text('${_course.creditHours} credit hours · ${_course.day}'),
 
               const SizedBox(height: 16),
 
               Text('Time: ${_course.time}'),
               Text('Venue: ${_course.venue}'),
-              Text(
-                'Instructor: ${_course.instructor ?? 'TBA'}',
-              ),
+              Text('Instructor: ${_course.instructor ?? 'TBA'}'),
 
               const Spacer(),
 

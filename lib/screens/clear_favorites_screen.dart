@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class ClearFavoritesScreen extends StatelessWidget {
@@ -7,19 +6,14 @@ class ClearFavoritesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Clear Favourites'),
-      ),
+      appBar: AppBar(title: const Text('Clear Favourites')),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Text(
               'Are you sure?',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 24),
