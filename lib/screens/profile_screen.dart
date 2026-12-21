@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -8,148 +11,243 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String _nickname = 'Guest Student';
-  String _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
-  String _matric = '202300000';
-  final _nicknameCtrl = TextEditingController();
-  final _bioCtrl = TextEditingController();
-  final _matricCtrl = TextEditingController();
   bool _editing = false;
+  String _nickname = 'Guest Student';
+  String _bio = 'Kulliyyah of ICT · Year 2 · Loves nasi ayam and clean code';
+  String _matric = '2315641';
+
+  late final TextEditingController _nameController;
+  late final TextEditingController _bioController;
+  late final TextEditingController _matricController;
+
+  // Week 9: double-tap avatar ring color
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+
+  // Assignment 8: camera / gallery profile photo
+  final _picker = ImagePicker();
+  File? _photo;
+
+  // Week 10: video player
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
+
   @override
   void initState() {
     super.initState();
-    _nicknameCtrl.text = _nickname;
-    _bioCtrl.text = _bio;
-    _matricCtrl.text = _matric;
-    
+    _nameController = TextEditingController(text: _nickname);
+    _bioController = TextEditingController(text: _bio);
+    _matricController = TextEditingController(text: _matric);
+
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
+    _video.initialize().then((_) {
+      if (!mounted) return;
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
 
   @override
   void dispose() {
-    _nicknameCtrl.dispose();
-    _bioCtrl.dispose();
-    _matricCtrl.dispose();
+    _nameController.dispose();
+    _bioController.dispose();
+    _matricController.dispose();
+    _video.dispose();
     super.dispose();
   }
 
-  void _toggleEdit() {
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 800,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+      setState(() => _photo = File(picked.path));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open camera/gallery: $e')),
+      );
+    }
+  }
+
+  void _showPhotoOptions() {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Take photo'),
+              onTap: () {
+                Navigator.pop(context);
+                _pickPhoto(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choose from gallery'),
+              onTap: () {
+                Navigator.pop(context);
+                _pickPhoto(ImageSource.gallery);
+              },
+            ),
+            if (_photo != null)
+              ListTile(
+                leading: const Icon(Icons.restore),
+                title: const Text('Reset to default photo'),
+                onTap: () {
+                  Navigator.pop(context);
+                  setState(() => _photo = null);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _startEditing() {
+    _nameController.text = _nickname;
+    _bioController.text = _bio;
+    _matricController.text = _matric;
+    setState(() => _editing = true);
+  }
+
+  void _saveProfile() {
+    final trimmedName = _nameController.text.trim();
+    final trimmedBio = _bioController.text.trim();
+    final trimmedMatric = _matricController.text.trim();
     setState(() {
-      if (_editing) {
-        
-        if (_nicknameCtrl.text.trim().isEmpty) {
-            _nickname = 'Guest Student';
-            _nicknameCtrl.text = 'Guest Student'; 
-          } else {
-            _nickname = _nicknameCtrl.text;
-          }
-        _bio = _bioCtrl.text.trim();
-        _matric = _matricCtrl.text.trim();
-      }
+      _nickname = trimmedName.isEmpty ? 'Guest Student' : trimmedName;
+      _bio = trimmedBio;
+      _matric = trimmedMatric;
+      _editing = false;
     });
-    _editing = !_editing;
   }
 
   @override
   Widget build(BuildContext context) {
+    final ImageProvider avatarImage = _photo != null
+        ? FileImage(_photo!) as ImageProvider
+        : const AssetImage('assets/profile.jpg');
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Profile'),
-        actions: [
-          IconButton(
-            icon: Icon(_editing ? Icons.check : Icons.edit),
-            onPressed: _toggleEdit,
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            GestureDetector(
-  onDoubleTap: () =>
-      setState(() => _ringIndex = (_ringIndex + 1) % 3),
-  child: CircleAvatar(
-    radius: 52, // the ring
-    backgroundColor: _ringColors[_ringIndex],
-    child: const CircleAvatar(
-      radius: 48,
-      backgroundImage: NetworkImage('https://picsum.photos/200'),
-    ),
-  ),
-),
-            const SizedBox(height: 12),
-            if (_editing) ...[
-              TextField(
-                controller: _nicknameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nickname',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.person),
+      appBar: AppBar(title: const Text('Profile')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              GestureDetector(
+                onDoubleTap: () =>
+                    setState(() => _ringIndex = (_ringIndex + 1) % 3),
+                child: CircleAvatar(
+                  radius: 52,
+                  backgroundColor: _ringColors[_ringIndex],
+                  child: CircleAvatar(
+                    radius: 48,
+                    backgroundImage: avatarImage,
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _bioCtrl,
-                maxLines: 3,
-                keyboardType: TextInputType.multiline,
-                decoration: const InputDecoration(
-                  labelText: 'Bio',
-                  border: OutlineInputBorder(),
-                ),
+              TextButton.icon(
+                onPressed: _showPhotoOptions,
+                icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                label: const Text('Change photo'),
               ),
               const SizedBox(height: 8),
-              TextField(
-                controller: _matricCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Matric Number',
-                  border: OutlineInputBorder(),
-                ),              
-              ),
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: _toggleEdit,
-                icon: const Icon(Icons.save),
-                label: const Text('Save'),
-              ),
-              TextButton(
-                onPressed: () {
+              if (_editing) ...[
+                TextField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Nickname',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _bioController,
+                  decoration: const InputDecoration(
+                    labelText: 'Bio',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _matricController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Matric number',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(() => _editing = false),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: _saveProfile,
+                      child: const Text('Save'),
+                    ),
+                  ],
+                ),
+              ] else ...[
+                Text(
+                  _nickname,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _bio,
+                  style: TextStyle(color: Colors.grey.shade700),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Matric: $_matric',
+                  style: TextStyle(color: Colors.grey.shade600),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _startEditing,
+                  icon: const Icon(Icons.edit),
+                  label: const Text('Edit profile'),
+                ),
+              ],
+              const SizedBox(height: 16),
+              GestureDetector(
+                onTap: () {
+                  if (!_videoReady) return;
                   setState(() {
-                   
-                    _nickname = 'Guest Student';
-                    _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
-                    _matric = '202300000';
-                    
-                    _nicknameCtrl.text = 'Guest Student';
-                    _bioCtrl.text = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
-                    _matricCtrl.text = '202300000'; 
+                    _video.value.isPlaying ? _video.pause() : _video.play();
                   });
                 },
-                child: const Text('Reset'),
-              ),
-] else ...[
-              Text(
-                _nickname,
-                style: Theme.of(context).textTheme.headlineSmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _bio,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.black54),
-              ),
-              const SizedBox(height: 6),
-              Text(                    
-                _matric,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.grey, fontSize: 14),
+                child: _videoReady
+                    ? AspectRatio(
+                        aspectRatio: _video.value.aspectRatio,
+                        child: VideoPlayer(_video),
+                      )
+                    : const Text('Loading video...'),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );

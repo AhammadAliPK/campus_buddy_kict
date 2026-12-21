@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favorites_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -81,6 +82,59 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
     if (course == null) return;
     setState(() => _courses.add(course));
+  }
+
+  // In-Class Exercise: weekday-correct _nextOccurrence
+  // Test examples:
+  // 1. Monday 09:00, asked Monday 08:00 -> today (Monday) 09:00
+  // 2. Monday 09:00, asked Monday 10:00 -> next Monday 09:00 (+7 days)
+  // 3. Tuesday 14:00, asked Thursday 10:00 -> next Tuesday 14:00 (+5 days)
+  DateTime? _nextOccurrence(String day, String time) {
+    const dayNumbers = {
+      'Monday': DateTime.monday,
+      'Tuesday': DateTime.tuesday,
+      'Wednesday': DateTime.wednesday,
+      'Thursday': DateTime.thursday,
+      'Friday': DateTime.friday,
+      'Saturday': DateTime.saturday,
+      'Sunday': DateTime.sunday,
+    };
+
+    final match = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(time);
+    if (match == null) return null;
+
+    var hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final upper = time.toUpperCase();
+    final startPart = time.split('-').first.toUpperCase();
+
+    if (startPart.contains('PM') && hour < 12) {
+      hour += 12;
+    } else if (startPart.contains('AM') && hour == 12) {
+      hour = 0;
+    } else if (!startPart.contains('AM') && !startPart.contains('PM')) {
+      if (upper.contains('PM') && hour < 12) {
+        final endMatch = time.contains('-')
+            ? RegExp(r'(\d{1,2}):(\d{2})').firstMatch(time.split('-')[1])
+            : null;
+        final endHour =
+            endMatch != null ? int.parse(endMatch.group(1)!) : hour;
+        final crossesNoon = endHour == 12 && hour < 12;
+        if (!crossesNoon) hour += 12;
+      } else if (upper.contains('AM') && hour == 12) {
+        hour = 0;
+      }
+    }
+
+    final now = DateTime.now();
+    final targetWeekday = dayNumbers[day] ?? now.weekday;
+    final daysAhead = (targetWeekday - now.weekday + 7) % 7;
+
+    var when = DateTime(now.year, now.month, now.day + daysAhead, hour, minute);
+    if (!when.isAfter(now)) {
+      when = when.add(const Duration(days: 7));
+    }
+    return when;
   }
 
   @override
@@ -195,7 +249,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text('No courses - add one below'),
+                        const Text('No courses — add one below'),
                         const SizedBox(height: 12),
                         FilledButton.icon(
                           onPressed: _addCourse,
@@ -278,7 +332,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             itemCount: shown.length,
                             itemBuilder: (context, index) {
                               final course = shown[index];
-                              // Swipe-remove is kept in the list view only (not grid view).
                               return Dismissible(
                                 key: ValueKey('${course.code}_${course.day}'),
                                 direction: DismissDirection.endToStart,
@@ -368,15 +421,62 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     '${course.day} ${course.time} · ${course.venue}\nInstructor: ${course.instructor ?? 'TBA'}',
                                   ),
                                   isThreeLine: true,
-                                  trailing: IconButton(
-                                    icon: Icon(
-                                      course.isFavorite
-                                          ? Icons.star
-                                          : Icons.star_border,
-                                    ),
-                                    color:
-                                        course.isFavorite ? Colors.amber : null,
-                                    onPressed: () => _toggleFavorite(course),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: Icon(
+                                          course.reminderOn
+                                              ? Icons.notifications_active
+                                              : Icons.notifications_none,
+                                        ),
+                                        onPressed: () async {
+                                          final notifId =
+                                              '${course.code}_${course.day}'
+                                                      .hashCode &
+                                                  0x7fffffff;
+                                          if (course.reminderOn) {
+                                            await ReminderService.cancel(
+                                                notifId);
+                                          } else {
+                                            final next = _nextOccurrence(
+                                              course.day,
+                                              course.time,
+                                            );
+                                            if (next == null) return;
+                                            final when = next.subtract(
+                                              const Duration(minutes: 15),
+                                            );
+                                            await ReminderService.schedule(
+                                              notifId,
+                                              course.code,
+                                              '${course.name} starts in 15 minutes',
+                                              when,
+                                            );
+                                          }
+                                          if (!mounted) return;
+                                          final idx = _courses.indexOf(course);
+                                          if (idx != -1) {
+                                            setState(() => _courses[idx] =
+                                                _courses[idx].copyWith(
+                                              reminderOn: !course.reminderOn,
+                                            ));
+                                          }
+                                        },
+                                      ),
+                                      IconButton(
+                                        icon: Icon(
+                                          course.isFavorite
+                                              ? Icons.star
+                                              : Icons.star_border,
+                                        ),
+                                        color: course.isFavorite
+                                            ? Colors.amber
+                                            : null,
+                                        onPressed: () =>
+                                            _toggleFavorite(course),
+                                      ),
+                                    ],
                                   ),
                                   onTap: () async {
                                     final result = await Navigator.push(

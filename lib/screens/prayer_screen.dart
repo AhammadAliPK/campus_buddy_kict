@@ -1,7 +1,9 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -11,10 +13,18 @@ class PrayerScreen extends StatefulWidget {
 }
 
 class _PrayerScreenState extends State<PrayerScreen> {
+  static const int _fajrNotificationId = 1001;
+  static const String _fajrPrefKey = 'fajr_reminder_on';
+
   final _service = PrayerService();
+  final _player = AudioPlayer();
   late Future<PrayerTimes> _future;
 
   String _selectedCity = 'Kuala Lumpur';
+  String? _pinnedName;
+  bool _fajrReminderOn = false;
+  bool _notificationsEnabled = true;
+
   static const _cities = [
     'Kuala Lumpur',
     'Kuantan',
@@ -26,33 +36,151 @@ class _PrayerScreenState extends State<PrayerScreen> {
   void initState() {
     super.initState();
     _future = _service.fetchTimes(_selectedCity);
-    _loadSavedCity();
+    _loadPrefsAndPermission();
   }
 
-  Future<void> _loadSavedCity() async {
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadPrefsAndPermission() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('prayer_city');
-    if (saved != null && _cities.contains(saved) && saved != _selectedCity) {
-      setState(() {
-        _selectedCity = saved;
+    final savedCity = prefs.getString('prayer_city');
+    final savedFajr = prefs.getBool(_fajrPrefKey) ?? false;
+    final enabled = await ReminderService.areNotificationsEnabled();
+
+    if (!mounted) return;
+    setState(() {
+      _fajrReminderOn = savedFajr && enabled;
+      _notificationsEnabled = enabled;
+      if (savedCity != null &&
+          _cities.contains(savedCity) &&
+          savedCity != _selectedCity) {
+        _selectedCity = savedCity;
         _future = _service.fetchTimes(_selectedCity);
-      });
+      }
+    });
+  }
+
+  Future<void> _checkNotificationPermission() async {
+    var enabled = await ReminderService.areNotificationsEnabled();
+    if (!enabled) {
+      await ReminderService.requestPermission();
+      enabled = await ReminderService.areNotificationsEnabled();
     }
+    if (!mounted) return;
+    setState(() => _notificationsEnabled = enabled);
+    if (!enabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Enable notifications in Settings → Apps → Campus Buddy KICT → Notifications.',
+          ),
+        ),
+      );
+    }
+  }
+
+  (int, int)? _parseHourMinute(String time) {
+    final match = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(time);
+    if (match == null) return null;
+    return (int.parse(match.group(1)!), int.parse(match.group(2)!));
+  }
+
+  Future<void> _scheduleFajr(String fajrTime) async {
+    final hm = _parseHourMinute(fajrTime);
+    if (hm == null) return;
+    await ReminderService.scheduleDaily(
+      id: _fajrNotificationId,
+      title: 'Fajr Prayer · $_selectedCity',
+      body: 'It is time for Fajr ($fajrTime).',
+      hour: hm.$1,
+      minute: hm.$2,
+    );
+  }
+
+  Future<void> _toggleFajrReminder(bool value, String fajrTime) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    if (!value) {
+      await ReminderService.cancel(_fajrNotificationId);
+      await prefs.setBool(_fajrPrefKey, false);
+      if (!mounted) return;
+      setState(() => _fajrReminderOn = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Daily Fajr reminder turned off')),
+      );
+      return;
+    }
+
+    var enabled = await ReminderService.areNotificationsEnabled();
+    if (!enabled) {
+      await ReminderService.requestPermission();
+      enabled = await ReminderService.areNotificationsEnabled();
+    }
+
+    if (!enabled) {
+      if (!mounted) return;
+      setState(() {
+        _notificationsEnabled = false;
+        _fajrReminderOn = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Notifications are off. Turn them on in Settings → Apps → Campus Buddy KICT → Notifications.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    await _scheduleFajr(fajrTime);
+    await prefs.setBool(_fajrPrefKey, true);
+    if (!mounted) return;
+    setState(() {
+      _notificationsEnabled = true;
+      _fajrReminderOn = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Daily Fajr reminder set for $fajrTime ($_selectedCity)'),
+      ),
+    );
   }
 
   Future<void> _changeCity(String? newCity) async {
     if (newCity == null || newCity == _selectedCity) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('prayer_city', newCity);
+    final next = _service.fetchTimes(newCity);
     setState(() {
       _selectedCity = newCity;
-      _future = _service.fetchTimes(_selectedCity);
+      _future = next;
     });
+    next.then((times) {
+      if (_fajrReminderOn && mounted) {
+        _scheduleFajr(times.fajr);
+      }
+    }).catchError((_) {});
   }
 
-  void _reload() => setState(() {
-        _future = _service.fetchTimes(_selectedCity);
-      });
+  void _reload() {
+    final next = _service.fetchTimes(_selectedCity);
+    setState(() {
+      _future = next;
+    });
+    next.then((times) {
+      if (mounted) {
+        _player.play(AssetSource('sounds/bell.mp3'));
+        if (_fajrReminderOn) {
+          _scheduleFajr(times.fajr);
+        }
+      }
+    }).catchError((_) {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -111,17 +239,22 @@ class _PrayerScreenState extends State<PrayerScreen> {
           int? diffMinutes;
 
           for (final (name, time, _) in rows) {
-            final parts = time.split(':');
-            if (parts.length == 2) {
-              final h = int.tryParse(parts[0]) ?? 0;
-              final m = int.tryParse(parts[1]) ?? 0;
-              final rowMinutes = h * 60 + m;
-
+            final hm = _parseHourMinute(time);
+            if (hm != null) {
+              final rowMinutes = hm.$1 * 60 + hm.$2;
               if (rowMinutes > nowMinutes) {
                 nextPrayer = name;
                 diffMinutes = rowMinutes - nowMinutes;
                 break;
               }
+            }
+          }
+
+          if (_pinnedName != null) {
+            final pinnedIndex = rows.indexWhere((r) => r.$1 == _pinnedName);
+            if (pinnedIndex != -1) {
+              final pinnedRow = rows.removeAt(pinnedIndex);
+              rows.insert(0, pinnedRow);
             }
           }
 
@@ -143,6 +276,39 @@ class _PrayerScreenState extends State<PrayerScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
+                if (!_notificationsEnabled)
+                  Card(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    margin: const EdgeInsets.only(top: 8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.notifications_off_outlined,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onErrorContainer,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Notifications are disabled. Enable them in phone Settings for Fajr and class reminders.',
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onErrorContainer,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _checkNotificationPermission,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 Container(
                   width: double.infinity,
                   margin: const EdgeInsets.only(top: 8),
@@ -178,16 +344,75 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     ],
                   ),
                 ),
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: SwitchListTile(
+                    secondary: Icon(
+                      _fajrReminderOn
+                          ? Icons.notifications_active
+                          : Icons.notifications_none,
+                    ),
+                    title: const Text('Daily Fajr reminder'),
+                    subtitle: Text('Repeats every day at ${times.fajr}'),
+                    value: _fajrReminderOn,
+                    onChanged: (val) => _toggleFajrReminder(val, times.fajr),
+                  ),
+                ),
                 for (final (name, time, icon) in rows)
-                  name == nextPrayer
-                      ? Card(
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          child: ListTile(
+                  Dismissible(
+                    key: ValueKey('${name}_${name == _pinnedName}'),
+                    direction: DismissDirection.startToEnd,
+                    background: Container(
+                      color: Theme.of(context).colorScheme.primary,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.only(left: 24),
+                      child: const Icon(Icons.push_pin, color: Colors.white),
+                    ),
+                    onDismissed: (_) {
+                      setState(() => _pinnedName = name);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('$name pinned to top')),
+                      );
+                    },
+                    child: name == nextPrayer
+                        ? Card(
+                            color:
+                                Theme.of(context).colorScheme.primaryContainer,
+                            child: ListTile(
+                              leading: Icon(icon),
+                              title: Row(
+                                children: [
+                                  Text(
+                                    name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  if (name == _pinnedName) ...[
+                                    const SizedBox(width: 6),
+                                    const Icon(Icons.push_pin, size: 16),
+                                  ],
+                                ],
+                              ),
+                              trailing: Text(
+                                time,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          )
+                        : ListTile(
                             leading: Icon(icon),
-                            title: Text(
-                              name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold),
+                            title: Row(
+                              children: [
+                                Text(name),
+                                if (name == _pinnedName) ...[
+                                  const SizedBox(width: 6),
+                                  const Icon(Icons.push_pin, size: 16),
+                                ],
+                              ],
                             ),
                             trailing: Text(
                               time,
@@ -197,18 +422,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                                   ?.copyWith(fontWeight: FontWeight.bold),
                             ),
                           ),
-                        )
-                      : ListTile(
-                          leading: Icon(icon),
-                          title: Text(name),
-                          trailing: Text(
-                            time,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                        ),
+                  ),
               ],
             ),
           );

@@ -18,13 +18,13 @@ class HomeScreen extends StatelessWidget {
             onPressed: () => SharePlus.instance.share(
               ShareParams(text: 'Campus Buddy KICT built in CSCI 4311 at IIUM.'),
             ),
-          ),
+          ), // IconButton
           IconButton(
             icon: const Icon(Icons.info_outline),
             onPressed: () => Navigator.pushNamed(context, '/about'),
-          ),
+          ), // IconButton
         ],
-      ),
+      ), // AppBar
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
