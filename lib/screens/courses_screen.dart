@@ -124,24 +124,44 @@ class _CoursesScreenState extends State<CoursesScreen> {
   bool _favoritesOnly = false;
 
   DateTime _nextOccurrence(String day, String time) {
-    final parts = time.split(':');
+    final dayMap = {
+      'Monday': DateTime.monday,
+      'Tuesday': DateTime.tuesday,
+      'Wednesday': DateTime.wednesday,
+      'Thursday': DateTime.thursday,
+      'Friday': DateTime.friday,
+      'Saturday': DateTime.saturday,
+      'Sunday': DateTime.sunday,
+    };
+
+    final parts = time.split('–').first.trim().split(':');
     final now = DateTime.now();
+
+    final targetDay = dayMap[day]!;
+    final daysUntil = (targetDay - now.weekday + 7) % 7;
 
     var when = DateTime(
       now.year,
       now.month,
-      now.day,
+      now.day + daysUntil,
       int.parse(parts[0]),
       int.parse(parts[1]),
     );
 
-    // If that time already passed today, use tomorrow.
     if (!when.isAfter(now)) {
-      when = when.add(const Duration(days: 1));
+      when = when.add(const Duration(days: 7));
     }
 
     return when;
   }
+  // Test 1: Monday 09:00, asked Monday 08:00
+  // Expected: Today (Monday) at 09:00.
+
+  // Test 2: Monday 09:00, asked Monday 10:00
+  // Expected: Next Monday at 09:00.
+
+  // Test 3: Thursday 14:00, asked Tuesday 10:00
+  // Expected: This Thursday at 14:00.
 
   @override
   Widget build(BuildContext context) {
@@ -477,6 +497,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                       course.day,
                                       course.time,
                                     ).subtract(const Duration(minutes: 15));
+
+                                    // print('Reminder scheduled for: $when'); Only for testing purpose
 
                                     await ReminderService.schedule(
                                       course.code.hashCode,
