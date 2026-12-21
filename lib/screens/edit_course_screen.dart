@@ -76,7 +76,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
-                value: _day,
+                initialValue: _day,
                 items: _days.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
                 onChanged: (v) => setState(() => _day = v!),
                 decoration: const InputDecoration(labelText: 'Day'),

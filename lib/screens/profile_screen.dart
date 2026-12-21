@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -38,6 +39,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nameController = TextEditingController(text: _nickname);
     _bioController = TextEditingController(text: _bio);
     _matricController = TextEditingController(text: _matric);
+    _loadProfile();
 
     _video = VideoPlayerController.networkUrl(
       Uri.parse(
@@ -48,6 +50,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       setState(() => _videoReady = true);
       _video.play();
+    });
+  }
+
+  Future<void> _loadProfile() async {
+    final row = await NotesDb.instance.loadProfile();
+    if (row == null || !mounted || _editing) return;
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _matric = row['matric'] as String;
+      _nameController.text = _nickname;
+      _bioController.text = _bio;
+      _matricController.text = _matric;
     });
   }
 
@@ -122,16 +137,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _editing = true);
   }
 
-  void _saveProfile() {
+  Future<void> _saveProfile() async {
     final trimmedName = _nameController.text.trim();
     final trimmedBio = _bioController.text.trim();
     final trimmedMatric = _matricController.text.trim();
+    final nextName = trimmedName.isEmpty ? 'Guest Student' : trimmedName;
+
     setState(() {
-      _nickname = trimmedName.isEmpty ? 'Guest Student' : trimmedName;
+      _nickname = nextName;
       _bio = trimmedBio;
       _matric = trimmedMatric;
       _editing = false;
     });
+
+    await NotesDb.instance.saveProfile(
+      nickname: nextName,
+      bio: trimmedBio,
+      matric: trimmedMatric,
+    );
   }
 
   @override

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
-import 'package:campus_buddy_kict/services/reminder_service.dart'; // <- ADD
+import 'package:campus_buddy_kict/screens/notes_screen.dart';
+import 'package:campus_buddy_kict/services/course_reminder_helper.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -14,25 +16,28 @@ class ShellScreen extends StatefulWidget {
 class _ShellScreenState extends State<ShellScreen> {
   int _index = 0;
 
-  @override // <- ADD
-  void initState() { // <- ADD
-    super.initState(); // <- ADD
-    ReminderService.init(); // <- ADD
-  } // <- ADD
+  @override
+  void initState() {
+    super.initState();
+    _initReminders();
+  }
 
-  static const _screens = [
-    HomeScreen(),
-    CoursesScreen(),
-    ProfileScreen(),
-    NotesStubScreen(),
-  ];
+  Future<void> _initReminders() async {
+    await ReminderService.init();
+    await CourseReminderHelper.restoreAll();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _index,
-        children: _screens,
+        children: const [
+          HomeScreen(),
+          CoursesScreen(),
+          ProfileScreen(),
+          NotesScreen(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
@@ -44,8 +49,8 @@ class _ShellScreenState extends State<ShellScreen> {
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.list_outlined),
-            selectedIcon: Icon(Icons.list),
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book),
             label: 'Courses',
           ),
           NavigationDestination(
@@ -54,25 +59,11 @@ class _ShellScreenState extends State<ShellScreen> {
             label: 'Profile',
           ),
           NavigationDestination(
-            icon: Icon(Icons.note_alt_outlined),
-            selectedIcon: Icon(Icons.note_alt),
+            icon: Icon(Icons.sticky_note_2_outlined),
+            selectedIcon: Icon(Icons.sticky_note_2),
             label: 'Notes',
           ),
         ],
-      ),
-    );
-  }
-}
-
-class NotesStubScreen extends StatelessWidget {
-  const NotesStubScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Notes')),
-      body: const Center(
-        child: Text('Notes coming in Week 11'),
       ),
     );
   }

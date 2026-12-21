@@ -89,7 +89,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
               const SizedBox(height: 8),
 
               DropdownButtonFormField<String>(
-                value: _day,
+                initialValue: _day,
                 items: _days
                     .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                     .toList(),
