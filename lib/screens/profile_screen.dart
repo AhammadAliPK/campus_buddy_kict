@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
+import '../services/notes_db.dart';
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
@@ -13,115 +15,142 @@ class ProfileScreen extends StatefulWidget {
   final bool active;
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  State<ProfileScreen> createState() =>
+      _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String _nickname = 'Guest Student';
-
-  String _bio =
+  static const _defaultBio =
       'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
 
-  String _matric = '2318072';
+  final _name = TextEditingController(
+    text: 'Guest Student',
+  );
 
-  final _nicknameCtrl = TextEditingController();
-  final _bioCtrl = TextEditingController();
-  final _matricCtrl = TextEditingController();
+  final _bio = TextEditingController(
+    text: _defaultBio,
+  );
 
+  final _matric = TextEditingController(
+    text: '2318072',
+  );
+
+  bool _busy = true;
   bool _editing = false;
+  bool _failed = false;
+
+  final _picker = ImagePicker();
+
+  File? _photo;
 
   // Week 9: avatar ring colours.
-  static const _ringColours = [
+  static const _colours = [
     Colors.teal,
     Colors.amber,
     Colors.purple,
   ];
 
-  int _ringIndex = 0;
-
-  // Assignment 8: camera.
-  final _picker = ImagePicker();
-
-  // The photo disappears after restarting because the app
-  // stores its temporary file path only in the widget's state.
-  File? _photo;
-
-  bool _takingPhoto = false;
+  int _ring = 0;
 
   // Week 10: video player.
-  late final VideoPlayerController _video;
+  final _video = VideoPlayerController.networkUrl(
+    Uri.parse(
+      'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+    ),
+  );
 
-  bool _videoStarted = false;
-  bool _videoReady = false;
+  bool _started = false;
+  bool _ready = false;
   bool _videoError = false;
-  bool _resumeVideo = false;
+  bool _resume = false;
 
   @override
   void initState() {
     super.initState();
 
-    _nicknameCtrl.text = _nickname;
-    _bioCtrl.text = _bio;
-    _matricCtrl.text = _matric;
-
-    _video = VideoPlayerController.networkUrl(
-      Uri.parse(
-        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
-      ),
-    );
+    _load();
 
     if (widget.active) {
       _startVideo();
     }
   }
 
-  // Pause the video when leaving the Profile tab.
-  @override
-  void didUpdateWidget(ProfileScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    if (oldWidget.active == widget.active) return;
-
-    if (!widget.active && _videoReady) {
-      _resumeVideo = _video.value.isPlaying;
-      _video.pause();
-    } else if (widget.active && !_videoStarted) {
-      _startVideo();
-    } else if (widget.active && _videoReady && _resumeVideo) {
-      _video.play();
-    }
-  }
-
-  Future<void> _startVideo() async {
-    _videoStarted = true;
+  // Week 11: load the saved profile from SQLite.
+  Future<void> _load() async {
+    setState(() => _busy = true);
 
     try {
-      await _video.initialize();
+      final row = await NotesDb.instance.profile();
 
       if (!mounted) return;
 
-      setState(() => _videoReady = true);
-
-      if (widget.active) {
-        await _video.play();
-      } else {
-        _resumeVideo = true;
+      if (row != null) {
+        _name.text = row['nickname'] as String;
+        _bio.text = row['bio'] as String;
+        _matric.text = row['matric'] as String;
       }
-    } catch (error) {
-      debugPrint('Video failed: $error');
 
+      _failed = false;
+    } catch (e) {
+      _failed = true;
+
+      debugPrint('Profile: $e');
+    } finally {
       if (mounted) {
-        setState(() => _videoError = true);
+        setState(() => _busy = false);
       }
     }
   }
 
-  // Assignment 8: capture a profile photograph.
+  // Week 11: save profile changes to SQLite.
+  Future<void> _toggleEdit() async {
+    if (!_editing) {
+      setState(() => _editing = true);
+      return;
+    }
+
+    if (_busy) return;
+
+    setState(() => _busy = true);
+
+    _name.text = _name.text.trim().isEmpty
+        ? 'Guest Student'
+        : _name.text.trim();
+
+    _bio.text = _bio.text.trim();
+    _matric.text = _matric.text.trim();
+
+    try {
+      await NotesDb.instance.saveProfile(
+        _name.text,
+        _bio.text,
+        _matric.text,
+      );
+
+      if (mounted) {
+        setState(() => _editing = false);
+      }
+    } catch (e) {
+      _message(
+        'Could not save your profile. Please retry.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  void _message(String text) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(text)),
+      );
+    }
+  }
+
+  // Week 10: profile camera.
   Future<void> _takePhoto() async {
-    if (_takingPhoto) return;
-
-    setState(() => _takingPhoto = true);
-
     try {
       final photo = await _picker.pickImage(
         source: ImageSource.camera,
@@ -129,55 +158,90 @@ class _ProfileScreenState extends State<ProfileScreen> {
         requestFullMetadata: false,
       );
 
-      if (!mounted || photo == null) return;
+      // The camera path lives only in this screen's state.
+      if (mounted && photo != null) {
+        setState(() => _photo = File(photo.path));
+      }
+    } catch (e) {
+      _message(
+        'Could not open the camera. '
+        'Check camera access in Settings.',
+      );
+    }
+  }
 
-      setState(() {
-        _photo = File(photo.path);
-      });
-    } catch (error) {
-      debugPrint('Camera failed: $error');
+  Future<void> _startVideo() async {
+    _started = true;
+
+    try {
+      await _video.initialize();
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Could not open the camera. '
-            'Check camera access in Settings.',
-          ),
-        ),
-      );
-    } finally {
+      setState(() => _ready = true);
+
+      if (widget.active) {
+        await _video.play();
+      } else {
+        _resume = true;
+      }
+    } catch (e) {
       if (mounted) {
-        setState(() => _takingPhoto = false);
+        setState(() => _videoError = true);
       }
     }
   }
 
   @override
-  void dispose() {
-    _video.dispose();
+  void didUpdateWidget(ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
 
-    _nicknameCtrl.dispose();
-    _bioCtrl.dispose();
-    _matricCtrl.dispose();
+    if (oldWidget.active == widget.active) return;
+
+    if (!widget.active && _ready) {
+      _resume = _video.value.isPlaying;
+      _video.pause();
+    } else if (widget.active && !_started) {
+      _startVideo();
+    } else if (widget.active && _ready && _resume) {
+      _video.play();
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _bio.dispose();
+    _matric.dispose();
+    _video.dispose();
 
     super.dispose();
   }
 
-  void _toggleEdit() {
-    setState(() {
-      if (_editing) {
-        _nickname = _nicknameCtrl.text.trim().isEmpty
-            ? 'Guest Student'
-            : _nicknameCtrl.text.trim();
+  Widget _field(
+    TextEditingController ctrl,
+    String label,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
 
-        _bio = _bioCtrl.text.trim();
-        _matric = _matricCtrl.text.trim();
-      }
+      child: TextField(
+        controller: ctrl,
 
-      _editing = !_editing;
-    });
+        enabled: !_busy,
+
+        maxLines: ctrl == _bio ? 3 : 1,
+
+        keyboardType: ctrl == _matric
+            ? TextInputType.number
+            : null,
+
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
   }
 
   @override
@@ -188,203 +252,164 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         actions: [
           IconButton(
+            onPressed: _busy || _failed
+                ? null
+                : _toggleEdit,
+
             icon: Icon(
               _editing ? Icons.check : Icons.edit,
             ),
-            onPressed: _toggleEdit,
           ),
         ],
       ),
 
-      body: SingleChildScrollView(
+      body: ListView(
         padding: const EdgeInsets.all(16),
 
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: GestureDetector(
+              onDoubleTap: () {
+                setState(() {
+                  _ring = (_ring + 1) % _colours.length;
+                });
+              },
 
-          children: [
-            // Week 9: double-tap to change the ring colour.
-            Center(
-              child: GestureDetector(
-                onDoubleTap: () {
-                  setState(() {
-                    _ringIndex =
-                        (_ringIndex + 1) % _ringColours.length;
-                  });
-                },
+              child: CircleAvatar(
+                radius: 52,
+
+                backgroundColor: _colours[_ring],
 
                 child: CircleAvatar(
-                  radius: 52,
+                  radius: 48,
 
-                  backgroundColor: _ringColours[_ringIndex],
-
-                  child: CircleAvatar(
-                    radius: 48,
-
-                    backgroundImage: const AssetImage(
-                      'assets/profile.jfif',
-                    ),
-
-                    foregroundImage: _photo == null
-                        ? null
-                        : FileImage(_photo!),
+                  backgroundImage: const AssetImage(
+                    'assets/profile.jfif',
                   ),
+
+                  foregroundImage: _photo == null
+                      ? null
+                      : FileImage(_photo!),
                 ),
               ),
             ),
+          ),
 
-            const SizedBox(height: 12),
+          TextButton.icon(
+            onPressed: _takePhoto,
 
-            // Assignment 8: profile camera button.
-            Center(
-              child: TextButton.icon(
-                onPressed: _takingPhoto ? null : _takePhoto,
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('Take profile photo'),
-              ),
+            icon: const Icon(
+              Icons.photo_camera_outlined,
             ),
 
-            if (_editing) ...[
-              TextField(
-                controller: _nicknameCtrl,
+            label: const Text('Take profile photo'),
+          ),
 
-                decoration: const InputDecoration(
-                  labelText: 'Nickname',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.person),
-                ),
-              ),
+          if (_busy)
+            const LinearProgressIndicator(),
 
-              const SizedBox(height: 12),
+          if (_failed)
+            TextButton(
+              onPressed: _busy ? null : _load,
+              child: const Text('Retry loading profile'),
+            )
 
-              TextField(
-                controller: _bioCtrl,
-                maxLines: 3,
-                keyboardType: TextInputType.multiline,
+          else if (_editing) ...[
+            _field(_name, 'Nickname'),
 
-                decoration: const InputDecoration(
-                  labelText: 'Bio',
-                  border: OutlineInputBorder(),
-                ),
-              ),
+            _field(_bio, 'Bio'),
 
-              const SizedBox(height: 12),
+            _field(_matric, 'Matric Number'),
 
-              TextField(
-                controller: _matricCtrl,
-                keyboardType: TextInputType.number,
+            FilledButton(
+              onPressed: _busy ? null : _toggleEdit,
+              child: const Text('Save'),
+            ),
 
-                decoration: const InputDecoration(
-                  labelText: 'Matric Number',
-                  border: OutlineInputBorder(),
-                ),
-              ),
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () {
+                      _name.text = 'Guest Student';
+                      _bio.text = _defaultBio;
+                    },
 
-              const SizedBox(height: 12),
+              child: const Text('Reset'),
+            ),
+          ]
 
-              ElevatedButton.icon(
-                onPressed: _toggleEdit,
-                icon: const Icon(Icons.save),
-                label: const Text('Save'),
-              ),
+          else if (!_busy) ...[
+            Text(
+              _name.text,
 
-              TextButton(
-                onPressed: () {
-                  setState(() {
-                    _nickname = 'Guest Student';
+              textAlign: TextAlign.center,
 
-                    _bio =
-                        'Kuliyyah of ICT · Year 2 · '
-                        'Loves nasi ayam and clean code.';
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineSmall,
+            ),
 
-                    _nicknameCtrl.text = _nickname;
-                    _bioCtrl.text = _bio;
-                  });
-                },
-                child: const Text('Reset'),
-              ),
-            ] else ...[
-              Text(
-                _nickname,
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineSmall,
-                textAlign: TextAlign.center,
-              ),
+            Text(
+              _bio.text,
+              textAlign: TextAlign.center,
+            ),
 
-              const SizedBox(height: 6),
-
-              Text(
-                _bio,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.black54,
-                ),
-              ),
-
-              const SizedBox(height: 6),
-
-              Text(
-                _matric,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.grey,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 16),
-
-            // Week 10: video player.
-            if (_videoError)
-              const Text(
-                'Video unavailable. Check your internet connection.',
-                textAlign: TextAlign.center,
-              )
-            else if (!_videoReady)
-              const Text(
-                'Loading video...',
-                textAlign: TextAlign.center,
-              )
-            else
-              GestureDetector(
-                onTap: () {
-                  if (_video.value.isPlaying) {
-                    _video.pause();
-                  } else {
-                    _video.play();
-                  }
-                },
-
-                child: AspectRatio(
-                  aspectRatio: _video.value.aspectRatio,
-
-                  child: Stack(
-                    alignment: Alignment.center,
-
-                    children: [
-                      VideoPlayer(_video),
-
-                      ValueListenableBuilder<VideoPlayerValue>(
-                        valueListenable: _video,
-
-                        builder: (context, value, child) {
-                          return value.isPlaying
-                              ? const SizedBox.shrink()
-                              : const Icon(
-                                  Icons.play_circle_fill,
-                                  size: 48,
-                                  color: Colors.white,
-                                );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            Text(
+              _matric.text,
+              textAlign: TextAlign.center,
+            ),
           ],
-        ),
+
+          const SizedBox(height: 16),
+
+          if (_videoError)
+            const Text(
+              'Video unavailable. Check your internet connection.',
+            )
+
+          else if (!_ready)
+            const Text(
+              'Loading video...',
+              textAlign: TextAlign.center,
+            )
+
+          else
+            GestureDetector(
+              onTap: () {
+                if (_video.value.isPlaying) {
+                  _video.pause();
+                } else {
+                  _video.play();
+                }
+              },
+
+              child: AspectRatio(
+                aspectRatio: _video.value.aspectRatio,
+
+                child: Stack(
+                  alignment: Alignment.center,
+
+                  children: [
+                    VideoPlayer(_video),
+
+                    ValueListenableBuilder<VideoPlayerValue>(
+                      valueListenable: _video,
+
+                      builder: (_, v, child) {
+                        return v.isPlaying
+                            ? const SizedBox.shrink()
+                            : const Icon(
+                                Icons.play_circle_fill,
+                                color: Colors.white,
+                                size: 48,
+                              );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
