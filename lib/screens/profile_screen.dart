@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -42,6 +43,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
     // pre-fill from current state
+    _loadProfile(); // Step 24: then replace with what was saved
     _video = VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
     ));
@@ -61,7 +63,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  // Step 24: load the saved profile (nothing saved yet = keep defaults)
+  Future<void> _loadProfile() async {
+    final row = await NotesDb.instance.loadProfile();
+    if (row == null || !mounted) return;
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _matric = row['matric'] as String;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
+    });
+  }
+
   void _toggleEdit() {
+    final saving = _editing;
     setState(() {
       if (_editing) {
         // leaving edit mode: copy controller values into state
@@ -69,8 +86,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _bio = _bioCtrl.text.trim();
         _matric = _matricCtrl.text.trim();
       }
+      _editing = !_editing;
     });
-    _editing = !_editing;
+    // Step 24: the Week 3 save now also writes to the database
+    if (saving) NotesDb.instance.saveProfile(_nickname, _bio, _matric);
   }
 
   void _reset() {

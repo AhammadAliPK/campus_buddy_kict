@@ -180,6 +180,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     } else {
       final next = _nextOccurrence(course.day, course.time);
       if (next == null) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text('${course.code} has no class time to remind you')));
         return;
