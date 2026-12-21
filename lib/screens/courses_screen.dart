@@ -5,6 +5,7 @@ import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -24,10 +25,47 @@ class _CoursesScreenState extends State<CoursesScreen> {
     'All', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'
   ];
 
+  bool _loaded = false; // true once the database has been read
+
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses); // our own copy, safe to change
+    _courses = List.of(sampleCourses); // shown until the database answers
+    _loadCourses();
+  }
+
+  // Homework 1: load from the database; first run = seed from sampleCourses
+  Future<void> _loadCourses() async {
+    final saved = await NotesDb.instance.loadCourses();
+    if (saved.isEmpty) {
+      await NotesDb.instance.saveCourses(_courses); // first run: seed
+    } else if (mounted) {
+      super.setState(() => _courses = saved); // super: nothing new to save
+    }
+    _loaded = true;
+    _restoreReminders();
+  }
+
+  // Homework 2: notifications don't survive a reinstall/reboot reliably,
+  // so on every app start re-schedule each course whose bell is on.
+  Future<void> _restoreReminders() async {
+    await ReminderService.init();
+    if (!await ReminderService.isAllowed()) return;
+    for (final c in _courses.where((c) => c.reminderOn)) {
+      final next = _nextOccurrence(c.day, c.time);
+      if (next == null) continue;
+      await ReminderService.schedule(c.code.hashCode, c.code,
+          '${c.name} starts in 15 minutes',
+          next.subtract(const Duration(minutes: 15)));
+    }
+  }
+
+  // Homework 1: every change to the list goes through setState, so saving
+  // here covers add, star, enroll, bell, remove, undo and clear-favourites.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    if (_loaded) NotesDb.instance.saveCourses(_courses);
   }
 
   // The toggles look the course up in _courses, so they stay correct

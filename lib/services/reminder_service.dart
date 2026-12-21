@@ -26,7 +26,11 @@ class ReminderService {
 
   static bool _ready = false;
 
-  static Future<void> init() async {
+  // Shell and Courses both call init() at start: share one run.
+  static Future<void>? _initRun;
+  static Future<void> init() => _initRun ??= _init();
+
+  static Future<void> _init() async {
     if (_ready) return;
     try {
       tzdata.initializeTimeZones();

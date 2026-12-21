@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 import 'package:campus_buddy_kict/models/note.dart';
+import 'package:campus_buddy_kict/models/course.dart';
 
 class NotesDb {
   // Singleton: one shared instance, private constructor.
@@ -14,7 +15,11 @@ class NotesDb {
     final dbFolder = await getDatabasesPath(); // app-private folder
     return openDatabase(
       p.join(dbFolder, 'campus_buddy_kict.db'),
-      version: 1,
+      version: 2, // v2 = Homework 1: courses table
+      onUpgrade: (db, oldVersion, newVersion) async {
+        // existing installs (v1) get the new table, notes are kept
+        if (oldVersion < 2) await _createCourses(db);
+      },
       onCreate: (db, version) async {
         // Runs once, ever — first launch, no file yet.
         await db.execute('''
@@ -34,9 +39,49 @@ class NotesDb {
             matric TEXT NOT NULL
           )
         ''');
+        await _createCourses(db);
       },
     );
   }
+
+  static Future<void> _createCourses(Database db) => db.execute('''
+        CREATE TABLE courses (
+          code TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          credit_hours INTEGER NOT NULL,
+          day TEXT NOT NULL,
+          icon INTEGER NOT NULL,
+          time TEXT NOT NULL,
+          venue TEXT NOT NULL,
+          instructor TEXT,
+          is_favorite INTEGER NOT NULL DEFAULT 0,
+          enrolled INTEGER NOT NULL DEFAULT 0,
+          reminder_on INTEGER NOT NULL DEFAULT 0,
+          position INTEGER NOT NULL
+        )
+      ''');
+
+  // ---------- courses (Homework 1) ----------
+
+  Future<List<Course>> loadCourses() async {
+    final rows = await (await database).query('courses', orderBy: 'position');
+    return rows.map(Course.fromRow).toList();
+  }
+
+  /// Replaces the whole table with [courses], in their current order.
+  Future<void> saveCourses(List<Course> courses) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('courses');
+      for (var i = 0; i < courses.length; i++) {
+        await txn.insert('courses', courses[i].toRow(i));
+      }
+    });
+  }
+
+  // Homework 3: raw rows for the debug screen
+  Future<List<Map<String, Object?>>> rawRows(String table) async =>
+      (await database).rawQuery('SELECT * FROM $table');
 
   // ---------- notes ----------
 

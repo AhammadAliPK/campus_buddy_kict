@@ -35,7 +35,11 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Campus Buddy KICT'),
+        // long-press the title = hidden database debug screen
+        title: GestureDetector(
+          onLongPress: () => Navigator.pushNamed(context, '/debug'),
+          child: const Text('Campus Buddy KICT'),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.share),
