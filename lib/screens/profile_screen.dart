@@ -69,17 +69,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             GestureDetector(
-              onDoubleTap: () =>
-                  setState(() => _ringIndex = (_ringIndex + 1) % 3),
-              child: CircleAvatar(
-                radius: 52, // the ring
-                backgroundColor: _ringColors[_ringIndex],
-                child: const CircleAvatar(
-                  radius: 48,
-                  backgroundImage: NetworkImage('https://picsum.photos/200'),
-                ),
-              ),
-            ),
+  onDoubleTap: () =>
+      setState(() => _ringIndex = (_ringIndex + 1) % 3),
+  child: CircleAvatar(
+    radius: 52, // the ring
+    backgroundColor: _ringColors[_ringIndex],
+    child: const CircleAvatar(
+      radius: 48,
+      backgroundImage: NetworkImage('https://picsum.photos/200'),
+    ),
+  ),
+),
             const SizedBox(height: 12),
             if (_editing) ...[
               TextField(

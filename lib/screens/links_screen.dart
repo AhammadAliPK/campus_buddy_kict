@@ -55,15 +55,13 @@ class _LinksScreenState extends State<LinksScreen> {
       context,
       Platform.isAndroid
           ? 'geo:3.2505,101.7346?q=IIUM+Gombak+Campus'
-          : 'https://maps.apple.com/?q=IIUM+Gombak+Campus'
-              '&ll=3.2505,101.7346');
+          : 'https://maps.apple.com/?q=IIUM+Gombak+Campus&ll=3.2505,101.7346');
 
   void _openKuantanMap(BuildContext context) => _open(
       context,
       Platform.isAndroid
           ? 'geo:3.8414,103.3036?q=IIUM+Kuantan+Campus'
-          : 'https://maps.apple.com/?q=IIUM+Kuantan+Campus'
-              '&ll=3.8414,103.3036');
+          : 'https://maps.apple.com/?q=IIUM+Kuantan+Campus&ll=3.8414,103.3036');
 
   void _share(BuildContext context) => SharePlus.instance.share(
       ShareParams(text: 'Campus Buddy KICT built in CSCI 4311 at IIUM.'));
@@ -108,12 +106,10 @@ class _LinksScreenState extends State<LinksScreen> {
             leading: const Icon(Icons.zoom_in_map),
             title: const Text('View offline map'),
             subtitle: const Text('Pinch to zoom & drag'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
-              );
-            },
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.phone),

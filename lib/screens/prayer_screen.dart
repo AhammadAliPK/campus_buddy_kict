@@ -15,8 +15,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
   late Future<PrayerTimes> _future;
 
   String _selectedCity = 'Kuala Lumpur';
-  String? _pinnedName;
-
   static const _cities = [
     'Kuala Lumpur',
     'Kuantan',
@@ -106,7 +104,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ('Isha', times.isha, Icons.dark_mode),
           ];
 
-          // Calculate next prayer before moving any pinned row to index 0
           final now = DateTime.now();
           final nowMinutes = now.hour * 60 + now.minute;
 
@@ -125,15 +122,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 diffMinutes = rowMinutes - nowMinutes;
                 break;
               }
-            }
-          }
-
-          // Move pinned prayer to the top of the list for today
-          if (_pinnedName != null) {
-            final pinnedIndex = rows.indexWhere((r) => r.$1 == _pinnedName);
-            if (pinnedIndex != -1) {
-              final pinnedRow = rows.removeAt(pinnedIndex);
-              rows.insert(0, pinnedRow);
             }
           }
 
@@ -191,59 +179,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   ),
                 ),
                 for (final (name, time, icon) in rows)
-                  Dismissible(
-                    key: ValueKey('${name}_${name == _pinnedName}'),
-                    direction: DismissDirection.startToEnd,
-                    background: Container(
-                      color: Theme.of(context).colorScheme.primary,
-                      alignment: Alignment.centerLeft,
-                      padding: const EdgeInsets.only(left: 24),
-                      child: const Icon(Icons.push_pin, color: Colors.white),
-                    ),
-                    onDismissed: (_) {
-                      setState(() => _pinnedName = name);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('$name pinned to top')),
-                      );
-                    },
-                    child: name == nextPrayer
-                        ? Card(
-                            color:
-                                Theme.of(context).colorScheme.primaryContainer,
-                            child: ListTile(
-                              leading: Icon(icon),
-                              title: Row(
-                                children: [
-                                  Text(
-                                    name,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.bold),
-                                  ),
-                                  if (name == _pinnedName) ...[
-                                    const SizedBox(width: 6),
-                                    const Icon(Icons.push_pin, size: 16),
-                                  ],
-                                ],
-                              ),
-                              trailing: Text(
-                                time,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                          )
-                        : ListTile(
+                  name == nextPrayer
+                      ? Card(
+                          color: Theme.of(context).colorScheme.primaryContainer,
+                          child: ListTile(
                             leading: Icon(icon),
-                            title: Row(
-                              children: [
-                                Text(name),
-                                if (name == _pinnedName) ...[
-                                  const SizedBox(width: 6),
-                                  const Icon(Icons.push_pin, size: 16),
-                                ],
-                              ],
+                            title: Text(
+                              name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
                             ),
                             trailing: Text(
                               time,
@@ -253,7 +197,18 @@ class _PrayerScreenState extends State<PrayerScreen> {
                                   ?.copyWith(fontWeight: FontWeight.bold),
                             ),
                           ),
-                  ),
+                        )
+                      : ListTile(
+                          leading: Icon(icon),
+                          title: Text(name),
+                          trailing: Text(
+                            time,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ),
               ],
             ),
           );
