@@ -488,6 +488,22 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                       : Icons.notifications_none,
                                 ),
                                 onPressed: () async {
+                                  // Assignment 8 — Permission-denied UX
+                                  if (!course.reminderOn &&
+                                      !await ReminderService.hasPermission()) {
+                                    if (!mounted) return;
+
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Notifications are disabled. Go to Settings → Apps → '
+                                          'Campus Buddy KICT → Notifications to enable them.',
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  
                                   if (course.reminderOn) {
                                     await ReminderService.cancel(
                                       course.code.hashCode,

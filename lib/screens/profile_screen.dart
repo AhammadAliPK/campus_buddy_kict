@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -20,6 +24,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
   late final VideoPlayerController _video;
   bool _videoReady = false;
+  File? _profilePhoto;
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
@@ -63,6 +69,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  Future<void> _takePhoto() async {
+    final photo = await _picker.pickImage(source: ImageSource.camera);
+
+    if (photo == null || !mounted) return;
+
+    setState(() {
+      _profilePhoto = File(photo.path);
+    });
+  }
+
   void _resetProfile() {
     setState(() {
       _nickname = 'Guest Student';
@@ -103,11 +119,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: CircleAvatar(
                 radius: 52,
                 backgroundColor: _ringColors[_ringIndex], // the ring
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 48,
-                  backgroundImage: AssetImage('assets/me.jpg'),
+                  backgroundImage: _profilePhoto != null
+                      ? FileImage(_profilePhoto!)
+                      : const AssetImage('assets/me.jpg'),
                 ),
               ),
+            ),
+            // Assignment 8 — Camera stretch
+            IconButton(
+              tooltip: 'Take profile photo',
+              icon: const Icon(Icons.camera_alt),
+              onPressed: _takePhoto,
             ),
 
             const SizedBox(height: 12),

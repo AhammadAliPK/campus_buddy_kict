@@ -74,5 +74,40 @@ class ReminderService {
     );
   }
 
+  static Future<void> scheduleDaily(
+    int id,
+    String title,
+    String body,
+    DateTime when,
+  ) async {
+    await _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: tz.TZDateTime.from(when, tz.local),
+      notificationDetails: _details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.time,
+    );
+    final pending = await _plugin.pendingNotificationRequests();
+
+    for (final notification in pending) {
+      print(
+        'ID: ${notification.id}, '
+        'Title: ${notification.title}, '
+        'Body: ${notification.body}',
+      );
+    }
+  }
+
+  static Future<bool> hasPermission() async {
+    final androidImpl = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+
+    return await androidImpl?.areNotificationsEnabled() ?? true;
+  }
+
   static Future<void> cancel(int id) => _plugin.cancel(id: id);
 }

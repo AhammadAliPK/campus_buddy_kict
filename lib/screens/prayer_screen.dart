@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -21,6 +22,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   String? _pinnedPrayer;
   String? _pinnedDate;
+  bool _fajrReminderOn = false;
+  static const int _fajrReminderId = 10001;
 
   @override
   void initState() {
@@ -62,6 +65,56 @@ class _PrayerScreenState extends State<PrayerScreen> {
     });
   });
 
+  Future<void> _toggleFajrReminder() async {
+    // Assignment 8 — Permission-denied UX
+    if (!_fajrReminderOn && !await ReminderService.hasPermission()) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Notifications are disabled. Go to Settings → Apps → '
+            'Campus Buddy KICT → Notifications to enable them.',
+          ),
+        ),
+      );
+      return;
+    }
+    
+    if (_fajrReminderOn) {
+      await ReminderService.cancel(_fajrReminderId);
+    } else {
+      final times = await _future;
+      final parts = times.fajr.split(':');
+      final now = DateTime.now();
+
+      var when = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        int.parse(parts[0]),
+        int.parse(parts[1]),
+      );
+
+      if (!when.isAfter(now)) {
+        when = when.add(const Duration(days: 1));
+      }
+
+      await ReminderService.scheduleDaily(
+        _fajrReminderId,
+        'Prayer Reminder',
+        'Fajr at ${times.fajr}',
+        when,
+      );
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      _fajrReminderOn = !_fajrReminderOn;
+    });
+  }
+
   @override
   void dispose() {
     _player.dispose();
@@ -74,6 +127,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: Text('Prayer times · $_selectedCity'),
         actions: [
+          // Assignment 8 — Daily Fajr reminder
+          IconButton(
+            tooltip: 'Daily Fajr reminder',
+            icon: Icon(
+              _fajrReminderOn
+                  ? Icons.notifications_active
+                  : Icons.notifications_none,
+            ),
+            onPressed: _toggleFajrReminder,
+          ),
+
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
