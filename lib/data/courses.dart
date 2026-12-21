@@ -17,7 +17,7 @@ const List<Course> sampleCourses = [
     3,
     'Tuesday',
     Icons.phone_iphone,
-    '14:00–15:30',
+    '17:13',
     'LT A',
     instructor: 'Dr. Poyilikandiyil',
     enrolled: true,

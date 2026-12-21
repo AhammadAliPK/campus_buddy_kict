@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:audioplayers/audioplayers.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -11,6 +12,7 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final AudioPlayer _player = AudioPlayer();
   late Future<PrayerTimes> _future;
 
   final List<String> _cities = ['Kuala Lumpur', 'Shah Alam', 'Johor Bahru'];
@@ -47,9 +49,25 @@ class _PrayerScreenState extends State<PrayerScreen> {
     await prefs.setString('selected_city', city);
   }
 
+  // void _reload() => setState(() {
+  //   _future = _service.fetchTimes(_selectedCity);
+  // });
+
   void _reload() => setState(() {
-    _future = _service.fetchTimes(_selectedCity);
+    _future = _service.fetchTimes(_selectedCity).then((times) {
+      if (mounted) {
+        _player.play(AssetSource('sounds/bell.mp3'));
+      }
+      return times;
+    });
   });
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -229,7 +247,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                         _pinnedDate = times.gregorianDate;
                       });
                       return false;
-                    },// until this one
+                    }, // until this one
 
                     child: Card(
                       //wrapping this inside card because to hihghlight the next prayer time from previous homework week8

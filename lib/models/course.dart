@@ -11,6 +11,7 @@ class Course {
   final String? instructor;
   final bool isFavorite;
   final bool enrolled;
+  final bool reminderOn;
 
   const Course(
     this.code,
@@ -23,6 +24,7 @@ class Course {
     this.instructor,
     this.isFavorite = false,
     this.enrolled = false,
+    this.reminderOn = false,
   });
 
   // // ← NEW method: make a copy with one difference
@@ -50,6 +52,7 @@ class Course {
     String? instructor,
     bool? isFavorite,
     bool? enrolled,
+    bool? reminderOn,
   }) {
     return Course(
       code ?? this.code,
@@ -62,6 +65,7 @@ class Course {
       instructor: instructor ?? this.instructor,
       isFavorite: isFavorite ?? this.isFavorite,
       enrolled: enrolled ?? this.enrolled,
+      reminderOn: reminderOn ?? this.reminderOn,
     );
   }
 }

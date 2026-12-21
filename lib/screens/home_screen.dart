@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/screens/clear_favourites_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
+// import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -31,6 +32,22 @@ class HomeScreen extends StatelessWidget {
               Navigator.pushNamed(context, '/about');
             },
           ),
+          // IconButton( THIS IS FOR TESTING NOTIFICATIONS
+          //   icon: const Icon(Icons.notifications_active_outlined),
+          //   onPressed: () {
+          //     ReminderService.showNow(
+          //       'Campus Buddy KICT',
+          //       'Notifications are working!',
+          //     );
+
+          //     ReminderService.schedule(
+          //       999,
+          //       'Scheduled test',
+          //       'If you see this 1 minute after tapping, it works',
+          //       DateTime.now().add(const Duration(minutes: 1)),
+          //     );
+          //   },
+          // ),
         ],
       ),
 
@@ -46,32 +63,11 @@ class HomeScreen extends StatelessWidget {
               onTap: () async {
                 await Navigator.push<bool>(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const PrayerScreen(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const PrayerScreen()),
                 );
               },
             ),
           ),
-          // Card(
-          //   child: ListTile(
-          //     leading: const Icon(Icons.link),
-          //     title: const Text('Campus links'),
-          //     subtitle: const Text('Arrives in Week 7'),
-          //     trailing: const Icon(Icons.chevron_right),
-          //     onTap: () {
-          //       Navigator.push(
-          //         context,
-          //         MaterialPageRoute(
-          //           builder: (_) => const PlaceholderScreen(
-          //             title: 'Campus links',
-          //             message: 'Coming in Week 7',
-          //           ),
-          //         ),
-          //       );
-          //     },
-          //   ),
-          // ),
 
           Card(
             child: ListTile(

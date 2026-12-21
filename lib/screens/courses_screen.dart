@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favourites_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -121,6 +122,26 @@ class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
   String _selectedDay = 'All';
   bool _favoritesOnly = false;
+
+  DateTime _nextOccurrence(String day, String time) {
+    final parts = time.split(':');
+    final now = DateTime.now();
+
+    var when = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+
+    // If that time already passed today, use tomorrow.
+    if (!when.isAfter(now)) {
+      when = when.add(const Duration(days: 1));
+    }
+
+    return when;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -402,16 +423,84 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             ],
                           ),
 
-                          trailing: IconButton(
-                            tooltip: 'Favourite',
-                            icon: Icon(
-                              course.isFavorite
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              color: course.isFavorite ? Colors.amber : null,
-                            ),
-                            onPressed: () =>
-                                _toggleFavorite(_courses.indexOf(course)),
+                          // trailing: IconButton(
+                          //   tooltip: 'Favourite',
+                          //   icon: Icon(
+                          //     course.isFavorite
+                          //         ? Icons.star
+                          //         : Icons.star_border,
+                          //     color: course.isFavorite ? Colors.amber : null,
+                          //   ),
+                          //   onPressed: () =>
+                          //       _toggleFavorite(_courses.indexOf(course)),
+                          // ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Favourite',
+                                icon: Icon(
+                                  course.isFavorite
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  color: course.isFavorite
+                                      ? Colors.amber
+                                      : null,
+                                ),
+                                onPressed: () =>
+                                    _toggleFavorite(_courses.indexOf(course)),
+                              ),
+
+                              // IconButton(
+                              //   tooltip: 'Class reminder',
+                              //   icon: Icon(
+                              //     course.reminderOn
+                              //         ? Icons.notifications_active
+                              //         : Icons.notifications_none,
+                              //   ),
+                              //   onPressed: () {},
+                              // ),
+                              IconButton(
+                                tooltip: 'Class reminder',
+                                icon: Icon(
+                                  course.reminderOn
+                                      ? Icons.notifications_active
+                                      : Icons.notifications_none,
+                                ),
+                                onPressed: () async {
+                                  if (course.reminderOn) {
+                                    await ReminderService.cancel(
+                                      course.code.hashCode,
+                                    );
+                                  } else {
+                                    final when = _nextOccurrence(
+                                      course.day,
+                                      course.time,
+                                    ).subtract(const Duration(minutes: 15));
+
+                                    await ReminderService.schedule(
+                                      course.code.hashCode,
+                                      course.code,
+                                      '${course.name} starts in 15 minutes',
+                                      when,
+                                    );
+                                  }
+
+                                  if (!mounted) return;
+
+                                  setState(() {
+                                    final index = _courses.indexOf(course);
+
+                                    if (index != -1) {
+                                      _courses[index] = _courses[index]
+                                          .copyWith(
+                                            reminderOn: !course.reminderOn,
+                                          );
+                                    }
+                                  });
+                                },
+                              ),
+                            ],
                           ),
 
                           // onTap: () => _toggleEnrolled(_courses.indexOf(course)),
