@@ -62,11 +62,14 @@ PATH). Remaining steps, which need your Google login:
    `edu.iium.campusBuddyKict`, wrote real
    `lib/firebase_options.dart` + `android/app/google-services.json`
    + Gradle plugin (APK verified to contain the config).
-4. ⏳ **Console: Build → Authentication → Email/Password →
-   Enable** (verified NOT enabled yet: sign-up probe returns
-   `CONFIGURATION_NOT_FOUND`).
+4. ✅ **Console: Authentication → Email/Password → Enable**
+   (verified live: Identity Toolkit sign-up + sign-in succeed
+   for project `campus-buddy-2317783`; probe user deleted after).
 5. `flutter run --dart-define=USE_FIREBASE=true` on an Android
    device/emulator. Sign up → kill → re-run → still signed in.
+   (APK builds with the flag; no Android device/emulator was
+   attached to the dev machine, so this device run is the
+   student's final check.)
 
 (Option 1, the passed-around teacher file, is not needed here
 per the lecturer's instruction — the fast way above replaces it.)
