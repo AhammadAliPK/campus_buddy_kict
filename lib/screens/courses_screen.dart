@@ -226,13 +226,6 @@ Widget build(BuildContext context) {
       return matchesFavorite && matchesDay;
     }).toList();
 
-    shown.sort((a, b) {
-      final aDay = a.day.split(' & ').first;
-      final bDay = b.day.split(' & ').first;
-
-      return (dayOrder[aDay] ?? 6).compareTo(dayOrder[bDay] ?? 6);
-    });
-
     final enrolledCreditHours = _courses
         .where((course) => course.enrolled)
         .fold<int>(0, (total, course) => total + course.creditHours);

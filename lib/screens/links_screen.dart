@@ -176,16 +176,38 @@ void _emailAdvisor(BuildContext context) {
     );
   }
 }
-class MapViewerScreen extends StatelessWidget {
+
+class MapViewerScreen extends StatefulWidget {
   const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  Key _viewerKey = UniqueKey();
+
+  void _resetZoom() {
+    setState(() {
+      _viewerKey = UniqueKey();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Campus map'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Reset zoom',
+            onPressed: _resetZoom,
+          ),
+        ],
       ),
       body: InteractiveViewer(
+        key: _viewerKey,
         maxScale: 5,
         child: Center(
           child: Image.asset('assets/campus_map.png'),

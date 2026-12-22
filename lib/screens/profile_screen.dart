@@ -10,7 +10,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   String _nickname = 'Guest Student';
   String _bio =
-      'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
+      'Kuliyyah of ICT · Year 4 · Loves nasi ayam and clean code.';
   String _matric = '2311586';
 
   final _nicknameCtrl = TextEditingController();
@@ -18,7 +18,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _matricCtrl = TextEditingController();
 
   bool _editing = false;
-  Color _avatarRingColor = Colors.blue;
+  int _ringIndex = 0;
+
+  final _ringColors = [
+    Colors.teal,
+    Colors.amber,
+    Colors.purple,
+  ];
 
   @override
   void initState() {
@@ -71,15 +77,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             GestureDetector(
   onDoubleTap: () {
-    setState(() {
-      _avatarRingColor = _avatarRingColor == Colors.blue
-          ? Colors.pink
-          : Colors.blue;
-    });
-  },
+  setState(() {
+    _ringIndex = (_ringIndex + 1) % 3;
+  });
+},
   child: CircleAvatar(
     radius: 54,
-    backgroundColor: _avatarRingColor,
+    backgroundColor: _ringColors[_ringIndex],
     child: const CircleAvatar(
       radius: 48,
       backgroundImage: AssetImage('assets/me.jpg'),
