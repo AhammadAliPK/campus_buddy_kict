@@ -53,15 +53,18 @@ already installed in this environment (`flutterfire_cli 1.5.0`,
 `firebase-tools 16.0.1`, and `~/.pub-cache/bin` is already on
 PATH). Remaining steps, which need your Google login:
 
-1. console.firebase.google.com → Create project
+1. ✅ console.firebase.google.com → Create project
    `campus-buddy-2317783`, Analytics OFF.
-2. `firebase login` (browser, same Google account).
-3. In this folder: `flutterfire configure --yes
-   --platforms=android,ios --project=<your-project-id>`
-   (or interactive: pick project, tick android+ios, overwrite
-   `lib/firebase_options.dart`). This registers OUR ids below
-   and writes the real file + `google-services.json`.
-4. Console: Build → Authentication → Email/Password → Enable.
+2. ✅ `firebase login` (browser, same Google account).
+3. ✅ `flutterfire configure --yes --platforms=android,ios
+   --project=campus-buddy-2317783` — registered
+   `edu.iium.campus_buddy_kict` +
+   `edu.iium.campusBuddyKict`, wrote real
+   `lib/firebase_options.dart` + `android/app/google-services.json`
+   + Gradle plugin (APK verified to contain the config).
+4. ⏳ **Console: Build → Authentication → Email/Password →
+   Enable** (verified NOT enabled yet: sign-up probe returns
+   `CONFIGURATION_NOT_FOUND`).
 5. `flutter run --dart-define=USE_FIREBASE=true` on an Android
    device/emulator. Sign up → kill → re-run → still signed in.
 
