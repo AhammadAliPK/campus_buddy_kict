@@ -353,9 +353,29 @@ body: Column(
 
 Expanded(
   child: shown.isEmpty
-      ? const Center(
-          child: Text('No classes! Alhamdulillah :)'),
-        )
+    ? Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.menu_book_outlined,
+              size: 56,
+              color: Colors.grey,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'No courses — add one below',
+              style: TextStyle(fontSize: 16),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _openAddDialog,
+              icon: const Icon(Icons.add),
+              label: const Text('Add Course'),
+            ),
+          ],
+        ),
+      )
       : _isGrid
       ? GridView.builder(
           padding: const EdgeInsets.all(12),
@@ -398,7 +418,7 @@ Expanded(
             );
           },
         )
-      : ListView.builder(
+      : ReorderableListView.builder(
           padding: const EdgeInsets.symmetric(vertical: 8),
           itemCount: shown.length,
           itemBuilder: (context, index) {
@@ -546,6 +566,12 @@ Expanded(
             ),
           );
         },
+        onReorderItem: (oldIndex, newIndex) {
+  setState(() {
+    final moved = _courses.removeAt(oldIndex);
+    _courses.insert(newIndex, moved);
+  });
+},
       ),
     ),
   ],

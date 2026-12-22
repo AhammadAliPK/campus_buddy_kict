@@ -14,6 +14,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   String _selectedCity = 'Kuala Lumpur';
   late Future<PrayerTimes> _future;
+  String? _pinnedPrayer;
 
 @override
 void initState() {
@@ -96,6 +97,17 @@ Future<void> _loadSavedCity() async {
             ('Maghrib', times.maghrib, Icons.brightness_3),
             ('Isha', times.isha, Icons.dark_mode),
           ];
+
+          if (_pinnedPrayer != null) {
+          final pinnedIndex = rows.indexWhere(
+            (row) => row.$1 == _pinnedPrayer,
+          );
+
+          if (pinnedIndex != -1) {
+            final pinned = rows.removeAt(pinnedIndex);
+            rows.insert(0, pinned);
+          }
+        }
 
           final now = DateTime.now();
 
@@ -195,24 +207,54 @@ return RefreshIndicator(
       ),
 
       for (int i = 0; i < rows.length; i++)
-        Card(
-          color: i == nextPrayerIndex
-              ? Theme.of(context).colorScheme.primaryContainer
-              : null,
-          child: ListTile(
-            leading: Icon(rows[i].$3),
-            title: Text(rows[i].$1),
-            trailing: Text(
-              rows[i].$2,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
+  if (rows[i].$1 == _pinnedPrayer)
+    Card(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: ListTile(
+        leading: Icon(rows[i].$3),
+        title: Text(rows[i].$1),
+        trailing: Text(
+          rows[i].$2,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+        ),
+      ),
+    )
+  else
+    Dismissible(
+      key: ValueKey(rows[i].$1),
+      direction: DismissDirection.startToEnd,
+      background: Container(
+        color: Colors.green,
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: 20),
+        child: const Icon(
+          Icons.push_pin,
+          color: Colors.white,
+        ),
+      ),
+      onDismissed: (_) {
+        setState(() {
+          _pinnedPrayer = rows[i].$1;
+        });
+      },
+      child: Card(
+        color: i == nextPrayerIndex
+            ? Theme.of(context).colorScheme.primaryContainer
+            : null,
+        child: ListTile(
+          leading: Icon(rows[i].$3),
+          title: Text(rows[i].$1),
+          trailing: Text(
+            rows[i].$2,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
           ),
         ),
+      ),
+    ),
     ],
   ),
 );
