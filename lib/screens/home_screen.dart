@@ -12,7 +12,10 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Campus Buddy KICT'),
+        title: GestureDetector(
+          onLongPress: () => Navigator.pushNamed(context, '/debug'), // hidden
+          child: const Text('Campus Buddy KICT'),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications_active_outlined),

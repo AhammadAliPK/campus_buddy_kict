@@ -1,4 +1,5 @@
 import 'package:campus_buddy_kict/services/reminder_service.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
@@ -17,7 +18,17 @@ class _ShellScreenState extends State<ShellScreen> {
   @override 
   void initState() {
     super.initState();
-    ReminderService.init();
+    _restoreReminders();
+  }
+
+  // Scheduled bells don't survive reinstall/reboot reliably: re-arm from DB.
+  Future<void> _restoreReminders() async {
+    await ReminderService.init();
+    for (final c in await NotesDb.instance.listCourses()) {
+      if (c.reminderOn && c.startTime.isNotEmpty) {
+        await ReminderService.scheduleCourse(c);
+      }
+    }
   }
   
   @override

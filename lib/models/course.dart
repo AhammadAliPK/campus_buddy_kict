@@ -53,4 +53,47 @@ class Course {
     startTime: startTime ?? this.startTime,
     reminderOn: reminderOn ?? this.reminderOn,
   );
+
+  // Icons stored by codePoint, mapped back to const Icons so release builds
+  // can still tree-shake the icon font. Add new course icons here.
+  static const _icons = [
+    Icons.phone_iphone,
+    Icons.bug_report,
+    Icons.lan,
+    Icons.school,
+    Icons.auto_stories,
+  ];
+
+  factory Course.fromRow(Map<String, Object?> row) => Course(
+    row['code'] as String,
+    row['name'] as String,
+    row['credit_hours'] as int,
+    (row['days'] as String).split(','),
+    row['time'] as String,
+    row['venue'] as String,
+    _icons.firstWhere(
+      (i) => i.codePoint == row['icon'],
+      orElse: () => Icons.auto_stories,
+    ),
+    instructor: row['instructor'] as String?,
+    isFavourite: row['is_favourite'] == 1,
+    enrolled: row['enrolled'] == 1,
+    startTime: row['start_time'] as String,
+    reminderOn: row['reminder_on'] == 1,
+  );
+
+  Map<String, Object?> toRow() => {
+    'code': code,
+    'name': name,
+    'credit_hours': creditHours,
+    'days': days.join(','),
+    'time': time,
+    'venue': venue,
+    'icon': icon.codePoint,
+    'instructor': instructor,
+    'is_favourite': isFavourite ? 1 : 0,
+    'enrolled': enrolled ? 1 : 0,
+    'start_time': startTime,
+    'reminder_on': reminderOn ? 1 : 0,
+  };
 }

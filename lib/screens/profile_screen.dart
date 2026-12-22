@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -23,13 +26,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
   late final VideoPlayerController _video;
   bool _videoReady = false;
+  // Vanishes after restart: _photo lives only in this State's memory (the file
+  // itself sits in the app's temp cache) — nothing saves it, so a fresh start
+  // begins from null again (Week 11: persist the path).
+  File? _photo;
+
+  Future<void> _takePhoto() async {
+    final photo = await ImagePicker().pickImage(source: ImageSource.camera);
+    if (photo == null) return; // user backed out of the camera
+    setState(() => _photo = File(photo.path));
+  }
   @override
   void initState() {
     super.initState();
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
-    _video = VideoPlayerController.networkUrl(Uri.parse(
+    _loadProfile();
+    _video =VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
     ));
     _video.initialize().then((_) {
@@ -48,7 +62,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  Future<void> _loadProfile() async {
+    final row = await NotesDb.instance.getProfile();
+    if (row == null || !mounted) return; // first run: keep defaults
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _matric = row['matric'] as String;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
+    });
+  }
+
   void _toggleEdit() {
+    final saving = _editing;
     setState(() {
       if (_editing) {
         // leaving edit mode: copy controller values into state
@@ -63,6 +91,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
       _editing = !_editing;
     });
+    if (saving) NotesDb.instance.saveProfile(_nickname, _bio, _matric);
   }
 
   void _reset() {
@@ -95,6 +124,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Center(
               child: GestureDetector(
+                onTap: _takePhoto,
                 onDoubleTap: () =>
                     setState(() => _ringIndex = (_ringIndex + 1) % 3),
                 child: CircleAvatar(
@@ -105,11 +135,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       width: 96,
                       height: 96,
                       color: Colors.grey.shade200,
-                      child: Image.asset(
-                        'assets/me.jpg',
-                        fit: BoxFit.contain, // zoom out: shows the whole photo
-                        alignment: Alignment.topCenter,
-                      ),
+                      child: _photo == null
+                          ? Image.asset(
+                              'assets/me.jpg',
+                              fit: BoxFit.contain, // zoom out: shows the whole photo
+                              alignment: Alignment.topCenter,
+                            )
+                          : Image(image: FileImage(_photo!), fit: BoxFit.cover),
                     ),
                   ),
                 ),

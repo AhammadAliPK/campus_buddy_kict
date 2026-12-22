@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class PrayerScreen extends StatefulWidget {
@@ -17,6 +18,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
     String _city = _cities.first;
     late Future<PrayerTimes> _future;
     final _pinned = <String>[]; // prayer names pinned to the top, newest first
+    static const _fajrId = 1; // 0 = showNow test, courses use code.hashCode
+    bool _fajrOn = false;
 
  @override
  void initState() {
@@ -30,7 +33,33 @@ class _PrayerScreenState extends State<PrayerScreen> {
     if (saved != null && _cities.contains(saved) && mounted) {
       setState(() => _city = saved); // AppBar sits outside FutureBuilder, needs its own rebuild
     }
+    if (mounted) setState(() => _fajrOn = prefs.getBool('fajrOn') ?? false);
     return _service.fetchTimes(_city);
+ }
+
+ Future<void> _toggleFajr() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (_fajrOn) {
+      await ReminderService.cancel(_fajrId);
+    } else {
+      if (!await ReminderService.enabled()) {
+        messenger.showSnackBar(SnackBar(content: Text(ReminderService.offHint)));
+        return; // bell stays off
+      }
+      try {
+        final times = await _future;
+        await ReminderService.daily(
+            _fajrId, 'Fajr at ${times.fajr}', _city, times.fajr);
+      } catch (_) {
+        // fetch failed, or time is the '—' fallback
+        messenger.showSnackBar(const SnackBar(
+            content: Text('Could not set Fajr reminder — load prayer times first')));
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _fajrOn = !_fajrOn);
+    (await SharedPreferences.getInstance()).setBool('fajrOn', _fajrOn);
  }
 
  void _pickCity(String? city) {
@@ -100,6 +129,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
             for (final c in _cities) DropdownMenuItem(value: c, child: Text(c)),
           ],
           onChanged: _pickCity,
+        ),
+        IconButton(
+          icon: Icon(_fajrOn ? Icons.notifications_active : Icons.notifications_none),
+          tooltip: 'Daily Fajr reminder',
+          onPressed: _toggleFajr,
         ),
         IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
  ],
