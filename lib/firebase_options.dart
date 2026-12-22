@@ -40,13 +40,13 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'FILL_ME_IN',
-    appId: '1:000000000000:web:0000000000000000000000',
-    messagingSenderId: '000000000000',
-    projectId: 'FILL_ME_IN',
-    storageBucket: 'FILL_ME_IN.appspot.com',
+    apiKey: 'AIzaSyC6kl1NAX9FgtbBExSO2J0VcvndcjBHeBY',
+    appId: '1:1078130615289:web:e677709cb92b4cb9951328',
+    messagingSenderId: '1078130615289',
+    projectId: 'campus-buddy-2317783',
+    authDomain: 'campus-buddy-2317783.firebaseapp.com',
+    storageBucket: 'campus-buddy-2317783.firebasestorage.app',
   );
-
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDCd0yfTKw-zv0fUtJjjSQdD_TczJG5dAQ',
     appId: '1:1078130615289:android:74b53d344cf3b07c951328',

@@ -65,11 +65,12 @@ PATH). Remaining steps, which need your Google login:
 4. ✅ **Console: Authentication → Email/Password → Enable**
    (verified live: Identity Toolkit sign-up + sign-in succeed
    for project `campus-buddy-2317783`; probe user deleted after).
-5. `flutter run --dart-define=USE_FIREBASE=true` on an Android
-   device/emulator. Sign up → kill → re-run → still signed in.
-   (APK builds with the flag; no Android device/emulator was
-   attached to the dev machine, so this device run is the
-   student's final check.)
+5. ✅ Verified end-to-end in a browser (headless Chromium,
+   `flutter build web --dart-define=USE_FIREBASE=true`):
+   sign up → AuthGate flips to shell → reload → still signed
+   in → Profile shows the real account email → logout → back
+   to sign-in. Probe account deleted afterwards. Same command
+   on Android: `flutter run --dart-define=USE_FIREBASE=true`.
 
 (Option 1, the passed-around teacher file, is not needed here
 per the lecturer's instruction — the fast way above replaces it.)
@@ -123,8 +124,13 @@ boundary in the project report.
 
 ### Screenshots
 
+Captured from the real-Firebase web build (Chromium, 540×1170)
+during the full sign-up → reload → profile → sign-out cycle:
+
 - `screenshots/week12/sign_in.jpeg` — signed-out sign-in screen
   (Checkpoint 2)
+- `screenshots/week12/signed_in_home.jpeg` — shell right after
+  real sign-up (Checkpoint 3)
 - `screenshots/week12/signed_in_profile.jpeg` — signed in, Profile
   shows the account email + logout (Checkpoints 3–4)
 
