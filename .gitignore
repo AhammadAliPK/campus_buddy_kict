@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Week 12 (Lab Step 16): config commits, secrets don't.
+# COMMIT: lib/firebase_options.dart, android/app/google-services.json
+# (they identify the project; they are not secrets).
+# IGNORE: real server-side secrets — a pushed service-account key
+# is burned: revoke and reissue.
+serviceAccount.json
+.env
+.env.*

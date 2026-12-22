@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:campus_buddy_kict/services/notes_db.dart';
+import 'package:campus_buddy_kict/services/auth_service.dart'; // Week 12 Step 14
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -139,6 +140,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
           ),
+          // Week 12 Step 14: sign out. In real mode this is
+          // FirebaseAuth.instance.signOut(); still no Navigator
+          // calls — the AuthGate stream flips back to sign-in.
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sign out',
+            onPressed: () => AuthService.signOut(),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -218,6 +227,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _nickname,
                 style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
+              ),
+              // Week 12 Step 15: who's signed in.
+              // (= Text(FirebaseAuth.instance.currentUser?.email ?? '')
+              // in real mode; AuthService.currentEmail wraps that.)
+              Text(
+                AuthService.currentEmail ?? '',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.black54, fontSize: 13),
               ),
               const SizedBox(height: 6),
               Text(

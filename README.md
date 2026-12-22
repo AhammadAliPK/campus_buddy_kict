@@ -2,6 +2,94 @@
 
 A new Flutter project.
 
+## Week 12 — Firebase Auth (Accounts)
+
+Real sign-up / sign-in / sign-out with **Firebase Authentication**
+(email/password), gated by one pattern, the **AuthGate**.
+
+### What was added (lab Steps 1–16)
+
+- **Step 1:** `flutter pub add firebase_core firebase_auth`
+- **Step 2 (teacher-led):** `lib/firebase_options.dart` — see
+  "⚠️ One thing you still need to do" below.
+- **Step 3:** Firebase console → Authentication → Sign-in method →
+  enable **Email/Password** (in the shared class project).
+- **Step 4:** async `main()` in `lib/main.dart` —
+  `WidgetsFlutterBinding.ensureInitialized()` +
+  `Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)`
+  before `runApp`.
+- **Steps 5–6:** `home:` is a `StreamBuilder<User?>` on
+  `FirebaseAuth.instance.authStateChanges()` — signed in →
+  `ShellScreen`, signed out → `SignInScreen`. Flipping the
+  stream *is* the navigation; there are no Navigator calls for auth.
+- **Steps 7–13:** `lib/screens/sign_in_screen.dart` — one form, two
+  modes (sign in ↔ create account): email/password validators,
+  `_busy` disables the button during the call, Firebase error
+  codes mapped to human sentences (Step 10 switch).
+- **Assignment 9 homework, also done:**
+  1. **Confirm password** field, visible only in sign-up mode,
+     validator compares against the first password controller.
+  2. **Busy-proofing:** the mode toggle is disabled while `_busy`.
+  3. Console cleanup: *not done here* — delete test users in
+     Firebase console → Authentication → Users yourself (they are
+     only visible with the real class project).
+  4. Google sign-in: optional/ungraded — not done.
+- **Steps 14–15:** Profile app-bar **logout** button
+  (`FirebaseAuth.instance.signOut()` in real mode) and the
+  signed-in email under the nickname.
+- **Step 16:** `.gitignore` — `firebase_options.dart` and
+  `google-services.json` **commit** (project config, not secrets);
+  `serviceAccount.json` and `.env` files are **ignored**.
+
+### ⚠️ One thing you still need to do (Step 2 is teacher-led)
+
+`lib/firebase_options.dart` currently holds `FILL_ME_IN`
+placeholder values, because the file normally comes from the
+teacher's console setup. **Get the teacher's generated
+`firebase_options.dart`** (portal / in class), or run
+`flutterfire configure` against the class project, and replace
+the file. That is the *only* change needed: with real values in
+place the app automatically uses real Firebase accounts, and the
+local fallback described next switches itself off.
+
+The five values (lab Step 2 table): `apiKey`, `appId`,
+`messagingSenderId`, `projectId`, `storageBucket`.
+
+### Local demo fallback (why the app still runs/screenshots now)
+
+While config is placeholder (or on Linux desktop, which Firebase
+doesn't support), `lib/services/auth_service.dart` keeps one demo
+account + remembered session in SharedPreferences and drives the
+same AuthGate, so sign up → shell → sign out can be demonstrated
+and screenshotted. Real-mode calls in that file are the lab's
+exact `FirebaseAuth.instance.*` calls. Never store real passwords
+like the fallback does — Firebase handles credentials securely.
+
+### In-class exercise — "Guard the data" (4 sentences)
+
+Right now nothing happens to their notes on a second phone: the
+notes live in SQLite on the first device only, while Firebase
+Auth only proves who they are in the cloud, so the second phone
+starts with an empty local database. To attach notes to accounts
+I would add a `userId` column (the Firebase uid) to the notes
+table and filter every query by the signed-in uid, which keeps
+notes private per account on that device but still does not sync
+them. The proper fix is to move the notes to Firestore under
+`users/{uid}/notes` with security rules allowing only that user,
+giving real multi-device sync at the price of network/offline
+handling, rules design, and vendor lock-in. Trade-off: the
+`userId`-in-SQLite change is small and offline-friendly but
+syncs nothing, while Firestore syncs everywhere but adds cost
+and complexity — that data-ownership question is the B/A
+boundary in the project report.
+
+### Screenshots
+
+- `screenshots/week12/sign_in.jpeg` — signed-out sign-in screen
+  (Checkpoint 2)
+- `screenshots/week12/signed_in_profile.jpeg` — signed in, Profile
+  shows the account email + logout (Checkpoints 3–4)
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.
