@@ -16,6 +16,19 @@ import 'package:campus_buddy_kict/screens/debug_db_screen.dart';
 /// drives the same AuthGate flow — see auth_service.dart.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized(); // <- ADD (Step 4)
+  // Platform-setup Part 6: `flutter run --dart-define=USE_FIREBASE=true`
+  // runs against real Firebase. Our gate is a superset of that flow:
+  // real mode whenever a non-placeholder teacher file is present
+  // (flag or not — lab Step 4), demo otherwise. The flag=true +
+  // placeholder case gets a hint instead of a crash.
+  const useFirebaseFlag = String.fromEnvironment('USE_FIREBASE') == 'true';
+  if (useFirebaseFlag && AuthService.optionsArePlaceholder) {
+    debugPrint(
+      'Week 12: USE_FIREBASE=true but lib/firebase_options.dart is '
+      'still FILL_ME_IN — demo auth. Paste the teacher file (platform '
+      'setup Option 1) or run flutterfire configure (Option 2).',
+    );
+  }
   if (!AuthService.optionsArePlaceholder) {
     try {
       await Firebase.initializeApp(

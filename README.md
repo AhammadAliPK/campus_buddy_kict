@@ -41,19 +41,47 @@ Real sign-up / sign-in / sign-out with **Firebase Authentication**
   `google-services.json` **commit** (project config, not secrets);
   `serviceAccount.json` and `.env` files are **ignored**.
 
-### ⚠️ One thing you still need to do (Step 2 is teacher-led)
+### ⚠️ One thing you still need to do (platform-setup.pdf, Week 12)
 
 `lib/firebase_options.dart` currently holds `FILL_ME_IN`
-placeholder values, because the file normally comes from the
-teacher's console setup. **Get the teacher's generated
-`firebase_options.dart`** (portal / in class), or run
-`flutterfire configure` against the class project, and replace
-the file. That is the *only* change needed: with real values in
-place the app automatically uses real Firebase accounts, and the
-local fallback described next switches itself off.
+placeholder values. Per *platform setup.pdf* there are two ways
+to get real values — same result, pick one:
+
+**Option 1 — the class flow (expected):** the teacher shares one
+`firebase_options.dart` that works for everyone's app (same
+package name). Step 1 (`flutter pub add firebase_core
+firebase_auth`) is already done; you only need to **download the
+teacher's file into `lib/`**, replacing the placeholder. Then
+continue the lab from Step 4 (already implemented).
+
+**Option 2 — the fast way (DIY, ~15 min):** create a project at
+console.firebase.google.com (name e.g. `campus-buddy-2317783`,
+Analytics OFF) → enable Email/Password (Build → Authentication)
+→ install tools (`dart pub global activate flutterfire_cli` +
+`npm i -g firebase-tools`; on this Linux machine add
+`~/.pub-cache/bin` to PATH if `flutterfire` is not found) →
+`firebase login` → in this folder run `flutterfire configure`
+(select android + ios) → run with
+`flutter run --dart-define=USE_FIREBASE=true`.
+
+> ⚠️ The names in platform-setup.pdf (`com.example.campus_buddy`)
+> are for the template app. Ours is **`edu.iium.campus_buddy_kict`**
+> (iOS: `edu.iium.campusBuddyKict`) — register exactly that, or
+> Firebase will never find the app.
+
+`main()` implements the platform-setup flow: with
+`--dart-define=USE_FIREBASE=true` (or simply a real config file)
+it initialises Firebase; if init is unavailable it falls back to
+demo auth with a `debugPrint` hint — nothing crashes. Sanity
+check: sign up → kill app → re-run → still signed in.
 
 The five values (lab Step 2 table): `apiKey`, `appId`,
 `messagingSenderId`, `projectId`, `storageBucket`.
+
+Already-applied platform patches (verified): Week 7+ Android
+`<queries>` in `AndroidManifest.xml` ✓, Week 10+ core-library
+desugaring in `build.gradle.kts` ✓. Week 13+ cleartext is *not*
+added yet — it lands next week.
 
 ### Local demo fallback (why the app still runs/screenshots now)
 
