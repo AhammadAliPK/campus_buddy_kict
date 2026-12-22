@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/data/courses.dart' as course_data;
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -20,6 +21,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
   void initState() {
     super.initState();
     _courses = List.of(course_data.sampleCourses);
+  }
+
+  DateTime _nextOccurrence(String day, String time) {
+    final parts = time.split(':');
+    final now = DateTime.now();
+
+    var when = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+
+    if (!when.isAfter(now)) {
+      when = when.add(const Duration(days: 1));
+    }
+
+    return when;
   }
 
   void _toggleFavorite(int index) {
@@ -165,6 +185,41 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
+  Future<void> _toggleReminder(int index) async {
+    final course = _courses[index];
+    final id = course.code.hashCode;
+
+    if (course.reminderOn) {
+      await ReminderService.cancel(id);
+    } else {
+      if (course.time.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Add a class time before enabling reminder.'),
+          ),
+        );
+        return;
+      }
+
+      final classTime = _nextOccurrence(course.day, course.time);
+
+      final reminderTime = classTime.subtract(const Duration(minutes: 15));
+
+      await ReminderService.schedule(
+        id,
+        course.code,
+        '${course.name} starts in 15 minutes',
+        reminderTime,
+      );
+    }
+
+    setState(() {
+      _courses[index] = _courses[index].copyWith(
+        reminderOn: !course.reminderOn,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     int totalCh = 0;
@@ -300,10 +355,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             ),
                           ),
                           title: Text(course.code),
-                          subtitle: Text('${course.name} · ${course.day}'),
+                          subtitle: Text(
+                            '${course.name} · ${course.day}'
+                            '${course.time.isNotEmpty ? ' · ${course.time}' : ''}',
+                          ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              IconButton(
+                                icon: Icon(
+                                  course.reminderOn
+                                      ? Icons.notifications_active
+                                      : Icons.notifications_none,
+                                  color: course.reminderOn
+                                      ? Colors.teal
+                                      : Colors.grey,
+                                ),
+                                tooltip: 'Class reminder',
+                                onPressed: () => _toggleReminder(index),
+                              ),
                               IconButton(
                                 icon: Icon(
                                   course.isFavorite

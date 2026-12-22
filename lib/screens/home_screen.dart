@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_times_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -13,12 +14,21 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  void _showTestNotification() {
+    ReminderService.showNow('Campus Buddy KICT', 'Notifications are working!');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            tooltip: 'Test notification',
+            onPressed: _showTestNotification,
+          ),
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'Share',
