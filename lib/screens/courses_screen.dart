@@ -153,6 +153,18 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
+  void _reorderCourses(int oldIndex, int newIndex) {
+    setState(() {
+      final moved = _courses.removeAt(oldIndex);
+
+      if (newIndex > oldIndex) {
+        newIndex--;
+      }
+
+      _courses.insert(newIndex, moved);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     int totalCh = 0;
@@ -245,9 +257,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       );
                     },
                   )
-                : ListView.builder(
+                : ReorderableListView.builder(
+                    buildDefaultDragHandles: false,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: _courses.length,
+                    onReorder: _reorderCourses,
                     itemBuilder: (context, index) {
                       final course = _courses[index];
 
@@ -287,14 +301,28 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           ),
                           title: Text(course.code),
                           subtitle: Text('${course.name} · ${course.day}'),
-                          trailing: IconButton(
-                            icon: Icon(
-                              course.isFavorite
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              color: course.isFavorite ? Colors.amber : null,
-                            ),
-                            onPressed: () => _toggleFavorite(index),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(
+                                  course.isFavorite
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  color: course.isFavorite
+                                      ? Colors.amber
+                                      : null,
+                                ),
+                                onPressed: () => _toggleFavorite(index),
+                              ),
+                              ReorderableDragStartListener(
+                                index: index,
+                                child: const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: Icon(Icons.drag_handle),
+                                ),
+                              ),
+                            ],
                           ),
                           onTap: () => _openCourseDetail(index),
                           onLongPress: () => _showCourseMenu(index),
