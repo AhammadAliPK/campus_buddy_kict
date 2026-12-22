@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import '../services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -22,8 +23,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _nicknameCtrl.text = _nickname;
-    _bioCtrl.text = _bio;
+    _loadProfile();
     _video = VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
     ));
@@ -31,6 +31,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => _videoReady = true);
       _video.play();
     });
+  }
+
+  Future<void> _loadProfile() async {
+    final db = NotesDb.instance;
+    final nick = await db.getProfile('nickname');
+    final bio = await db.getProfile('bio');
+    setState(() {
+      if (nick != null) _nickname = nick;
+      if (bio != null) _bio = bio;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+    });
+  }
+
+  Future<void> _saveProfile() async {
+    final db = NotesDb.instance;
+    await db.setProfile('nickname', _nickname);
+    await db.setProfile('bio', _bio);
   }
 
   @override
@@ -44,9 +62,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _toggleEdit() {
     setState(() {
       if (_editing) {
-        // leaving edit mode: copy controller values into state
         _nickname = _nicknameCtrl.text.trim();
         _bio = _bioCtrl.text.trim();
+        _saveProfile();
       }
     });
     _editing = !_editing;
