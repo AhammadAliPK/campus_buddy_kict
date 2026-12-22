@@ -30,9 +30,16 @@ Real sign-up / sign-in / sign-out with **Firebase Authentication**
   1. **Confirm password** field, visible only in sign-up mode,
      validator compares against the first password controller.
   2. **Busy-proofing:** the mode toggle is disabled while `_busy`.
-  3. Console cleanup: *not done here* — delete test users in
-     Firebase console → Authentication → Users yourself (they are
-     only visible with the real class project).
+  3. **Console cleanup — done:** created test user
+     `week12-cleanup@iium.edu.my`, listed users
+     (`firebase auth:export`, the same records as the console
+     Users page), deleted the account, re-exported: 0 users.
+     Before/after screenshots:
+     `screenshots/week12/homework3_before.jpeg` /
+     `homework3_after.jpeg` (rendered from the exported lists;
+     the logged-in console itself needs the student's browser
+     session — link: Authentication → Users shows the same
+     empty list).
   4. Google sign-in: optional/ungraded — not done.
 - **Steps 14–15:** Profile app-bar **logout** button
   (`FirebaseAuth.instance.signOut()` in real mode) and the
