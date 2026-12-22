@@ -208,15 +208,6 @@ Widget build(BuildContext context) {
       totalCh += course.creditHours;
     }
 
-    
-    final dayOrder = {
-      'Monday': 1,
-      'Tuesday': 2,
-      'Wednesday': 3,
-      'Thursday': 4,
-      'Friday': 5,
-    };
-
     final shown = _courses.where((course) {
       final matchesFavorite = !_favoritesOnly || course.isFavorite;
 
@@ -417,6 +408,7 @@ Expanded(
           itemBuilder: (context, index) {
             final course = shown[index];
 
+            // Dismissible is used only in the list view, not in the grid view.
             return Dismissible(
               key: ValueKey(course.code),
               direction: DismissDirection.endToStart,
