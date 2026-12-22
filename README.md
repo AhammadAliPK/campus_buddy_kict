@@ -47,22 +47,26 @@ Real sign-up / sign-in / sign-out with **Firebase Authentication**
 placeholder values. Per *platform setup.pdf* there are two ways
 to get real values — same result, pick one:
 
-**Option 1 — the class flow (expected):** the teacher shares one
-`firebase_options.dart` that works for everyone's app (same
-package name). Step 1 (`flutter pub add firebase_core
-firebase_auth`) is already done; you only need to **download the
-teacher's file into `lib/`**, replacing the placeholder. Then
-continue the lab from Step 4 (already implemented).
+**Fast way (lecturer's direction for this student — Option 2 in
+platform-setup.pdf):** the CLI does Parts 2/3/5 for you. Tools are
+already installed in this environment (`flutterfire_cli 1.5.0`,
+`firebase-tools 16.0.1`, and `~/.pub-cache/bin` is already on
+PATH). Remaining steps, which need your Google login:
 
-**Option 2 — the fast way (DIY, ~15 min):** create a project at
-console.firebase.google.com (name e.g. `campus-buddy-2317783`,
-Analytics OFF) → enable Email/Password (Build → Authentication)
-→ install tools (`dart pub global activate flutterfire_cli` +
-`npm i -g firebase-tools`; on this Linux machine add
-`~/.pub-cache/bin` to PATH if `flutterfire` is not found) →
-`firebase login` → in this folder run `flutterfire configure`
-(select android + ios) → run with
-`flutter run --dart-define=USE_FIREBASE=true`.
+1. console.firebase.google.com → Create project
+   `campus-buddy-2317783`, Analytics OFF.
+2. `firebase login` (browser, same Google account).
+3. In this folder: `flutterfire configure --yes
+   --platforms=android,ios --project=<your-project-id>`
+   (or interactive: pick project, tick android+ios, overwrite
+   `lib/firebase_options.dart`). This registers OUR ids below
+   and writes the real file + `google-services.json`.
+4. Console: Build → Authentication → Email/Password → Enable.
+5. `flutter run --dart-define=USE_FIREBASE=true` on an Android
+   device/emulator. Sign up → kill → re-run → still signed in.
+
+(Option 1, the passed-around teacher file, is not needed here
+per the lecturer's instruction — the fast way above replaces it.)
 
 > ⚠️ The names in platform-setup.pdf (`com.example.campus_buddy`)
 > are for the template app. Ours is **`edu.iium.campus_buddy_kict`**
