@@ -5,6 +5,7 @@ import 'package:campus_buddy_kict/screens/profile_screen.dart';
 import 'package:campus_buddy_kict/screens/notes_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
 
+
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
   @override
@@ -14,18 +15,23 @@ class ShellScreen extends StatefulWidget {
 class _ShellScreenState extends State<ShellScreen> {
   int _tab = 0;
 
-  @override 
+  @override
   void initState() {
     super.initState();
-    ReminderService.init(); 
-  } 
+    ReminderService.init();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _tab,
-        children: const [HomeScreen(), CoursesScreen(), NotesScreen(), ProfileScreen()],
+        children: const [
+          HomeScreen(),
+          CoursesScreen(),
+          NotesScreen(),
+          ProfileScreen(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
@@ -42,8 +48,8 @@ class _ShellScreenState extends State<ShellScreen> {
             label: 'Courses',
           ),
           NavigationDestination(
-            icon: Icon(Icons.note_outlined),
-            selectedIcon: Icon(Icons.note),
+            icon: Icon(Icons.sticky_note_2_outlined),
+            selectedIcon: Icon(Icons.sticky_note_2),
             label: 'Notes',
           ),
           NavigationDestination(

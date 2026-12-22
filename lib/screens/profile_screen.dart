@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -39,6 +40,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
 
+    _loadProfile();
+
     _video = VideoPlayerController.networkUrl(
       Uri.parse(
         'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
@@ -46,8 +49,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     _video.initialize().then((_) {
+      if (!mounted) return;
       setState(() => _videoReady = true);
       _video.play();
+    });
+  }
+
+  Future<void> _loadProfile() async {
+    final profile = await NotesDb.instance.getProfile();
+
+    if (!mounted || profile == null) return;
+
+    setState(() {
+      _nickname = profile['nickname'] as String;
+      _bio = profile['bio'] as String;
+      _matric = profile['matric'] as String;
+
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
     });
   }
 
@@ -66,29 +86,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
       maxWidth: 800,
     );
 
-    if (photo != null) {
+    if (photo != null && mounted) {
       setState(() {
         _photoPath = photo.path;
       });
     }
   }
 
-  void _toggleEdit() {
-    setState(() {
-      if (_editing) {
-        final nickname = _nicknameCtrl.text.trim();
-        _nickname = nickname.isEmpty ? 'Guest Student' : nickname;
+  Future<void> _toggleEdit() async {
+    if (_editing) {
+      final nickname = _nicknameCtrl.text.trim().isEmpty
+          ? 'Guest Student'
+          : _nicknameCtrl.text.trim();
 
-        _bio = _bioCtrl.text.trim();
-        _matric = _matricCtrl.text.trim();
+      final bio = _bioCtrl.text.trim();
+      final matric = _matricCtrl.text.trim();
+
+      await NotesDb.instance.saveProfile(
+        nickname: nickname,
+        bio: bio,
+        matric: matric,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _nickname = nickname;
+        _bio = bio;
+        _matric = matric;
 
         _nicknameCtrl.text = _nickname;
         _bioCtrl.text = _bio;
         _matricCtrl.text = _matric;
-      }
 
-      _editing = !_editing;
-    });
+        _editing = false;
+      });
+    } else {
+      setState(() {
+        _editing = true;
+      });
+    }
   }
 
   @override
@@ -216,9 +253,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 12),
 
             GestureDetector(
-              onTap: () => setState(() {
-                _video.value.isPlaying ? _video.pause() : _video.play();
-              }),
+              onTap: () {
+                setState(() {
+                  _video.value.isPlaying ? _video.pause() : _video.play();
+                });
+              },
               child: _videoReady
                   ? AspectRatio(
                       aspectRatio: _video.value.aspectRatio,
