@@ -112,107 +112,111 @@ Future<void> _loadSavedCity() async {
             return prayerTime.isAfter(now);
           });
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: DropdownButtonFormField<String>(
-                  value: _selectedCity,
-                  decoration: const InputDecoration(
-                    labelText: 'Select City',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'Kuala Lumpur',
-                      child: Text('Kuala Lumpur'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Kuantan',
-                      child: Text('Kuantan'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Kuala Terengganu',
-                      child: Text('Kuala Terengganu'),
-                    ),
-                  ],
-                  onChanged: (city) async {
-                    if (city == null) return;
+          
+return RefreshIndicator(
+  onRefresh: () async {
+    _reload();
+    await _future;
+  },
+  child: ListView(
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 8,
+        ),
+        child: DropdownButtonFormField<String>(
+          value: _selectedCity,
+          decoration: const InputDecoration(
+            labelText: 'Select City',
+            border: OutlineInputBorder(),
+          ),
+          items: const [
+            DropdownMenuItem(
+              value: 'Kuala Lumpur',
+              child: Text('Kuala Lumpur'),
+            ),
+            DropdownMenuItem(
+              value: 'Kuantan',
+              child: Text('Kuantan'),
+            ),
+            DropdownMenuItem(
+              value: 'Kuala Terengganu',
+              child: Text('Kuala Terengganu'),
+            ),
+          ],
+          onChanged: (city) async {
+            if (city == null) return;
 
-                    setState(() {
-                      _selectedCity = city;
-                      _future = _service.fetchPrayerTimes(city);
-                    });
+            setState(() {
+              _selectedCity = city;
+              _future = _service.fetchPrayerTimes(city);
+            });
 
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setString('selectedCity', city);
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    Text(
-                      '${times.gregorianDate} · Malaysia method',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    if (nextPrayerIndex >= 0) ...[
-                      const SizedBox(height: 6),
-                      Builder(
-                        builder: (context) {
-                          final parts = rows[nextPrayerIndex].$2.split(':');
-                          final nextTime = DateTime(
-                            now.year,
-                            now.month,
-                            now.day,
-                            int.parse(parts[0]),
-                            int.parse(parts[1]),
-                          );
-                          final difference = nextTime.difference(now);
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString('selectedCity', city);
+          },
+        ),
+      ),
 
-                          return Text(
-                            '${rows[nextPrayerIndex].$1} in '
-                            '${difference.inHours}h '
-                            '${difference.inMinutes % 60}m',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          );
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (int i = 0; i < rows.length; i++)
-                      Card(
-                        color: i == nextPrayerIndex
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : null,
-                        child: ListTile(
-                          leading: Icon(rows[i].$3),
-                          title: Text(rows[i].$1),
-                          trailing: Text(
-                            rows[i].$2,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            Text(
+              '${times.gregorianDate} · Malaysia method',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            if (nextPrayerIndex >= 0) ...[
+              const SizedBox(height: 6),
+              Builder(
+                builder: (context) {
+                  final parts = rows[nextPrayerIndex].$2.split(':');
+                  final nextTime = DateTime(
+                    now.year,
+                    now.month,
+                    now.day,
+                    int.parse(parts[0]),
+                    int.parse(parts[1]),
+                  );
+                  final difference = nextTime.difference(now);
+
+                  return Text(
+                    '${rows[nextPrayerIndex].$1} in '
+                    '${difference.inHours}h '
+                    '${difference.inMinutes % 60}m',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  );
+                },
               ),
             ],
-          );
+          ],
+        ),
+      ),
+
+      for (int i = 0; i < rows.length; i++)
+        Card(
+          color: i == nextPrayerIndex
+              ? Theme.of(context).colorScheme.primaryContainer
+              : null,
+          child: ListTile(
+            leading: Icon(rows[i].$3),
+            title: Text(rows[i].$1),
+            trailing: Text(
+              rows[i].$2,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+          ),
+        ),
+    ],
+  ),
+);
+
         },
       ),
     );

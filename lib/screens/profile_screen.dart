@@ -18,6 +18,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _matricCtrl = TextEditingController();
 
   bool _editing = false;
+  Color _avatarRingColor = Colors.blue;
 
   @override
   void initState() {
@@ -68,10 +69,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const CircleAvatar(
-              radius: 48,
-              backgroundImage: AssetImage('assets/me.jpg'),
-            ),
+            GestureDetector(
+  onDoubleTap: () {
+    setState(() {
+      _avatarRingColor = _avatarRingColor == Colors.blue
+          ? Colors.pink
+          : Colors.blue;
+    });
+  },
+  child: CircleAvatar(
+    radius: 54,
+    backgroundColor: _avatarRingColor,
+    child: const CircleAvatar(
+      radius: 48,
+      backgroundImage: AssetImage('assets/me.jpg'),
+    ),
+  ),
+),
             const SizedBox(height: 12),
             if (_editing) ...[
               TextField(
