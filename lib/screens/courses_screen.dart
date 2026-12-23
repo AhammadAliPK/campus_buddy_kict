@@ -6,6 +6,7 @@ import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favourites_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
 import 'dart:io';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -16,22 +17,31 @@ class CoursesScreen extends StatefulWidget {
 
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
-  late List<Course> _courses;
+  List<Course> _courses = [];
 
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses); 
+    _loadCourses();
+  }
+
+  Future<void> _loadCourses() async {
+    final loaded = await NotesDb.instance.loadCourses(sampleCourses);
+    if (!mounted) return;
+    setState(() => _courses = loaded);
   }
   void _toggleFavorite(int index) {
     setState(() {
       _courses[index] = _courses[index].copyWith(isFavorite: !_courses[index].isFavorite);
     });
+    NotesDb.instance.updateCourse(_courses[index]);
   }
+
   void _toggleEnrolled(int index) {
     setState(() {
       _courses[index] = _courses[index].copyWith(enrolled: !_courses[index].enrolled);
     });
+    NotesDb.instance.updateCourse(_courses[index]);
   }
 
   // State for the FilterChip
@@ -58,11 +68,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
       ),
     );
 
-    // Only remove if the user explicitly tapped "Remove" (true)
     if (confirm == true) {
+      final removed = _courses[index];
       setState(() {
         _courses.removeAt(index);
       });
+      if (removed.reminderOn) {
+        await ReminderService.cancel(removed.code.hashCode);
+      }
+      await NotesDb.instance.deleteCourse(removed.code);
     }
   }
 
@@ -74,7 +88,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
     
     if (course == null) return; // The user cancelled, so do nothing
     
-    setState(() => _courses.add(course)); // NEW: adds to list and redraws screen
+    setState(() => _courses.add(course));
+    await NotesDb.instance.insertCourse(course);
   }
 
   // Test examples:
@@ -161,13 +176,18 @@ class _CoursesScreenState extends State<CoursesScreen> {
               );
 
               if (confirm == true) {
+                final updated = <Course>[];
                 setState(() {
                   for (int i = 0; i < _courses.length; i++) {
                     if (_courses[i].isFavorite) {
                       _courses[i] = _courses[i].copyWith(isFavorite: false);
+                      updated.add(_courses[i]);
                     }
                   }
                 });
+                for (final c in updated) {
+                  await NotesDb.instance.updateCourse(c);
+                }
               }
             },
           ),
@@ -300,17 +320,31 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 ) ??
                                 false; // dialog closed by tapping outside -> treat as "Keep"
                           },
-                          onDismissed: (_) { // swipe finished -> remove it
-                            final removed = _courses.removeAt(actualIndex); // remember WHAT you removed
+                          onDismissed: (_) {
+                            final removed = _courses.removeAt(actualIndex);
                             setState(() {});
-                            ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(
-                              content: Text('${removed.code} removed'),
-                              action: SnackBarAction(
-                                label: 'UNDO',
-                                onPressed: () => setState(() => _courses.insert(index, removed)),
-                              ),
-                            ));
+                            if (removed.reminderOn) {
+                              ReminderService.cancel(removed.code.hashCode);
+                            }
+                            NotesDb.instance.deleteCourse(removed.code);
+
+                            ScaffoldMessenger.of(context)
+                              ..clearSnackBars()
+                              ..showSnackBar(SnackBar(
+                                content: Text('${removed.code} removed'),
+                                action: SnackBarAction(
+                                  label: 'UNDO',
+                                  onPressed: () {
+                                    setState(() => _courses.insert(actualIndex, removed));
+                                    NotesDb.instance.insertCourse(removed);
+                                    if (removed.reminderOn) {
+                                      ReminderService.restoreCourseReminders([removed]);
+                                    }
+                                  },
+                                ),
+                              ));
                           },
+
                           child: ListTile(
                             onTap: () async {
                               final result = await Navigator.push(
@@ -321,10 +355,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               );
                               if (result == true) {
                                 setState(() => _courses.remove(course));
+                                if (course.reminderOn) {
+                                  await ReminderService.cancel(course.code.hashCode);
+                                }
+                                await NotesDb.instance.deleteCourse(course.code);
                               } else if (result is Course) {
                                 setState(() {
-                                  _courses[actualIndex] = result; 
+                                  _courses[actualIndex] = result;
                                 });
+                                await NotesDb.instance.updateCourse(result);
                               }
                             },
                 
@@ -337,16 +376,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     title: const Text('Toggle favourite'),
                                     onTap: () {
                                       _toggleFavorite(actualIndex);
-                                      Navigator.pop(context); // close the menu
+                                      Navigator.pop(context);
                                     },
                                   ),
                                   ListTile(
                                     leading: const Icon(Icons.delete),
                                     title: const Text('Remove'),
                                     onTap: () {
-                                      _courses.removeAt(actualIndex);
+                                      final removed = _courses.removeAt(actualIndex);
                                       setState(() {});
-                                      Navigator.pop(context); // close the menu
+                                      if (removed.reminderOn) {
+                                        ReminderService.cancel(removed.code.hashCode);
+                                      }
+                                      NotesDb.instance.deleteCourse(removed.code);
+                                      Navigator.pop(context);
                                     },
                                   ),
                                 ]),
@@ -415,6 +458,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     }
                                     setState(() => _courses[actualIndex] =
                                         _courses[actualIndex].copyWith(reminderOn: !course.reminderOn));
+                                    await NotesDb.instance.updateCourse(_courses[actualIndex]);
                                   },
                                 ),
                                 IconButton(

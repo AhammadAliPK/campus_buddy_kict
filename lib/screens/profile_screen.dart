@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -34,12 +35,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _loadProfile();
     _video = VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
     ));
     _video.initialize().then((_) {
       setState(() => _videoReady = true);
       _video.play(); // <- ADD
+    });
+  }
+
+  Future<void> _loadProfile() async { // <- ADD
+    final row = await NotesDb.instance.loadProfile();
+    if (row == null || !mounted) return;
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _matric = row['matric'] as String;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
     });
   }
 
@@ -53,11 +68,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _toggleEdit() {
+    final wasEditing = _editing;
     setState(() {
       if (_editing) {
         // Requirement 2: Keep 'Guest Student' if nickname is empty
         if (_nicknameCtrl.text.trim().isEmpty) {
           _nickname = 'Guest Student';
+          _nicknameCtrl.text = _nickname;
         } else {
           _nickname = _nicknameCtrl.text.trim();
         }
@@ -66,6 +83,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
       _editing = !_editing;
     });
+
+    if (wasEditing) {
+      NotesDb.instance.saveProfile(
+        nickname: _nickname,
+        bio: _bio,
+        matric: _matric,
+      );
+    }
   }
 
   void _resetProfile() {

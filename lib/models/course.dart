@@ -48,4 +48,32 @@ class Course {
         time: time ?? this.time,
         reminderOn: reminderOn ?? this.reminderOn,
       );
+
+  factory Course.fromRow(Map<String, dynamic> row) => Course(
+        row['code'] as String,
+        row['name'] as String,
+        row['credit_hours'] as int,
+        row['day'] as String,
+        IconData(row['icon_code'] as int, fontFamily: 'MaterialIcons'),
+        row['venue'] as String,
+        row['instructor'] as String?,
+        isFavorite: (row['is_favorite'] as int) == 1,
+        enrolled: (row['enrolled'] as int) == 1,
+        time: row['time'] as String,
+        reminderOn: (row['reminder_on'] as int) == 1,
+      );
+
+  Map<String, dynamic> toRow() => {
+        'code': code,
+        'name': name,
+        'day': day,
+        'time': time,
+        'credit_hours': creditHours,
+        'icon_code': icon.codePoint,
+        'is_favorite': isFavorite ? 1 : 0,
+        'enrolled': enrolled ? 1 : 0,
+        'reminder_on': reminderOn ? 1 : 0,
+        'venue': venue,
+        'instructor': instructor,
+      };
 }
