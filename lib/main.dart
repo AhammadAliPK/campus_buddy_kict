@@ -1,9 +1,15 @@
 import 'package:campus_buddy_kict/about_screen.dart';
-import 'package:campus_buddy_kict/home_shell.dart';
+import 'package:campus_buddy_kict/auth_gate.dart';
+import 'package:campus_buddy_kict/firebase_options.dart';
 import 'package:campus_buddy_kict/screens/debug_db_screen.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
-void main() => runApp(const CampusBuddyKictApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  runApp(const CampusBuddyKictApp());
+}
 
 class CampusBuddyKictApp extends StatelessWidget {
   const CampusBuddyKictApp({super.key});
@@ -17,7 +23,7 @@ class CampusBuddyKictApp extends StatelessWidget {
       ),
       initialRoute: '/',
       routes: {
-        '/': (context) => const HomeShell(),
+        '/': (context) => const AuthGate(),
         '/about': (context) => const AboutScreen(),
         '/debug': (context) => const DebugDbScreen(),
       },
