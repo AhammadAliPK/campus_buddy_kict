@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';   // ← NEW: Week 10 video
+import 'package:campus_buddy_kict/services/notes_db.dart';   // ← NEW: Week 11
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -30,12 +31,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;   // ← NEW
     // pre-fill from current state
+    _loadProfile();   // ← NEW: Week 11
     _video = VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
     ));
     _video.initialize().then((_) {
       setState(() => _videoReady = true);
       _video.play();
+    });
+  }
+  Future<void> _loadProfile() async {                        // ← NEW: Week 11
+    final row = await NotesDb.instance.loadProfile();
+    if (row == null || !mounted) return;   // nothing saved yet: keep the defaults
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _matric = row['matric'] as String;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
     });
   }
   Future<void> _takePhoto() async {
@@ -64,6 +78,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
       _editing = !_editing;                                  // ← MOVED: now inside setState
     });
+    if (!_editing) {                                         // ← NEW: Week 11 save to the database
+      NotesDb.instance.saveProfile(_nickname, _bio, _matric);
+    }
   }
 
   void _reset() {                                            // ← NEW: Exercise
