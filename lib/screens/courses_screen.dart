@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';  // so this file knows AddCourseDialog
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';   // so this screen can call ReminderService.schedule and ReminderService.cancel
 
 class CoursesScreen extends StatefulWidget {           // a screen that doesn't remember anything (yet)
   const CoursesScreen({super.key});
@@ -104,12 +105,23 @@ void _toggleFavorite(int index) {
       }
     }
 
+  DateTime _nextOccurrence(String day, String time) {         // a helper that returns the next date and time this class happens. day = 'Tuesday', time = '15:30–16:50'
+    final start = time.split('–').first.trim();               // cut '15:30–16:50' at the dash and keep the first part '15:30'. Needed because your times are ranges, and int.parse would crash on '30–16'
+    final parts = start.split(':');                           // cut '15:30' at the colon → ['15', '30'], so we get the hour and the minute separately
+    final now = DateTime.now();                               // the current date and time, used to build today's date and to compare
+    var when = DateTime(now.year, now.month, now.day,         // build a time: TODAY's year, month and day…
+        int.parse(parts[0]), int.parse(parts[1]));            // …at the class hour and minute. int.parse turns the text '15' into the number 15
+    // crude: if that time already passed today -> tomorrow 
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 1)); // if that time today has already passed, move it to tomorrow, so we never schedule in the past
+    return when;                                              // give back the final date and time
+  }                                                        
+
   @override
   Widget build(BuildContext context) {       // build = "draw this screen"
-    int totalCh = 0;                        //  "totalCh starts at 0. Walk through every course c in the list. Add its creditHours to totalCh." After the loop, totalCh holds the answer
-    for (final c in _courses) {        // go through every course, one by one, calling it c
-      totalCh = totalCh + c.creditHours;    // add that course's credit hours to the counter
-    }                                       // after the loop, totalCh = total credit hours
+    int totalCh = 0;                         //  "totalCh starts at 0. Walk through every course c in the list. Add its creditHours to totalCh." After the loop, totalCh holds the answer
+    for (final c in _courses) {              // go through every course, one by one, calling it c
+      totalCh = totalCh + c.creditHours;     // add that course's credit hours to the counter
+    }                                        // after the loop, totalCh = total credit hours
     final enrolledCh = _courses
         .where((c) => c.enrolled)                 // keep only enrolled courses
         .fold<int>(0, (sum, c) => sum + c.creditHours); // add their hours, starting at 0
@@ -274,15 +286,41 @@ void _toggleFavorite(int index) {
                   '${course.venue} · ${course.instructor ?? 'TBA'}'),  // e.g. 'Lab 1 · TBA'
                   // \n = new line. substring(0, 3) = first 3 letters: 'Monday' → 'Mon'
               isThreeLine: true,                             // give the row room for 2 subtitle lines
-                trailing: IconButton(                 // the right side is now a tappable button
-                  icon: Icon(
-                    course.isFavorite                 // is this course starred?
-                        ? Icons.star                  //   yes → filled star
-                        : Icons.star_border,          //   no  → outline only
-                    color: course.isFavorite ? Colors.amber : null, // gold if starred
-                  ),
-                  onPressed: () => _toggleFavorite(_courses.indexOf(course)),
-                  // indexOf = "find where THIS course sits in the real list"
+                trailing: Row(                                    
+                  mainAxisSize: MainAxisSize.min,                 // Row only as wide as its 2 icons, so the course title doesn't get squashed
+                  children: [
+                    IconButton(                                  
+                      icon: Icon(course.reminderOn
+                          ? Icons.notifications_active            // ON → filled ringing bell
+                          : Icons.notifications_none),            // OFF → outline bell
+                      onPressed: () async {                                       // runs when the bell is tapped
+                        if (course.reminderOn) {                                  // bell ON → turn it off
+                          await ReminderService.cancel(course.code.hashCode);     // remove the planned notification (same id as when scheduled)
+                        } else {                                                  // bell OFF → turn it on
+                          final when = _nextOccurrence(course.day, course.time)   // next class date and time
+                              .subtract(const Duration(minutes: 15));            // minus 15 minutes = reminder time
+                          await ReminderService.schedule(
+                            course.code.hashCode,   // stable id per course       // 'CSCI 4311' → always the same number, so cancel() can find it
+                            course.code,                                          
+                            '${course.name} starts in 15 minutes',               
+                            when,                                                 // when to show it
+                          );
+                        }
+                        setState(() => _courses[index] =                          // redraw after replacing this course…
+                            _courses[index].copyWith(reminderOn: !course.reminderOn)); // …with a copy whose bell is flipped
+                      },
+                    ),
+                    IconButton(                                  
+                      icon: Icon(
+                        course.isFavorite                 // is this course starred?
+                            ? Icons.star                  //   yes → filled star
+                            : Icons.star_border,          //   no  → outline only
+                        color: course.isFavorite ? Colors.amber : null, // gold if starred
+                      ),
+                      onPressed: () => _toggleFavorite(_courses.indexOf(course)),
+                      // indexOf = "find where THIS course sits in the real list"
+                    ),
+                  ],
                 ),
               tileColor: index.isOdd
                   ? Colors.black.withValues(alpha: 0.03)

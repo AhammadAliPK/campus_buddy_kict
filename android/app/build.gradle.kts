@@ -6,12 +6,13 @@ plugins {
 
 android {
     namespace = "edu.iium.campus_buddy_kict"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37                                    // the notification plugin needs Android SDK 37 to build. Older phones still work, because this only changes which Android tools the app is BUILT with
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true          // ← ADD: lets old Android use newer Java date/time code
     }
 
     defaultConfig {
@@ -46,4 +47,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")   // the back-ported copy of those Java tools that gets packed into your app
 }

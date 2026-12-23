@@ -37,6 +37,10 @@ dependencies:
   url_launcher: ^6.3.3
   share_plus: ^13.3.1
   http: ^1.6.0
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+  audioplayers: ^6.8.1
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
@@ -62,6 +66,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    - assets/sounds/        # pack the sounds folder into the app. "- assets/" alone doesn't include folders inside it
 
 flutter_launcher_icons:
   image_path: "assets/icon.png"   # which picture to use

@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
 import 'package:campus_buddy_kict/screens/notes_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class ShellScreen extends StatefulWidget {        // Stateful: it must REMEMBER the current tab
   const ShellScreen({super.key});
@@ -11,8 +12,14 @@ class ShellScreen extends StatefulWidget {        // Stateful: it must REMEMBER 
   State<ShellScreen> createState() => _ShellScreenState();
 }
 
-class _ShellScreenState extends State<ShellScreen> {
+class _ShellScreenState extends State<ShellScreen> {  
   int _tab = 0;                                   // which tab is showing. 0 = Home
+
+  @override
+  void initState() {                                       // runs ONCE when the shell (the app) starts
+    super.initState();
+    ReminderService.init();                                // set up notifications + ask permission
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';   
 import 'package:campus_buddy_kict/models/prayer_times.dart';    // get the PrayerTimes model class so the prayer times can be displayed
 import 'package:campus_buddy_kict/services/prayer_service.dart';  // get the PrayerService class so we can fetch prayer times from the internet
+import 'package:audioplayers/audioplayers.dart';   // so this file knows what AudioPlayer and AssetSource are
 
 class PrayerScreen extends StatefulWidget {          // Stateful: so it can fetch prayer times from the internet and redraw when they arrive
   const PrayerScreen({super.key});        // constructor: create a PrayerScreen object. super.key = pass the key to the parent class (StatefulWidget) so Flutter can keep track of it and redraw it when needed
@@ -19,9 +20,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchKlTimes();                // fetch prayer times for Kuala Lumpur from the internet and store the Future in _future. when the Future completes, the screen will redraw with the prayer times
   }
 
-  void _reload() => setState(() {                     // called when the user presses the refresh button. setState() = "something changed, redraw the screen"
-        _future = _service.fetchKlTimes();            // fetch prayer times for Kuala Lumpur from the internet again and store the Future in _future
-      });
+  void _reload() {                                  // runs when the refresh button is pressed or you pull down. Changed from => to { } because we now need more than one line
+    setState(() {                                   // tell Flutter "something changed, redraw the screen"
+      _future = _service.fetchKlTimes();            // start a new internet request for prayer times. FutureBuilder shows the spinner, then the new times
+    });                                             
+    final player = AudioPlayer();                   // create a sound player, like picking up a music player
+    player.play(AssetSource('sounds/bell.mp3'));    // play the file at assets/sounds/bell.mp3. Write the path WITHOUT 'assets/', because AssetSource adds it automatically
+  }                                               
 
   @override
   Widget build(BuildContext context) {

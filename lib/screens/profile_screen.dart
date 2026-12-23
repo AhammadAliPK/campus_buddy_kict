@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';  // import the material design package for Flutter such as widgets, themes, and other UI components
+import 'package:video_player/video_player.dart';   // so this file knows VideoPlayerController and VideoPlayer
 
 class ProfileScreen extends StatefulWidget {    // define a stateful widget called ProfileScreen since the profile information can be edited and needs to maintain state
   const ProfileScreen({super.key});   //super.key is used to pass the key to the parent class constructor, if not provided, the widget will not have a unique identity in the widget tree which can lead to unexpected behavior when rebuilding the widget tree.
@@ -16,25 +17,35 @@ class _ProfileScreenState extends State<ProfileScreen> {    // define the state 
   final _nicknameCtrl = TextEditingController();    // create a TextEditingController for the nickname text field. This controller will be used to read the current value of the text field and to update the text field when the user edits their nickname.
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
-  bool _editing = false;    // a boolean variable to track whether the user is currently editing their profile information. When _editing is true, the text fields will be displayed and the user can edit their information. When _editing is false, the text fields will be hidden and the user's information will be displayed in read-only mode.
+  bool _editing = false;    // a boolean variable to track whether the user is currently editing their profile information. When _editing is true, the text fields will be displayed and the user can edit their information. When _editing is false, the text fields will be hidden and the user's information will be displayed in read-only mode.\
+  late final VideoPlayerController _video;   // the video's remote control (play, pause, size). late = it's created later in initState
+  bool _videoReady = false;                  // false until the video has loaded. Decides between "Loading video..." and the real video
   int _ringIndex = 0;                                 // which colour is showing (starts at 0 = teal)
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple]; // the 3 ring colours
 
   @override
-  void initState() {    // override a method called initState, which happens when the state object is first created. This method is called only once during the lifetime of the state object, and it is used to perform any initialization that needs to happen before the widget is built.
-    super.initState();    // calls the initState method of the parent class (State<ProfileScreen>) so that any initialization logic defined in the parent class such as setting up the widget tree is executed before the initialization logic defined in the _ProfileScreenState class, which is the child class
-    _nicknameCtrl.text = _nickname; // set the initial value of the nickname text field to the value of _nickname, whether the user has edited their nickname or not
+  void initState() {
+    super.initState();
+    _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _video = VideoPlayerController.networkUrl(Uri.parse(                    // create the controller for an online video. Uri.parse turns the text link into a web address
+      'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4', // the sample bee video
+    ));
+    _video.initialize().then((_) {                                          // start loading the video. .then = when it's ready, run the lines below
+      setState(() => _videoReady = true);                                   // mark it ready and redraw, so the "Loading video..." text is swapped for the video
+      _video.play();                                                        // start playing automatically
+    });
   }
 
   @override
-  void dispose() {    // override a method called dispose, which is called when the state object is removed from the widget tree, such as when the user navigates away from the profile screen
+  void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
-    super.dispose();    // calls the dispose method of the parent class (State<ProfileScreen>) so that any cleanup logic defined in the parent class is executed after the cleanup logic defined in the _ProfileScreenState class, which is the child class. This ensures no memory leaks or other issues occur when the state object is removed from the widget tree.
-  }
+    _video.dispose();   // shut down the video player when leaving the screen. Without this it keeps using memory and the sound may keep playing
+    super.dispose();
+  } 
 
   void _toggleEdit() {    // define a method called _toggleEdit, which is called when the user taps the edit button in the app bar. This method toggles the value of _editing between true and false, and updates the UI accordingly.
     setState(() {   //set the state of the widget to trigger a rebuild of the UI, according to the new value of _editing. This is necessary because the UI needs to be updated to reflect the new state of the widget, such as showing or hiding the text fields based on whether the user is editing their profile information or not.
@@ -144,6 +155,18 @@ class _ProfileScreenState extends State<ProfileScreen> {    // define the state 
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.grey, fontSize: 12)),
             ],
+            const SizedBox(height: 12),                                    // a 12-pixel gap 
+            GestureDetector(                                               // makes the video tappable, because a video has no onTap by itself
+              onTap: () => setState(() {                                   // when tapped, redraw the screen after…
+                _video.value.isPlaying ? _video.pause() : _video.play();   // …pausing if it's playing, or playing if it's paused
+              }),
+              child: _videoReady                                           // has the video finished loading?
+                  ? AspectRatio(                                           // yes → show it in a box with the video's real shape
+                      aspectRatio: _video.value.aspectRatio,               // the video's width ÷ height, so it isn't stretched
+                      child: VideoPlayer(_video),                          // the widget that actually draws the video
+                    )
+                  : const Text('Loading video...'),                        // not finished loading → show this text until it's ready
+            ),
           ],
         ),
       ),
