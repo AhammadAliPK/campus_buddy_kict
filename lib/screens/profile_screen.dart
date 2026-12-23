@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -28,6 +29,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _loadProfile();
     _video = VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
     ));
@@ -46,6 +48,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _matricCtrl.dispose();
   }
 
+  Future<void> _loadProfile() async {
+    final row = await NotesDb.instance.loadProfile();
+    if (row == null || !mounted) return; // first run: keep the defaults
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _matric = row['matric'] as String;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
+    });
+  }
+
   void _toggleEdit() {
     setState(() {
       if (_editing) {
@@ -53,6 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _nickname = newName.isEmpty ? 'Guest Student' : newName;
         _bio = _bioCtrl.text.trim();
         _matric = _matricCtrl.text.trim();
+        NotesDb.instance.saveProfile(_nickname, _bio, _matric);
       }
       _editing = !_editing;
     });
