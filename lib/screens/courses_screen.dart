@@ -3,7 +3,8 @@ import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
-import 'package:campus_buddy_kict/screens/clear_favorites_screen.dart'; 
+import 'package:campus_buddy_kict/screens/clear_favorites_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -92,6 +93,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
         }
       });
     }
+  }
+
+  DateTime? _nextOccurrence(String day, String time) {
+    final parts = time.split('-').first.split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+
+    final now = DateTime.now();
+    var when = DateTime(now.year, now.month, now.day, h, m);
+    // crude: if that time already passed today -> tomorrow
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+    return when;
   }
 
   @override
@@ -265,14 +280,45 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           title: Text(course.code),
                           subtitle: Text(
                               '${course.name}\n${course.day} ${course.time} ${course.venue}\nInstructor: ${course.instructor ?? 'TBA'}'),
-                          trailing: IconButton(
-                            icon: Icon(
-                              course.isFavorite
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              color: course.isFavorite ? Colors.amber : null,
-                            ),
-                            onPressed: () => _toggleFavorite(originalIndex),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(course.reminderOn
+                                    ? Icons.notifications_active
+                                    : Icons.notifications_none),
+                                onPressed: () async {
+                                  if (course.reminderOn) {
+                                    await ReminderService.cancel(course.code.hashCode);
+                                  } else {
+                                    final next = _nextOccurrence(course.day, course.time);
+                                    if (next == null) {
+                                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                        content: Text('${course.code} has no class time yet'),
+                                      ));
+                                      return;
+                                    }
+                                    await ReminderService.schedule(
+                                      course.code.hashCode, // stable id per course
+                                      course.code,
+                                      '${course.name} starts in 15 minutes',
+                                      next.subtract(const Duration(minutes: 15)),
+                                    );
+                                  }
+                                  setState(() => _courses[originalIndex] = _courses[originalIndex]
+                                      .copyWith(reminderOn: !course.reminderOn));
+                                },
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  course.isFavorite
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  color: course.isFavorite ? Colors.amber : null,
+                                ),
+                                onPressed: () => _toggleFavorite(originalIndex),
+                              ),
+                            ],
                           ),
                           onTap: () async {
                             final result = await Navigator.push<dynamic>(

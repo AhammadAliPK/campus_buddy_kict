@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -12,6 +13,7 @@ class PrayerScreen extends StatefulWidget {
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   late Future<PrayerTimes> _future;
+  final _player = AudioPlayer();
 
   @override
   void initState() {
@@ -19,9 +21,22 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchKlTimes();
   }
 
-  void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
-      });
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _service.fetchKlTimes();
+    });
+    // chime only once fresh data has arrived
+    _future.then(
+      (_) => _player.play(AssetSource('sounds/bell.mp3')),
+      onError: (_) {},
+    );
+  }
 
   String? _nextPrayerSummary(PrayerTimes times) {
     final now = DateTime.now();

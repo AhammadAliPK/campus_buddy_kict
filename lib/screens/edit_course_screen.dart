@@ -53,7 +53,8 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
     // Apply the existing favorite and enrolled statuses
     editedCourse = editedCourse.copyWith(
       isFavorite: widget.course.isFavorite, 
-      enrolled: widget.course.enrolled
+      enrolled: widget.course.enrolled,
+      reminderOn: widget.course.reminderOn,
     );
     
     Navigator.pop(context, editedCourse); // Pops the edited object back
