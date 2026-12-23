@@ -25,4 +25,32 @@ class Course {
     enrolled: enrolled ?? this.enrolled,
     reminderOn: reminderOn ?? this.reminderOn,
   );
+  
+  // Week 11 HW: database row -> Course. SQLite has no bool, so 1 = true, 0 = false.
+  factory Course.fromRow(Map<String, dynamic> row, IconData icon) => Course(
+        row['code'] as String,
+        row['name'] as String,
+        row['creditHours'] as int,
+        row['day'] as String,
+        row['time'] as String,
+        row['venue'] as String,
+        icon,
+        instructor: row['instructor'] as String?,
+        isFavorite: row['isFavorite'] == 1,
+        enrolled: row['enrolled'] == 1,
+        reminderOn: row['reminderOn'] == 1,
+      );
+
+  Map<String, dynamic> toRow() => {
+        'code': code,
+        'name': name,
+        'creditHours': creditHours,
+        'day': day,
+        'time': time,
+        'venue': venue,
+        'instructor': instructor,
+        'isFavorite': isFavorite ? 1 : 0,
+        'enrolled': enrolled ? 1 : 0,
+        'reminderOn': reminderOn ? 1 : 0,
+      };
 }

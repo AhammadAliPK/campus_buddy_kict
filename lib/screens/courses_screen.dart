@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/data/courses.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';   // ← NEW
@@ -44,18 +44,34 @@ class _CoursesScreenState extends State<CoursesScreen> {
   String? _selectedDay; // null = show every day
   bool _favOnly = false;   // ← NEW: true = show starred courses only
 
-  late List<Course> _courses;
+  List<Course> _courses = [];
 
   @override
   void initState() {
     super.initState();
-      _courses = List.of(sampleCourses);   
-  
+    _loadCourses();
+  }
+
+  Future<void> _loadCourses() async {        // ← NEW: Week 11 HW
+    final courses = await NotesDb.instance.loadCourses();
+    if (!mounted) return;
+    setState(() => _courses = courses);
+    // turn the saved bells back on
+    await ReminderService.init();
+    for (final c in courses) {
+      if (c.reminderOn) await _scheduleBell(c);
+    }
+  }
+
+  // Use this instead of setState when _courses changes: update the screen AND the database.
+  void _change(void Function() edit) {       // ← NEW: Week 11 HW
+    setState(edit);
+    NotesDb.instance.saveCourses(_courses);
   }
 
   void _toggleFavorite(Course course) {     // ← was: int index
     final i = _courses.indexOf(course);     // ← NEW: find where this course is
-    setState(() {
+    _change(() {
       _courses[i] =                         // ← index → i
           _courses[i].copyWith(isFavorite: !_courses[i].isFavorite);
     });
@@ -64,7 +80,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
   
   void _toggleEnrolled(Course course) {   // ← NEW: same shape as the star
     final i = _courses.indexOf(course);
-    setState(() {
+    _change(() {
       _courses[i] = _courses[i].copyWith(enrolled: !_courses[i].enrolled);
     });
   }
@@ -77,7 +93,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       ),
     );
     if (course == null) return;   // the user cancelled, so do nothing
-    setState(() => _courses.add(course));
+    _change(() => _courses.add(course));
   }
 
   
@@ -100,7 +116,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       ),
     );
     if (sure == true) {
-      setState(() => _courses.remove(course));
+      _change(() => _courses.remove(course));
     }
   }
 
@@ -111,7 +127,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       MaterialPageRoute(builder: (_) => const ConfirmScreen()),
     );
     if (sure == true) {
-      setState(() {
+      _change(() {
         _courses = _courses.map((c) => c.copyWith(isFavorite: false)).toList();
       });
     }
@@ -136,6 +152,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }
     throw ArgumentError('Unknown day: $day');
   }
+  Future<void> _scheduleBell(Course course) =>       // ← NEW: Week 11 HW
+      ReminderService.schedule(
+        course.code.hashCode,   // stable id per course
+        course.code,
+        '${course.name} starts in 15 minutes',
+        _nextOccurrence(course.day, course.time)
+            .subtract(const Duration(minutes: 15)),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -325,12 +349,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             },
                             onDismissed: (_) {
                               final i = _courses.indexOf(course);   // shown is filtered, so find it in _courses
-                              setState(() => _courses.removeAt(i));
+                              _change(() => _courses.removeAt(i));
                               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                                 content: Text('${course.code} removed'),
                                 action: SnackBarAction(
                                   label: 'UNDO',
-                                  onPressed: () => setState(() =>
+                                  onPressed: () => _change(() =>
                                       _courses.insert(i.clamp(0, _courses.length), course)),
                                 ),
                               ));
@@ -388,17 +412,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                         ));
                                         return;
                                       }
-                                      final when = _nextOccurrence(course.day, course.time)
-                                          .subtract(const Duration(minutes: 15));
-                                      await ReminderService.schedule(
-                                        course.code.hashCode,   // stable id per course
-                                        course.code,
-                                        '${course.name} starts in 15 minutes',
-                                        when,
-                                      );
+                                      await _scheduleBell(course);
                                     }
                                     final i = _courses.indexOf(course);
-                                    setState(() => _courses[i] =
+                                    _change(() => _courses[i] =
                                         course.copyWith(reminderOn: !course.reminderOn));
                                   },
                                 ),
@@ -421,10 +438,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               ),
                             );
                             if (result == true) {                          // Remove pressed
-                              setState(() => _courses.remove(course));
+                              _change(() => _courses.remove(course));
                             } else if (result is Course) {                 // ← NEW: Save pressed
                               final i = _courses.indexOf(course);
-                              setState(() => _courses[i] = result);
+                              _change(() => _courses[i] = result);
                             }
                             // result == null → back pressed → nothing changes
                           },

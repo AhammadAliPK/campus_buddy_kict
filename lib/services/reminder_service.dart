@@ -20,9 +20,10 @@ class ReminderService {
     ),
   );
 
-  static bool _ready = false;
-  static Future<void> init() async {
-    if (_ready) return;
+  static Future<void>? _ready;
+  // everyone who calls init() waits for the same one setup
+  static Future<void> init() => _ready ??= _setUp();
+  static Future<void> _setUp() async {
     tzdata.initializeTimeZones();
     tz.setLocalLocation(tz.getLocation('Asia/Kuala_Lumpur'));
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -38,7 +39,6 @@ class ReminderService {
     final androidImpl = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await androidImpl?.requestNotificationsPermission();
-    _ready = true;
   }
 
   static Future<void> showNow(String title, String body) =>
