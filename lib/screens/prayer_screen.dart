@@ -133,40 +133,44 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 }
               }
 
-              return Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(
-                      '${times.gregorianDate} · Malaysia method',
-                      style: Theme.of(context).textTheme.titleMedium,
+              return RefreshIndicator(
+                onRefresh: () async {
+                  _reload();
+                  try {
+                    await _future;
+                  } catch (_) {
+                    // FutureBuilder shows the error
+                  }
+                },
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        '${times.gregorianDate} · Malaysia method',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      children: [
-                        for (int i = 0; i < rows.length; i++)
-                          Card(
-                            color: i == nextIndex
-                                ? Theme.of(context).colorScheme.primaryContainer
-                                : null,
-                            child: ListTile(
-                              leading: Icon(rows[i].$3),
-                              title: Text(rows[i].$1),
-                              trailing: Text(
-                                rows[i].$2,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                            ),
+                    for (int i = 0; i < rows.length; i++)
+                      Card(
+                        color: i == nextIndex
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : null,
+                        child: ListTile(
+                          leading: Icon(rows[i].$3),
+                          title: Text(rows[i].$1),
+                          trailing: Text(
+                            rows[i].$2,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
-                      ],
-                    ),
-                  ),
-                ],
+                        ),
+                      ),
+                  ],
+                ),
               );
             },
           ),
