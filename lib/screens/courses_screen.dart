@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_clear_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -108,9 +109,78 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
+  
+  static const _weekdays = {
+    'Monday': DateTime.monday,
+    'Tuesday': DateTime.tuesday,
+    'Wednesday': DateTime.wednesday,
+    'Thursday': DateTime.thursday,
+    'Friday': DateTime.friday,
+    'Saturday': DateTime.saturday,
+    'Sunday': DateTime.sunday,
+  };
+
+  
+  DateTime _nextOccurrence(String day, String time) {
+   
+    final parts = time.split('-').first.trim().split(':');
+    final hour = int.parse(parts[0]);
+    final minute = int.parse(parts[1]);
+
+    final now = DateTime.now();
+    final target = _weekdays[day]!;
+
+   
+    final daysAhead = (target - now.weekday + 7) % 7;
+
+    // combine date + time
+    final when = DateTime(
+        now.year, now.month, now.day + daysAhead, hour, minute);
+    if (when.isAfter(now)) return when;
+
+    // it is today, but the time already passed -> same day next week
+    return DateTime(
+        now.year, now.month, now.day + daysAhead + 7, hour, minute);
+  }
+
+  // Bell tapped: schedule or cancel this course's reminder
+  Future<void> _toggleReminder(Course course) async {
+    // code + day, so Tue and Thu get separate reminders
+    final id = '${course.code}-${course.day}'.hashCode;
+    if (course.reminderOn) {
+      await ReminderService.cancel(id);
+    } else {
+      // HW 2 from here
+      final allowed = await ReminderService.hasPermission();
+      if (!mounted) return;
+      if (!allowed) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(ReminderService.deniedMessage),
+          duration: const Duration(seconds: 6),
+        ));
+        return; // bell stays off
+      }
+      // HW 2: to here
+      final when = _nextOccurrence(course.day, course.time)
+          .subtract(const Duration(minutes: 15));
+      await ReminderService.schedule(
+        id,
+        course.code,
+        '${course.name} starts in 15 minutes',
+        when,
+      );
+    }
+    if (!mounted) return;
+    // position in _courses, not in the filtered `shown`
+    final i = _courses.indexOf(course);
+    if (i == -1) return;
+    setState(() => _courses[i] =
+        _courses[i].copyWith(reminderOn: !course.reminderOn));
+  }
+
   @override
   Widget build(BuildContext context) {
-    // A course has one entry per class day, so key by code to count it once
+    
     final chByCode = {for (final c in _courses) c.code: c.creditHours};
     final totalCh = chByCode.values.fold<int>(0, (sum, ch) => sum + ch);
 
@@ -197,7 +267,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
           const SizedBox(height: 8),
 
           Expanded(
-            child: _courses.isEmpty                               // ← NEW (HW 2)
+            child: _courses.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -208,13 +278,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         ),
                         const SizedBox(height: 12),
                         FilledButton.icon(
-                          onPressed: _addCourse, // the Week 5 add popup
+                          onPressed: _addCourse, 
                           icon: const Icon(Icons.add),
                           label: const Text('Add course'),
                         ),
                       ],
                     ),
-                  )                                                // ← NEW (HW 2)
+                  )
                 : shown.isEmpty
                 ? const Center(
                     child: Text(
@@ -290,7 +360,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             ),
                             confirmDismiss: (_) async {
                               if (!course.enrolled) {
-                                return true; // not enrolled -> just remove it
+                                return true; 
                               }
                               return await showDialog<bool>(
                                     context: context,
@@ -312,12 +382,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                       ],
                                     ),
                                   ) ??
-                                  false; // dialog closed by tapping outside -> "Keep"
+                                  false; 
                             },
                             onDismissed: (_) {
-                              // position in _courses, not in the filtered `shown`
+                              
                               final i = _courses.indexOf(course);
-                              final removed = _courses.removeAt(i); // remember WHAT you removed
+                              final removed = _courses.removeAt(i); 
                               setState(() {});
                               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                                 content: Text('${removed.code} removed'),
@@ -349,13 +419,24 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               'Instructor: ${course.instructor ?? 'TBA'} · ${course.creditHours} CH',
                             ),
                             isThreeLine: true,
-                            trailing: IconButton(
-                              icon: Icon(
-                                course.isFavorite ? Icons.star : Icons.star_border,
-                                color: course.isFavorite ? Colors.amber : null,
-                              ),
-                              onPressed: () =>
-                                  _toggleFavorite(_courses.indexOf(course)),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: Icon(course.reminderOn
+                                      ? Icons.notifications_active
+                                      : Icons.notifications_none),
+                                  onPressed: () => _toggleReminder(course),
+                                ),
+                                IconButton(
+                                  icon: Icon(
+                                    course.isFavorite ? Icons.star : Icons.star_border,
+                                    color: course.isFavorite ? Colors.amber : null,
+                                  ),
+                                  onPressed: () =>
+                                      _toggleFavorite(_courses.indexOf(course)),
+                                ),
+                              ],
                             ),
                             onTap: () => _openDetail(course),
                             onLongPress: () => showModalBottomSheet(

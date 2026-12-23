@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/screens/prayer_screen.dart'; // ← CHANGED
+import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_clear_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 import 'package:share_plus/share_plus.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  // NEW: opens the confirmation screen, but cannot clear anything
+  // Opens the confirmation screen, but cannot clear anything
   Future<void> _clearFavourites(BuildContext context) async {
     final sure = await Navigator.push<bool>(
       context,
@@ -30,6 +31,19 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
+          // TEMPORARY: delete this IconButton after Checkpoint 2
+          IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            onPressed: () {                                      // <- UPDATE
+              ReminderService.showNow(
+                  'Campus Buddy KICT', 'Notifications are working!');
+              ReminderService.schedule(                          // <- ADD
+                999, 'Scheduled test',                           // <- ADD
+                'If you see this 1 minute after tapping, it works',  // <- ADD
+                DateTime.now().add(const Duration(minutes: 1)),  // <- ADD
+              );                                                 // <- ADD
+            },                                                   // <- UPDATE
+          ),
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'Share',
@@ -52,13 +66,13 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.wb_twilight),
               title: const Text('Prayer times'),
-              subtitle: const Text('Today in Kuala Lumpur'), // ← CHANGED
+              subtitle: const Text('Today in Kuala Lumpur'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () async {                              // ← CHANGED
-                await Navigator.push<bool>(                  // ← CHANGED
+              onTap: () async {
+                await Navigator.push<bool>(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const PrayerScreen(),    // ← CHANGED
+                    builder: (_) => const PrayerScreen(),
                   ),
                 );
               },
@@ -89,7 +103,7 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          // NEW: the "clear all favourites" button
+          // The "clear all favourites" button
           FilledButton.tonalIcon(
             icon: const Icon(Icons.star_border),
             label: const Text('Clear all favourites'),
