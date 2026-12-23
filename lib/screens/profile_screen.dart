@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';   // ← NEW: Week 10 video
@@ -36,6 +37,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
     ));
     _video.initialize().then((_) {
+      if (!mounted) return;   // ← NEW: signed out before the video loaded
       setState(() => _videoReady = true);
       _video.play();
     });
@@ -103,6 +105,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           IconButton(
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
+          ),
+          IconButton(                                        // ← NEW: Week 12 sign out
+            icon: const Icon(Icons.logout),
+            onPressed: () => FirebaseAuth.instance.signOut(),
           ),
         ],
       ),
@@ -173,6 +179,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 _nickname,
                 style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              Text(                                          // ← NEW: Week 12
+                FirebaseAuth.instance.currentUser?.email ?? '',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),

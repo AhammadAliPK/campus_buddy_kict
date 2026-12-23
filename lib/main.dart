@@ -1,8 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/about_screen.dart'; // <- NEW
 import 'package:campus_buddy_kict/shell_screen.dart'; // <- CHANGED
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:campus_buddy_kict/firebase_options.dart';
+import 'package:campus_buddy_kict/screens/sign_in_screen.dart';
 
-void main() => runApp(const CampusBuddyKictApp());
+Future<void> main() async {                          // <- CHANGED: Week 12
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  runApp(const CampusBuddyKictApp());
+}
 
 class CampusBuddyKictApp extends StatelessWidget {
   const CampusBuddyKictApp({super.key});
@@ -14,7 +24,18 @@ class CampusBuddyKictApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
-      home: const ShellScreen(), // <- CHANGED
+      home: StreamBuilder<User?>(                      // <- CHANGED: Week 12 AuthGate
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+                body: Center(child: CircularProgressIndicator()));
+          }
+          return snapshot.hasData
+              ? const ShellScreen()
+              : const SignInScreen();
+        },
+      ),
       routes: {                                        // <- NEW
         '/about': (context) => const AboutScreen(),
       },
