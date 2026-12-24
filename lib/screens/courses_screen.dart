@@ -2,6 +2,7 @@ import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 import 'package:flutter/material.dart';
 
 class CoursesScreen extends StatefulWidget {
@@ -94,6 +95,115 @@ class _CoursesScreenState extends State<CoursesScreen> {
       _courses = [for (final c in _courses) c.copyWith(isFavorite: false)];
     });
   }
+
+  // ---- week 10: class reminders ----
+
+  static const _weekdays = {
+    'Monday': DateTime.monday,
+    'Tuesday': DateTime.tuesday,
+    'Wednesday': DateTime.wednesday,
+    'Thursday': DateTime.thursday,
+    'Friday': DateTime.friday,
+    'Saturday': DateTime.saturday,
+    'Sunday': DateTime.sunday,
+  };
+
+  /// Start of '3:30 PM - 4:50 PM' as (hour, minute) in 24h, or null.
+  static (int, int)? _startTime(String time) {
+    final m = RegExp(r'(\d{1,2}):(\d{2})\s*(AM|PM)?', caseSensitive: false)
+        .firstMatch(time);
+    if (m == null) return null;
+    var hour = int.parse(m.group(1)!);
+    final minute = int.parse(m.group(2)!);
+    final ampm = m.group(3)?.toUpperCase();
+    if (ampm == 'PM' && hour != 12) hour += 12;
+    if (ampm == 'AM' && hour == 12) hour = 0;
+    return (hour, minute);
+  }
+
+  static const _lead = Duration(minutes: 15); // remind this long before class
+
+  // Class exercise (weekday correctness): the next real class, across all of
+  // the course's days -- today if it is still ahead, else later in the week.
+  // "Still ahead" means its REMINDER (start - 15 min) is still ahead, otherwise
+  // the reminder would already be in the past and never fire.
+  //  - Tuesday 3:30 PM, asked Tuesday 10:00 AM -> today 3:30 PM
+  //  - Tuesday 3:30 PM, asked Tuesday 3:20 PM  -> next Tuesday 3:30 PM
+  //    (today's 3:15 PM reminder has already passed)
+  //  - Tue + Thu 3:30 PM, asked Wednesday 9:00 PM -> this Thursday 3:30 PM
+  DateTime? _nextOccurrence(List<String> days, String time) {
+    final start = _startTime(time);
+    if (start == null) return null;
+    final now = DateTime.now();
+    DateTime? best;
+    for (final day in days) {
+      final target = _weekdays[day];
+      if (target == null) continue;
+      final ahead = (target - now.weekday + 7) % 7; // 0 = today
+      var when = DateTime(
+          now.year, now.month, now.day + ahead, start.$1, start.$2);
+      if (!when.subtract(_lead).isAfter(now)) {
+        when = DateTime(when.year, when.month, when.day + 7, start.$1, start.$2);
+      }
+      if (best == null || when.isBefore(best)) best = when;
+    }
+    return best;
+  }
+
+  Future<void> _toggleReminder(Course course) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final id = course.code.hashCode; // stable id per course
+    if (course.reminderOn) {
+      await ReminderService.cancel(id);
+      messenger.showSnackBar(
+          SnackBar(content: Text('Reminder for ${course.code} cancelled')));
+    } else {
+      final next = _nextOccurrence(course.days, course.time);
+      if (next == null) {
+        messenger.showSnackBar(SnackBar(
+            content: Text('${course.code} has no class time to remind about')));
+        return;
+      }
+      final when = next.subtract(_lead);
+      final ok = await ReminderService.schedule(
+        id,
+        course.code,
+        '${course.name} starts in 15 minutes',
+        when,
+      );
+      if (!ok) {
+        // never pretend: bell stays off if nothing was scheduled
+        messenger.showSnackBar(const SnackBar(
+            content: Text('That reminder time has already passed')));
+        return;
+      }
+      messenger.showSnackBar(SnackBar(
+          content: Text('Reminder set: ${_weekdayName(when)} '
+              '${_hhmm(when)} (15 min before ${course.code})')));
+    }
+    if (!mounted) return;
+    final i = _courses.indexOf(course);
+    if (i == -1) return;
+    setState(() =>
+        _courses[i] = course.copyWith(reminderOn: !course.reminderOn));
+  }
+
+  static String _weekdayName(DateTime d) =>
+      _weekdays.entries.firstWhere((e) => e.value == d.weekday).key;
+
+  static String _hhmm(DateTime d) =>
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  Widget _bellButton(Course course) => IconButton(
+        tooltip: course.reminderOn ? 'Cancel reminder' : 'Remind me 15 min before',
+        icon: Icon(
+          course.reminderOn
+              ? Icons.notifications_active
+              : Icons.notifications_none,
+          color: course.reminderOn ? Colors.deepOrange : null,
+        ),
+        onPressed: () => _toggleReminder(course),
+      );
 
   Widget _starButton(Course course) => IconButton(
         icon: Icon(
@@ -228,6 +338,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                _bellButton(course),
                 _starButton(course),
                 ReorderableDragStartListener(
                   index: index,
@@ -298,6 +409,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   ),
                 ),
                 Positioned(top: 0, right: 0, child: _starButton(course)),
+                Positioned(top: 0, left: 0, child: _bellButton(course)),
               ],
             ),
           ),

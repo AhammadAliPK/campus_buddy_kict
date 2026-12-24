@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 class ProfileScreen extends StatefulWidget {
  const ProfileScreen({super.key});
  @override
@@ -21,11 +22,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
  super.initState();
  _nicknameCtrl.text = _nickname; // pre-fill from current state
  _bioCtrl.text = _bio;
- _matricCtrl.text = _matric; 
+ _matricCtrl.text = _matric;
+ // week 10: campus video, owned from initState to dispose
+ _video = VideoPlayerController.networkUrl(Uri.parse(
+   'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+ ));
+ _video.initialize().then((_) {
+   if (!mounted) return;
+   setState(() => _videoReady = true);
+   _video.play();
+ }).catchError((Object e) {
+   // offline: keep the placeholder instead of crashing
+   debugPrint('Video unavailable: $e');
+ });
  }
+
+ late final VideoPlayerController _video;
+ bool _videoReady = false;
 
  @override
  void dispose() {
+ _video.dispose();
  _nicknameCtrl.dispose();
  _bioCtrl.dispose();
  _matricCtrl.dispose();
@@ -140,6 +157,19 @@ Text(_matric,
  textAlign: TextAlign.center,
  style: const TextStyle(color: Colors.grey, fontSize: 12)),
  ],
+ // week 10: tap the video to pause / resume
+ const SizedBox(height: 12),
+ GestureDetector(
+   onTap: () => setState(() {
+     _video.value.isPlaying ? _video.pause() : _video.play();
+   }),
+   child: _videoReady
+       ? AspectRatio(
+           aspectRatio: _video.value.aspectRatio,
+           child: VideoPlayer(_video),
+         )
+       : const Text('Loading video...', textAlign: TextAlign.center),
+ ),
  ],
  ),
  ),

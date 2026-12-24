@@ -12,6 +12,7 @@ class Course {
   final IconData icon;
   final bool isFavorite;
   final bool enrolled;
+  final bool reminderOn; // week 10: bell on = reminder scheduled
 
   const Course(
     this.code,
@@ -24,10 +25,11 @@ class Course {
     this.icon, {
     this.isFavorite = false,
     this.enrolled = false,
+    this.reminderOn = false,
   });
 
   /// Copy with one difference (everything is final).
-  Course copyWith({bool? isFavorite, bool? enrolled}) {
+  Course copyWith({bool? isFavorite, bool? enrolled, bool? reminderOn}) {
     return Course(
       code,
       name,
@@ -39,6 +41,7 @@ class Course {
       icon,
       isFavorite: isFavorite ?? this.isFavorite,
       enrolled: enrolled ?? this.enrolled,
+      reminderOn: reminderOn ?? this.reminderOn,
     );
   }
 

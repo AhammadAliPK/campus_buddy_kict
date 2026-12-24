@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
@@ -19,10 +20,26 @@ class _PrayerScreenState extends State<PrayerScreen> {
   // in a FIELD: one request, not one per build
   late Future<PrayerTimes> _future;
 
+  // week 10: one player kept in the State, never created in build().
+  final _player = AudioPlayer();
+
   @override
   void initState() {
     super.initState();
     _future = _loadSavedCity();
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  // Fetch, then one chime -- only when fresh data has just arrived.
+  Future<PrayerTimes> _fetch(String city) async {
+    final times = await _service.fetchTimes(city);
+    _player.play(AssetSource('sounds/bell.mp3'));
+    return times;
   }
 
   // Stretch: restore the city chosen last time, then fetch its times.
@@ -30,20 +47,20 @@ class _PrayerScreenState extends State<PrayerScreen> {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_cityKey);
     if (mounted && _cities.contains(saved)) setState(() => _city = saved!);
-    return _service.fetchTimes(_city);
+    return _fetch(_city);
   }
 
   Future<void> _selectCity(String city) async {
     setState(() {
       _city = city;
-      _future = _service.fetchTimes(city);
+      _future = _fetch(city);
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_cityKey, city);
   }
 
   void _reload() => setState(() {
-    _future = _service.fetchTimes(_city);
+    _future = _fetch(_city);
   });
 
   // Homework: rows pinned to the top, newest first.

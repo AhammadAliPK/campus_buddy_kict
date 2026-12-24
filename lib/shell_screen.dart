@@ -1,6 +1,7 @@
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 import 'package:flutter/material.dart';
 
 class ShellScreen extends StatefulWidget {
@@ -12,6 +13,16 @@ class ShellScreen extends StatefulWidget {
 
 class _ShellScreenState extends State<ShellScreen> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // week 10: permission prompt + timezone setup, once at start-up.
+    // No notification plugin (e.g. widget tests) -> the app still runs.
+    ReminderService.init().catchError(
+      (Object e) => debugPrint('Reminders unavailable: $e'),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
