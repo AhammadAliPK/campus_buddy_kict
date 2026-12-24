@@ -26,8 +26,17 @@ dependencies:
   audioplayers: ^6.5.1
   video_player: ^2.10.0
   image_picker: ^1.2.0
+
+  # Week 11
   sqflite: ^2.4.8
   path: ^1.9.1
+
+  # Week 12
+  firebase_core: ^5.3.0
+  firebase_auth: ^7.2.0
+
+  # Assignment 9 - Optional Google sign-in
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:

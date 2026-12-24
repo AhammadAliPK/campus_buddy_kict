@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
@@ -7,36 +8,27 @@ import 'package:video_player/video_player.dart';
 import '../services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({
-    super.key,
-    this.active = true,
-  });
+  const ProfileScreen({super.key, this.active = true});
 
   final bool active;
 
   @override
-  State<ProfileScreen> createState() =>
-      _ProfileScreenState();
+  State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
   static const _defaultBio =
       'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
 
-  final _name = TextEditingController(
-    text: 'Guest Student',
-  );
+  final _name = TextEditingController(text: 'Guest Student');
 
-  final _bio = TextEditingController(
-    text: _defaultBio,
-  );
+  final _bio = TextEditingController(text: _defaultBio);
 
-  final _matric = TextEditingController(
-    text: '2318072',
-  );
+  final _matric = TextEditingController(text: '2318072');
 
   bool _busy = true;
   bool _editing = false;
+  bool _signingOut = false;
   bool _failed = false;
 
   final _picker = ImagePicker();
@@ -44,11 +36,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   File? _photo;
 
   // Week 9: avatar ring colours.
-  static const _colours = [
-    Colors.teal,
-    Colors.amber,
-    Colors.purple,
-  ];
+  static const _colours = [Colors.teal, Colors.amber, Colors.purple];
 
   int _ring = 0;
 
@@ -121,19 +109,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _matric.text = _matric.text.trim();
 
     try {
-      await NotesDb.instance.saveProfile(
-        _name.text,
-        _bio.text,
-        _matric.text,
-      );
+      await NotesDb.instance.saveProfile(_name.text, _bio.text, _matric.text);
 
       if (mounted) {
         setState(() => _editing = false);
       }
     } catch (e) {
-      _message(
-        'Could not save your profile. Please retry.',
-      );
+      _message('Could not save your profile. Please retry.');
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -141,11 +123,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  // Week 12: sign out using Firebase.
+  Future<void> _signOut() async {
+    if (_signingOut) return;
+
+    setState(() => _signingOut = true);
+
+    try {
+      await FirebaseAuth.instance.signOut();
+
+      // AuthGate automatically returns to sign-in.
+    } catch (_) {
+      _message('Could not sign out. Please try again.');
+    } finally {
+      if (mounted) {
+        setState(() => _signingOut = false);
+      }
+    }
+  }
+
   void _message(String text) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(text)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
     }
   }
 
@@ -158,7 +157,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         requestFullMetadata: false,
       );
 
-      // The camera path lives only in this screen's state.
       if (mounted && photo != null) {
         setState(() => _photo = File(photo.path));
       }
@@ -196,7 +194,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void didUpdateWidget(ProfileScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.active == widget.active) return;
+    if (oldWidget.active == widget.active) {
+      return;
+    }
 
     if (!widget.active && _ready) {
       _resume = _video.value.isPlaying;
@@ -218,10 +218,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
-  Widget _field(
-    TextEditingController ctrl,
-    String label,
-  ) {
+  Widget _field(TextEditingController ctrl, String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
 
@@ -232,9 +229,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         maxLines: ctrl == _bio ? 3 : 1,
 
-        keyboardType: ctrl == _matric
-            ? TextInputType.number
-            : null,
+        keyboardType: ctrl == _matric ? TextInputType.number : null,
 
         decoration: InputDecoration(
           labelText: label,
@@ -251,14 +246,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title: const Text('My Profile'),
 
         actions: [
+          // Edit and save profile.
           IconButton(
-            onPressed: _busy || _failed
-                ? null
-                : _toggleEdit,
+            onPressed: _busy || _failed || _signingOut ? null : _toggleEdit,
 
-            icon: Icon(
-              _editing ? Icons.check : Icons.edit,
-            ),
+            icon: Icon(_editing ? Icons.check : Icons.edit),
+          ),
+
+          // Week 12: sign-out button.
+          IconButton(
+            tooltip: 'Sign out',
+
+            onPressed: _signingOut || _busy ? null : _signOut,
+
+            icon: const Icon(Icons.logout),
           ),
         ],
       ),
@@ -283,13 +284,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: CircleAvatar(
                   radius: 48,
 
-                  backgroundImage: const AssetImage(
-                    'assets/profile.jfif',
-                  ),
+                  backgroundImage: const AssetImage('assets/profile.jfif'),
 
-                  foregroundImage: _photo == null
-                      ? null
-                      : FileImage(_photo!),
+                  foregroundImage: _photo == null ? null : FileImage(_photo!),
                 ),
               ),
             ),
@@ -298,22 +295,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           TextButton.icon(
             onPressed: _takePhoto,
 
-            icon: const Icon(
-              Icons.photo_camera_outlined,
-            ),
+            icon: const Icon(Icons.photo_camera_outlined),
 
             label: const Text('Take profile photo'),
           ),
 
-          if (_busy)
-            const LinearProgressIndicator(),
+          if (_busy) const LinearProgressIndicator(),
 
           if (_failed)
             TextButton(
               onPressed: _busy ? null : _load,
+
               child: const Text('Retry loading profile'),
             )
-
           else if (_editing) ...[
             _field(_name, 'Nickname'),
 
@@ -323,6 +317,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             FilledButton(
               onPressed: _busy ? null : _toggleEdit,
+
               child: const Text('Save'),
             ),
 
@@ -336,43 +331,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               child: const Text('Reset'),
             ),
-          ]
-
-          else if (!_busy) ...[
+          ] else if (!_busy) ...[
             Text(
               _name.text,
 
               textAlign: TextAlign.center,
 
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall,
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
 
+            // Week 12: display the signed-in email.
             Text(
-              _bio.text,
+              FirebaseAuth.instance.currentUser?.email ?? '',
+
               textAlign: TextAlign.center,
+
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
             ),
 
-            Text(
-              _matric.text,
-              textAlign: TextAlign.center,
-            ),
+            const SizedBox(height: 8),
+
+            Text(_bio.text, textAlign: TextAlign.center),
+
+            Text(_matric.text, textAlign: TextAlign.center),
           ],
 
           const SizedBox(height: 16),
 
           if (_videoError)
             const Text(
-              'Video unavailable. Check your internet connection.',
+              'Video unavailable. '
+              'Check your internet connection.',
             )
-
           else if (!_ready)
-            const Text(
-              'Loading video...',
-              textAlign: TextAlign.center,
-            )
-
+            const Text('Loading video...', textAlign: TextAlign.center)
           else
             GestureDetector(
               onTap: () {
