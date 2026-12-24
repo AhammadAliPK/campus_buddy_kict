@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:campus_buddy_kict/services/notes_db.dart';
@@ -29,7 +30,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
-    // Week 10 Step 20: load the video, play when the first frame is ready
+    // Week 10: load the video, play when the first frame is ready
     _video = VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
     ));
@@ -41,7 +42,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _loadProfile(); // Week 11: bring back the saved profile
   }
 
-  // Week 11 Step 24: read the saved profile (if any) from SQLite
+  // Week 11: read the saved profile (if any) from SQLite
   Future<void> _loadProfile() async {
     final row = await NotesDb.instance.loadProfile();
     if (row == null || !mounted) return; // never saved yet -> keep defaults
@@ -55,7 +56,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
-  // Week 11 Step 24: write the current profile to SQLite
+  // Week 11: write the current profile to SQLite
   void _saveProfile() =>
       NotesDb.instance.saveProfile(_nickname, _bio, _matric);
 
@@ -106,6 +107,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           IconButton(
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
+          ),
+          // Week 12: sign out — the AuthGate shows sign-in again
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sign out',
+            onPressed: () => FirebaseAuth.instance.signOut(),
           ),
         ],
       ),
@@ -170,6 +177,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 _nickname,
                 style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              // Week 12: who is signed in
+              Text(
+                FirebaseAuth.instance.currentUser?.email ?? '',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),
