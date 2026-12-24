@@ -103,3 +103,37 @@ permanent image storage has not been implemented.
 - Saved data retained after browser refresh.
 - Android scheduled notification delivery remains unverified.
 
+
+## Week 12 - Firebase Authentication
+
+### Features
+- Firebase Email/Password authentication.
+- Account registration and login.
+- AuthGate using Firebase authentication state.
+- Sign-out functionality.
+- Email and password validation.
+- Confirm Password validation during registration.
+- Loading indicator during authentication.
+- Disabled submission and mode switching while busy.
+- Firebase authentication error handling.
+- Persistent authentication session on Chrome.
+
+### Assignment 9
+- Confirm Password field implemented.
+- Mismatched passwords rejected.
+- Repeated submissions prevented while busy.
+- Test-user cleanup performed through Firebase Console.
+
+### Testing
+- Registration, login and logout tested on Chrome.
+- Authentication session retained after browser refresh.
+- Existing Notes, Courses and Profile features tested.
+- Firebase registered users verified through Firebase Console.
+
+### Limitations
+- Firebase is currently configured for web only.
+- Android Firebase configuration is pending.
+- SQLite data remains local to the device or browser.
+- Local data is not separated by Firebase user account.
+- Google Sign-In is optional and not implemented.
+

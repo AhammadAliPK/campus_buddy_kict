@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/home_screen.dart';
@@ -28,6 +29,28 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          FirebaseAuth.instance.currentUser?.email ?? 'Campus Buddy KICT',
+          style: const TextStyle(fontSize: 14),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Sign out',
+            icon: const Icon(Icons.logout),
+            onPressed: () async {
+              try {
+                await FirebaseAuth.instance.signOut();
+              } catch (_) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Could not sign out.')),
+                );
+              }
+            },
+          ),
+        ],
+      ),
       body: IndexedStack(
         index: _tab,
         children: const [
