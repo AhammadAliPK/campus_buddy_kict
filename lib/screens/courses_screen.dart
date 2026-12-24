@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_clear_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -14,12 +14,29 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
-  late List<Course> _courses;
+  List<Course> _courses = [];
 
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses);
+    _loadCourses();
+  }
+
+  Future<void> _loadCourses() async {
+    final courses = await NotesDb.instance.listCourses();
+    await ReminderService.init();
+    for (final c in courses.where((c) => c.reminderOn)) {
+      final classStart = _nextOccurrence(c.day, c.time);
+      if (classStart == null) continue;
+      await ReminderService.schedule(
+        c.code.hashCode,
+        c.code,
+        '${c.name} starts in 15 minutes',
+        classStart.subtract(const Duration(minutes: 15)),
+      );
+    }
+    if (!mounted) return;
+    setState(() => _courses = courses);
   }
 
   void _toggleFavorite(int index) {
@@ -28,6 +45,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         isFavorite: !_courses[index].isFavorite,
       );
     });
+    NotesDb.instance.saveCourse(_courses[index]);
   }
 
   Future<void> _clearAllFavorites() async {
@@ -40,6 +58,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
       setState(() {
         _courses = _courses.map((c) => c.copyWith(isFavorite: false)).toList();
       });
+      for (final c in _courses) {
+        NotesDb.instance.saveCourse(c);
+      }
     }
   }
 
@@ -49,6 +70,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         enrolled: !_courses[index].enrolled,
       );
     });
+    NotesDb.instance.saveCourse(_courses[index]);
   }
 
   Future<void> _addCourse() async {
@@ -59,6 +81,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
     if (course == null) return;
     setState(() => _courses.add(course));
+    NotesDb.instance.saveCourse(course);
   }
 
   void _confirmDelete(Course course) async {
@@ -84,6 +107,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       setState(() {
         _courses.removeWhere((c) => c.code == course.code);
       });
+      NotesDb.instance.deleteCourse(course.code);
     }
   }
 
@@ -158,6 +182,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (!mounted) return;
     setState(() => _courses[index] =
         _courses[index].copyWith(reminderOn: !course.reminderOn));
+    NotesDb.instance.saveCourse(_courses[index]);
   }
 
   @override
@@ -497,8 +522,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             );
                             if (!mounted) return;
                             if (result == true) {
+                              NotesDb.instance.deleteCourse(_courses[real].code);
                               setState(() => _courses.removeAt(real));
                             } else if (result is Course) {
+                              NotesDb.instance.deleteCourse(_courses[real].code);
+                              NotesDb.instance.saveCourse(result);
                               setState(() => _courses[real] = result);
                             }
                           },
@@ -520,6 +548,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     leading: const Icon(Icons.delete),
                                     title: const Text('Remove'),
                                     onTap: () {
+                                      NotesDb.instance.deleteCourse(_courses[real].code);
                                       _courses.removeAt(real);
                                       setState(() {});
                                       Navigator.pop(context); // close the menu

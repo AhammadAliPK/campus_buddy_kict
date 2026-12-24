@@ -41,8 +41,8 @@ class _ShellScreenState extends State<ShellScreen> {
             selectedIcon: Icon(Icons.list), label: 'Courses'),
             NavigationDestination(icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person), label: 'Profile'),
-            NavigationDestination(icon: Icon(Icons.note_alt_outlined),
-            selectedIcon: Icon(Icons.note_alt_outlined), label: 'Notes'),
+            NavigationDestination(icon: Icon(Icons.sticky_note_2_outlined),
+            selectedIcon: Icon(Icons.sticky_note_2), label: 'Notes'),
           ],
       ),
     );

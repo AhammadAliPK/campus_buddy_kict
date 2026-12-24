@@ -30,4 +30,36 @@ class Course {
       enrolled: enrolled ?? this.enrolled,
       reminderOn: reminderOn ?? this.reminderOn,
     );
+
+  static const _icons = [Icons.phone_iphone, Icons.bolt, Icons.computer,
+      Icons.sunny, Icons.water, Icons.auto_stories];
+
+  factory Course.fromRow(Map<String, dynamic> row) => Course(
+      row['code'] as String,
+      row['name'] as String,
+      row['creditHours'] as int,
+      row['day'] as String,
+      row['time'] as String,
+      row['venue'] as String,
+      _icons.firstWhere((i) => i.codePoint == row['icon'],
+          orElse: () => Icons.auto_stories),
+      instructor: row['instructor'] as String,
+      isFavorite: row['isFavorite'] == 1,
+      enrolled: row['enrolled'] == 1,
+      reminderOn: row['reminderOn'] == 1,
+    );
+
+  Map<String, dynamic> toRow() => {
+      'code': code,
+      'name': name,
+      'creditHours': creditHours,
+      'day': day,
+      'time': time,
+      'venue': venue,
+      'instructor': instructor,
+      'icon': icon.codePoint,
+      'isFavorite': isFavorite ? 1 : 0,
+      'enrolled': enrolled ? 1 : 0,
+      'reminderOn': reminderOn ? 1 : 0,
+    };
 }
