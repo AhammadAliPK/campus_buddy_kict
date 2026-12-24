@@ -206,12 +206,28 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           final removed = await Navigator.push<bool>(
                             context,
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  CourseDetailScreen(course: course),
+                              builder: (_) => CourseDetailScreen(
+                                course: course,
+                                onCourseUpdated: (updated) {
+                                  if (!mounted ||
+                                      realIndex < 0 ||
+                                      realIndex >= _courses.length) {
+                                    return;
+                                  }
+                                  setState(
+                                    () => _courses[realIndex] = updated,
+                                  );
+                                },
+                              ),
                             ),
                           );
                           if (removed == true && mounted) {
-                            setState(() => _courses.remove(course));
+                            setState(() {
+                              if (realIndex >= 0 &&
+                                  realIndex < _courses.length) {
+                                _courses.removeAt(realIndex);
+                              }
+                            });
                           }
                         },
                         onLongPress: () => _confirmRemove(realIndex),

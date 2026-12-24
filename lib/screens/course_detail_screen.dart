@@ -1,15 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
+import 'package:campus_buddy_kict/screens/edit_course_screen.dart';
 
-class CourseDetailScreen extends StatelessWidget {
-  const CourseDetailScreen({super.key, required this.course});
+class CourseDetailScreen extends StatefulWidget {
+  const CourseDetailScreen({
+    super.key,
+    required this.course,
+    this.onCourseUpdated,
+  });
 
   final Course course;
+  final ValueChanged<Course>? onCourseUpdated;
+
+  @override
+  State<CourseDetailScreen> createState() => _CourseDetailScreenState();
+}
+
+class _CourseDetailScreenState extends State<CourseDetailScreen> {
+  late Course _course;
+
+  @override
+  void initState() {
+    super.initState();
+    _course = widget.course;
+  }
+
+  Future<void> _edit() async {
+    final edited = await Navigator.push<Course>(
+      context,
+      MaterialPageRoute(builder: (_) => EditCourseScreen(course: _course)),
+    );
+    if (edited == null || !mounted) return;
+    setState(() => _course = edited);
+    widget.onCourseUpdated?.call(edited);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final course = _course;
     return Scaffold(
-      appBar: AppBar(title: Text(course.code)),
+      appBar: AppBar(
+        title: Text(course.code),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            tooltip: 'Edit course',
+            onPressed: _edit,
+          ),
+        ],
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
