@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
@@ -19,6 +20,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   late Future<PrayerTimes> _future;
   String _city = PrayerService.cities.keys.first;
   Timer? _ticker;
+  final _player = AudioPlayer(); // kept in the State, not created in build()
 
   // Homework 1: rows pinned to the top, newest pin first, for one date only.
   final List<String> _pinned = [];
@@ -52,6 +54,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _player.dispose();
     super.dispose();
   }
 
@@ -66,7 +69,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
   }
 
   void _reload() => setState(() {
-    _future = _service.fetchTimes(_city);
+    // Chime only once fresh times have actually arrived.
+    _future = _service.fetchTimes(_city).then((times) {
+      _player.play(AssetSource('sounds/bell.mp3'));
+      return times;
+    });
   });
 
   Future<void> _changeCity(String? city) async {

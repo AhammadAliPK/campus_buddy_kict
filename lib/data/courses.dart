@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 
 const List<Course> sampleCourses = [
-  Course('CSCI 4311', 'Mobile Application Development', 3, 'T-TH', '02.00-15.20', 'LR13 LvL2D', Icons.phone_iphone,
+  Course('CSCI 4311', 'Mobile Application Development', 3, 'T-TH', '14.00-15.20', 'LR13 LvL2D', Icons.phone_iphone,
     enrolled: true, // ← Week 9: enrolled by hand to test the confirm dialog
   ),
   Course('CSCI 4347', 'Brain Computational Analytics', 3, 'M-W', '11.30-12.50', 'Cyber Range E4-04', Icons.bolt),
