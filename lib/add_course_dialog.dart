@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:campus_buddy_kict/models/course.dart';   // ← NEW
 
 class AddCourseDialog extends StatefulWidget {

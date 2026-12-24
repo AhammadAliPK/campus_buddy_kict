@@ -6,12 +6,13 @@ plugins {
 
 android {
     namespace = "edu.iium.campus_buddy_kict"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // flutter_local_notifications and androidx.core 1.19 need SDK 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true // Week 10 Step 2
     }
 
     defaultConfig {
@@ -46,4 +47,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Week 10 Step 2: back-ports newer Java time APIs for the notification plugin
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

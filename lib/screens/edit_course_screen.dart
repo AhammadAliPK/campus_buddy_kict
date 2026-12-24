@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 
 class EditCourseScreen extends StatefulWidget {
@@ -85,7 +85,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
               },
             ),
             DropdownButtonFormField<String>(
-              value: _day,
+              initialValue: _day,
               decoration: const InputDecoration(labelText: 'Day'),
               items: _days
                   .map((d) => DropdownMenuItem(value: d, child: Text(d)))

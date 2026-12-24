@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
@@ -163,15 +163,31 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
-  DateTime _nextOccurrence(String day, String time) {         // <- ADD
-  final parts = time.split(':');
-  final now = DateTime.now();
-  var when = DateTime(now.year, now.month, now.day,
-      int.parse(parts[0]), int.parse(parts[1]));
-  // crude: if that time already passed today -> tomorrow
-  if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
-  return when;
-} 
+    DateTime _nextOccurrence(String day, String time) {
+    const weekdays = {
+      'Monday': DateTime.monday,
+      'Tuesday': DateTime.tuesday,
+      'Wednesday': DateTime.wednesday,
+      'Thursday': DateTime.thursday,
+      'Friday': DateTime.friday,
+      'Saturday': DateTime.saturday,
+      'Sunday': DateTime.sunday,
+    };
+    final now = DateTime.now();
+    final target = weekdays[day] ?? now.weekday; // unknown day -> treat as today
+
+    final start = time.split('–').first.trim(); // '09:00–10:30' -> '09:00'
+    final parts = start.split(':');
+
+    // how many days until that weekday (0 = today)
+    final daysAhead = (target - now.weekday + 7) % 7;
+    var when = DateTime(now.year, now.month, now.day + daysAhead,
+        int.parse(parts[0]), int.parse(parts[1]));
+
+    // today's class already started -> same day next week
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 7));
+    return when;
+  } 
 
   @override
   Widget build(BuildContext context) {
