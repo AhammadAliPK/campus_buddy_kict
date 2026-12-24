@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/services/link_opener.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class LinkItem {
   final String title, subtitle;
@@ -35,13 +36,29 @@ const _links = [
     Icons.computer,
     'https://www.iium.edu.my/kict',
   ),
+  LinkItem(
+    'CELPAD',
+    'Centre for Languages & Pre-Academic Development',
+    Icons.translate,
+    'https://www.iium.edu.my/celpad/',
+  ),
 ];
 
-class LinksScreen extends StatelessWidget {
+class LinksScreen extends StatefulWidget {
   const LinksScreen({super.key});
 
-  Future<void> _open(BuildContext context, String uri) async {
-    final ok = await LinkOpener.open(uri);
+  @override
+  State<LinksScreen> createState() => _LinksScreenState();
+}
+
+class _LinksScreenState extends State<LinksScreen> {
+  bool _openInApp = false;
+
+  Future<void> _open(BuildContext context, String uri, {bool web = false}) async {
+    final mode = web && _openInApp
+        ? LaunchMode.inAppBrowserView
+        : LaunchMode.externalApplication;
+    final ok = await LinkOpener.open(uri, mode: mode);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Cannot open $uri on this device')),
@@ -55,15 +72,21 @@ class LinksScreen extends StatelessWidget {
   void _emailAdvisor(BuildContext context) => _open(
     context,
     'mailto:advisor@iium.edu.my?subject=Advising%20session'
-    '&body=Assalamualaikum%2C%20I%20would%20like%20to%20book%20a%20slot.',
+    '&body=Assalamualaikum%2C%20I%20am%20student%202310491%20and%20I%20would'
+    '%20like%20to%20book%20a%20slot.',
   );
 
-  void _openMap(BuildContext context) => _open(
+  void _openMap(BuildContext context, {required bool kuantan}) => _open(
     context,
     Platform.isAndroid
-        ? 'geo:3.0717,101.7182?q=IIUM+Gombak+Campus'
-        : 'https://maps.apple.com/?q=IIUM+Gombak+Campus'
-              '&ll=3.0717,101.7182',
+        ? (kuantan
+              ? 'geo:3.8350,103.3000?q=IIUM+Kuantan+Campus'
+              : 'geo:3.0717,101.7182?q=IIUM+Gombak+Campus')
+        : (kuantan
+              ? 'https://maps.apple.com/?q=IIUM+Kuantan+Campus'
+                    '&ll=3.8350,103.3000'
+              : 'https://maps.apple.com/?q=IIUM+Gombak+Campus'
+                    '&ll=3.0717,101.7182'),
   );
 
   void _share(BuildContext context) => SharePlus.instance.share(
@@ -77,6 +100,14 @@ class LinksScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          SwitchListTile(
+            title: const Text('Open in-app'),
+            subtitle: const Text('Open websites in an in-app browser'),
+            secondary: const Icon(Icons.tab),
+            value: _openInApp,
+            onChanged: (v) => setState(() => _openInApp = v),
+          ),
+          const Divider(),
           ..._links.map(
             (l) => Card(
               child: ListTile(
@@ -84,7 +115,7 @@ class LinksScreen extends StatelessWidget {
                 title: Text(l.title),
                 subtitle: Text(l.subtitle),
                 trailing: const Icon(Icons.open_in_new),
-                onTap: () => _open(context, l.uri),
+                onTap: () => _open(context, l.uri, web: true),
               ),
             ),
           ),
@@ -93,7 +124,13 @@ class LinksScreen extends StatelessWidget {
             leading: const Icon(Icons.map),
             title: const Text('Campus map'),
             subtitle: const Text('IIUM Gombak on Google Maps'),
-            onTap: () => _openMap(context),
+            onTap: () => _openMap(context, kuantan: false),
+          ),
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('Kuantan campus map'),
+            subtitle: const Text('IIUM Kuantan on Google Maps'),
+            onTap: () => _openMap(context, kuantan: true),
           ),
           ListTile(
             leading: const Icon(Icons.phone),
