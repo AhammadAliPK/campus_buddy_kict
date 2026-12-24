@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
+import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -49,14 +50,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() {
       _courses[index] = _courses[index].copyWith(
         isFavorite: !_courses[index].isFavorite,
-      );
-    });
-  }
-
-  void _toggleEnrolled(int index) {
-    setState(() {
-      _courses[index] = _courses[index].copyWith(
-        enrolled: !_courses[index].enrolled,
       );
     });
   }
@@ -209,7 +202,18 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           ),
                           onPressed: () => _toggleFavorite(realIndex),
                         ),
-                        onTap: () => _toggleEnrolled(realIndex),
+                        onTap: () async {
+                          final removed = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  CourseDetailScreen(course: course),
+                            ),
+                          );
+                          if (removed == true && mounted) {
+                            setState(() => _courses.remove(course));
+                          }
+                        },
                         onLongPress: () => _confirmRemove(realIndex),
                       );
                     },
