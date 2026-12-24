@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:campus_buddy_kict/services/notes_db.dart';
@@ -84,6 +85,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _profilePhoto = File(photo.path));
   }
 
+  String _currentEmail() {
+    try {
+      return FirebaseAuth.instance.currentUser?.email ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (e) {
+      debugPrint('Sign out failed: $e');
+    }
+  }
+
   void _toggleEdit() {
     if (_editing) {
       final nickname = _nicknameCtrl.text.trim();
@@ -119,6 +136,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           IconButton(
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sign out',
+            onPressed: _signOut,
           ),
         ],
       ),
@@ -181,6 +203,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
+              if (_currentEmail().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  _currentEmail(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.black54),
+                ),
+              ],
               const SizedBox(height: 6),
               Text(
                 _bio,
