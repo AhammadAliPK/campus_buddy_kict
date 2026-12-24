@@ -83,3 +83,23 @@ permanent image storage has not been implemented.
 - Camera capture and profile photo display tested.
 - Profile photo reset after restart tested.
 - Actual daily Fajr notification delivery is not yet verified.
+
+## Week 11 - SQLite and Local Storage
+
+### Features
+- SQLite database for persistent local storage.
+- Create, read, update, delete and search notes.
+- Swipe-to-delete and pull-to-refresh for notes.
+- Persistent nickname, bio and matric number.
+- Persistent courses, favourites and reminder settings.
+- Restore enabled course reminders on supported devices.
+- Database migration preserves existing notes.
+- Chrome support using sqflite_common_ffi_web.
+
+### Testing
+- Flutter analyze: No issues found.
+- Notes CRUD and search tested in Chrome.
+- Profile and course persistence tested.
+- Saved data retained after browser refresh.
+- Android scheduled notification delivery remains unverified.
+

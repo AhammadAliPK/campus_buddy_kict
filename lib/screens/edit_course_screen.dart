@@ -1,12 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 
 class EditCourseScreen extends StatefulWidget {
-  const EditCourseScreen({
-    super.key,
-    required this.course,
-  });
+  const EditCourseScreen({super.key, required this.course});
 
   final Course course;
 
@@ -26,18 +22,12 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
   void initState() {
     super.initState();
 
-    _codeController = TextEditingController(
-      text: widget.course.code,
-    );
-    _nameController = TextEditingController(
-      text: widget.course.name,
-    );
+    _codeController = TextEditingController(text: widget.course.code);
+    _nameController = TextEditingController(text: widget.course.name);
     _creditController = TextEditingController(
       text: widget.course.creditHours.toString(),
     );
-    _dayController = TextEditingController(
-      text: widget.course.day,
-    );
+    _dayController = TextEditingController(text: widget.course.day);
   }
 
   @override
@@ -67,9 +57,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Course'),
-      ),
+      appBar: AppBar(title: const Text('Edit Course')),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -77,9 +65,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
           children: [
             TextFormField(
               controller: _codeController,
-              decoration: const InputDecoration(
-                labelText: 'Course Code',
-              ),
+              decoration: const InputDecoration(labelText: 'Course Code'),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
                   return 'Please enter course code';
@@ -89,9 +75,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
             ),
             TextFormField(
               controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Course Name',
-              ),
+              decoration: const InputDecoration(labelText: 'Course Name'),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
                   return 'Please enter course name';
@@ -102,9 +86,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
             TextFormField(
               controller: _creditController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Credit Hours',
-              ),
+              decoration: const InputDecoration(labelText: 'Credit Hours'),
               validator: (value) {
                 final number = int.tryParse(value ?? '');
                 if (number == null || number <= 0) {
@@ -115,9 +97,7 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
             ),
             TextFormField(
               controller: _dayController,
-              decoration: const InputDecoration(
-                labelText: 'Day',
-              ),
+              decoration: const InputDecoration(labelText: 'Day'),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
                   return 'Please enter a day';

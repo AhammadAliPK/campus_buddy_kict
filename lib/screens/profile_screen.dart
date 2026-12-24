@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import '../services/notes_db.dart';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
@@ -12,6 +15,107 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  String _nickname = 'Student Name';
+  String _bio = 'KICT Student';
+  String _matric = '';
+  bool _profileLoaded = false;
+
+  Future<void> _loadProfile() async {
+    try {
+      final row = await NotesDb.instance.loadProfile();
+      if (!mounted) return;
+      setState(() {
+        _nickname = row?['nickname'] as String? ?? 'Student Name';
+        _bio = row?['bio'] as String? ?? 'KICT Student';
+        _matric = row?['matric'] as String? ?? '';
+        _profileLoaded = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not load profile: $e')));
+    }
+  }
+
+  Future<void> _editProfile() async {
+    var nickname = _nickname;
+    var bio = _bio;
+    var matric = _matric;
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit profile'),
+        content: SingleChildScrollView(
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  initialValue: nickname,
+                  decoration: const InputDecoration(labelText: 'Nickname'),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Enter a nickname'
+                      : null,
+                  onChanged: (value) => nickname = value,
+                ),
+                TextFormField(
+                  initialValue: bio,
+                  decoration: const InputDecoration(labelText: 'Bio'),
+                  onChanged: (value) => bio = value,
+                  maxLines: 2,
+                ),
+                TextFormField(
+                  initialValue: matric,
+                  decoration: const InputDecoration(labelText: 'Matric number'),
+                  onChanged: (value) => matric = value,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(dialogContext, true);
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || saved != true) return;
+    setState(() => _profileLoaded = false);
+    try {
+      await NotesDb.instance.saveProfile(
+        nickname.trim(),
+        bio.trim(),
+        matric.trim(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _nickname = nickname.trim();
+        _bio = bio.trim();
+        _matric = matric.trim();
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Profile saved')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not save profile: $e')));
+    } finally {
+      if (mounted) setState(() => _profileLoaded = true);
+    }
+  }
+
   // Week 9: Avatar ring colours
   int _ringIndex = 0;
 
@@ -72,6 +176,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _loadProfile();
 
     _videoController = VideoPlayerController.networkUrl(
       Uri.parse(
@@ -204,7 +309,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('My Profile'), centerTitle: true),
+      appBar: AppBar(
+        title: const Text('My Profile'),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            tooltip: 'Edit profile',
+            onPressed: _profileLoaded ? _editProfile : null,
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -232,25 +347,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             const SizedBox(height: 16),
 
-            const Text(
-              'Student Name',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            Text(
+              _nickname,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 6),
 
-            const Text(
-              'KICT Student',
-              style: TextStyle(fontSize: 16, color: Colors.grey),
+            Text(
+              _bio,
+              style: const TextStyle(fontSize: 16, color: Colors.grey),
             ),
 
             const SizedBox(height: 30),
             const Divider(),
 
-            const ProfileInfoRow(
+            ProfileInfoRow(
               icon: Icons.badge_outlined,
               label: 'Matric Number',
-              value: 'Your matric number',
+              value: _matric.isEmpty ? 'Your matric number' : _matric,
             ),
 
             const ProfileInfoRow(

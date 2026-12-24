@@ -18,11 +18,11 @@ class ReminderService {
     iOS: DarwinNotificationDetails(presentBanner: true, presentSound: true),
   );
 
-  static bool _ready = false;
+  static Future<void>? _initializing;
 
-  static Future<void> init() async {
-    if (_ready) return;
+  static Future<void> init() => _initializing ??= _initialize();
 
+  static Future<void> _initialize() async {
     tzdata.initializeTimeZones();
     tz.setLocalLocation(tz.getLocation('Asia/Kuala_Lumpur'));
 
@@ -44,8 +44,6 @@ class ReminderService {
         >();
 
     await androidImpl?.requestNotificationsPermission();
-
-    _ready = true;
   }
 
   static Future<void> showNow(String title, String body) async {

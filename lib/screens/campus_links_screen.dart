@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class CampusLinksScreen extends StatelessWidget {
@@ -7,12 +6,8 @@ class CampusLinksScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Campus Links'),
-      ),
-      body: const Center(
-        child: Text('Campus Links — Coming in Week 7'),
-      ),
+      appBar: AppBar(title: const Text('Campus Links')),
+      body: const Center(child: Text('Campus Links — Coming in Week 7')),
     );
   }
 }

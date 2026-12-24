@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class ClearFavouritesScreen extends StatelessWidget {
@@ -7,9 +6,7 @@ class ClearFavouritesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Clear Favourites'),
-      ),
+      appBar: AppBar(title: const Text('Clear Favourites')),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

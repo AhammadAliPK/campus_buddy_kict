@@ -3,42 +3,37 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/screens/edit_course_screen.dart';
 
 class CourseDetailScreen extends StatelessWidget {
-  const CourseDetailScreen({
-    super.key,
-    required this.course,
-  });
+  const CourseDetailScreen({super.key, required this.course});
 
   final Course course;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      
-appBar: AppBar(
-  title: Text(course.code),
-  actions: [
-    IconButton(
-      icon: const Icon(Icons.edit),
-      tooltip: 'Edit Course',
-      
-onPressed: () async {
-  final updatedCourse = await Navigator.push<Course>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => EditCourseScreen(course: course),
-    ),
-  );
+      appBar: AppBar(
+        title: Text(course.code),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            tooltip: 'Edit Course',
 
-  if (!context.mounted) return;
+            onPressed: () async {
+              final updatedCourse = await Navigator.push<Course>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => EditCourseScreen(course: course),
+                ),
+              );
 
-  if (updatedCourse != null) {
-    Navigator.pop(context, updatedCourse);
-  }
-},
+              if (!context.mounted) return;
 
-    ),
-  ],
-),
+              if (updatedCourse != null) {
+                Navigator.pop(context, updatedCourse);
+              }
+            },
+          ),
+        ],
+      ),
 
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -62,9 +57,7 @@ onPressed: () async {
               ],
             ),
             const SizedBox(height: 16),
-            Text(
-              '${course.creditHours} credit hours · ${course.day}',
-            ),
+            Text('${course.creditHours} credit hours · ${course.day}'),
             const SizedBox(height: 24),
             const Spacer(),
             SizedBox(

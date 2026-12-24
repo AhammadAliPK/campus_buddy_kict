@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class PrayerTimesScreen extends StatelessWidget {
@@ -7,12 +6,8 @@ class PrayerTimesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Prayer Times'),
-      ),
-      body: const Center(
-        child: Text('Prayer Times — Coming in Week 8'),
-      ),
+      appBar: AppBar(title: const Text('Prayer Times')),
+      body: const Center(child: Text('Prayer Times — Coming in Week 8')),
     );
   }
 }
