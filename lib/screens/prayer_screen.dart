@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
@@ -14,6 +15,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
 
   final _service = PrayerService();
+  final _player = AudioPlayer();
   String _city = _cities.first;
   String? _pinnedPrayer;
   late Future<PrayerTimes> _future;
@@ -23,6 +25,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
     super.initState();
     _future = _service.fetchTimes(_city);
     _loadSavedCity();
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
   }
 
   Future<void> _loadSavedCity() async {
@@ -46,9 +54,20 @@ class _PrayerScreenState extends State<PrayerScreen> {
     await prefs.setString('prayer_city', city);
   }
 
-  void _reload() => setState(() {
-    _future = _service.fetchTimes(_city);
-  });
+  Future<void> _reload() async {
+    final next = _service.fetchTimes(_city);
+    setState(() {
+      _future = next;
+    });
+    try {
+      await next;
+      if (mounted) {
+        await _player.play(AssetSource('sounds/bell.mp3'));
+      }
+    } catch (_) {
+      // The FutureBuilder shows the error branch.
+    }
+  }
 
   String _nextPrayerName(List<(String, String, IconData)> rows) {
     const skip = {'Sunrise', 'Imsak', 'Sunset'};
@@ -145,14 +164,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 }
                 final nextName = _nextPrayerName(rows);
                 return RefreshIndicator(
-                  onRefresh: () async {
-                    _reload();
-                    try {
-                      await _future;
-                    } catch (_) {
-                      // The error branch handles the failure.
-                    }
-                  },
+                  onRefresh: _reload,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
