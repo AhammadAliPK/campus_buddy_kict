@@ -12,12 +12,37 @@ class CoursesScreen extends StatefulWidget {
 
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
+  bool _favouritesOnly = false;
   late List<Course> _courses;
 
   @override
   void initState() {
     super.initState();
     _courses = List.of(sampleCourses);
+  }
+
+  Future<void> _confirmRemove(int index) async {
+    final course = _courses[index];
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove course?'),
+        content: Text('Are you sure you want to remove ${course.code}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      setState(() => _courses.remove(course));
+    }
   }
 
   void _toggleFavorite(int index) {
@@ -56,6 +81,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
     final enrolledCh = _courses
         .where((c) => c.enrolled)
         .fold<int>(0, (sum, c) => sum + c.creditHours);
+    final visible = _favouritesOnly
+        ? _courses.where((c) => c.isFavorite).toList()
+        : _courses;
 
     return Scaffold(
       appBar: AppBar(
@@ -89,6 +117,17 @@ class _CoursesScreenState extends State<CoursesScreen> {
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilterChip(
+                label: const Text('★ favourites only'),
+                selected: _favouritesOnly,
+                onSelected: (v) => setState(() => _favouritesOnly = v),
+              ),
+            ),
+          ),
           Expanded(
             child: _isGrid
                 ? GridView.builder(
@@ -100,9 +139,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           crossAxisSpacing: 8,
                           childAspectRatio: 1.2,
                         ),
-                    itemCount: _courses.length,
+                    itemCount: visible.length,
                     itemBuilder: (context, index) {
-                      final course = _courses[index];
+                      final course = visible[index];
                       return Card(
                         child: Center(
                           child: Column(
@@ -136,9 +175,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: _courses.length,
+                    itemCount: visible.length,
                     itemBuilder: (context, index) {
-                      final course = _courses[index];
+                      final course = visible[index];
+                      final realIndex = _courses.indexOf(course);
                       return ListTile(
                         tileColor: index.isOdd
                             ? Colors.black.withValues(alpha: 0.03)
@@ -167,9 +207,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 : Icons.star_border,
                             color: course.isFavorite ? Colors.amber : null,
                           ),
-                          onPressed: () => _toggleFavorite(index),
+                          onPressed: () => _toggleFavorite(realIndex),
                         ),
-                        onTap: () => _toggleEnrolled(index),
+                        onTap: () => _toggleEnrolled(realIndex),
+                        onLongPress: () => _confirmRemove(realIndex),
                       );
                     },
                   ),
