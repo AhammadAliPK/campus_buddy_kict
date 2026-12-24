@@ -15,6 +15,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   final _service = PrayerService();
   String _city = _cities.first;
+  String? _pinnedPrayer;
   late Future<PrayerTimes> _future;
 
   @override
@@ -123,7 +124,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   );
                 }
                 final times = snapshot.data!;
-                final rows = [
+                final rows = <(String, String, IconData)>[
                   ('Fajr', times.fajr, Icons.nightlight),
                   ('Sunrise', times.sunrise, Icons.wb_sunny),
                   ('Dhuhr', times.dhuhr, Icons.wb_sunny),
@@ -133,6 +134,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   ('Imsak', times.imsak, Icons.hourglass_bottom),
                   ('Sunset', times.sunset, Icons.wb_twilight),
                 ];
+                if (_pinnedPrayer != null) {
+                  final pinnedIndex = rows.indexWhere(
+                    (r) => r.$1 == _pinnedPrayer,
+                  );
+                  if (pinnedIndex > 0) {
+                    final pinned = rows.removeAt(pinnedIndex);
+                    rows.insert(0, pinned);
+                  }
+                }
                 final nextName = _nextPrayerName(rows);
                 return RefreshIndicator(
                   onRefresh: () async {
@@ -154,35 +164,57 @@ class _PrayerScreenState extends State<PrayerScreen> {
                         ),
                       ),
                       for (final (name, time, icon) in rows)
-                        if (name == nextName)
-                          Card(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.primaryContainer,
-                            margin: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            child: ListTile(
-                              leading: Icon(icon),
-                              title: Text(name),
-                              trailing: Text(
-                                time,
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                          )
-                        else
-                          ListTile(
-                            leading: Icon(icon),
-                            title: Text(name),
-                            trailing: Text(
-                              time,
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
+                        Dismissible(
+                          key: ValueKey(name),
+                          direction: DismissDirection.startToEnd,
+                          background: Container(
+                            color: Colors.green.shade400,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.only(left: 24),
+                            child: const Icon(
+                              Icons.push_pin,
+                              color: Colors.white,
                             ),
                           ),
+                          confirmDismiss: (_) async {
+                            setState(() => _pinnedPrayer = name);
+                            return false;
+                          },
+                          child: name == nextName
+                              ? Card(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.primaryContainer,
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  child: ListTile(
+                                    leading: Icon(icon),
+                                    title: Text(name),
+                                    trailing: Text(
+                                      time,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                  ),
+                                )
+                              : ListTile(
+                                  leading: Icon(icon),
+                                  title: Text(name),
+                                  trailing: Text(
+                                    time,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                        ),
                     ],
                   ),
                 );
