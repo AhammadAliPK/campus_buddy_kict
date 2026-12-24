@@ -134,56 +134,57 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   ('Sunset', times.sunset, Icons.wb_twilight),
                 ];
                 final nextName = _nextPrayerName(rows);
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        '${times.gregorianDate} · Malaysia method',
-                        style: Theme.of(context).textTheme.titleMedium,
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _reload();
+                    try {
+                      await _future;
+                    } catch (_) {
+                      // The error branch handles the failure.
+                    }
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          '${times.gregorianDate} · Malaysia method',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final (name, time, icon) in rows)
-                            if (name == nextName)
-                              Card(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.primaryContainer,
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                child: ListTile(
-                                  leading: Icon(icon),
-                                  title: Text(name),
-                                  trailing: Text(
-                                    time,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              )
-                            else
-                              ListTile(
-                                leading: Icon(icon),
-                                title: Text(name),
-                                trailing: Text(
-                                  time,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(fontWeight: FontWeight.bold),
-                                ),
+                      for (final (name, time, icon) in rows)
+                        if (name == nextName)
+                          Card(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.primaryContainer,
+                            margin: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            child: ListTile(
+                              leading: Icon(icon),
+                              title: Text(name),
+                              trailing: Text(
+                                time,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
-                        ],
-                      ),
-                    ),
-                  ],
+                            ),
+                          )
+                        else
+                          ListTile(
+                            leading: Icon(icon),
+                            title: Text(name),
+                            trailing: Text(
+                              time,
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                    ],
+                  ),
                 );
               },
             ),

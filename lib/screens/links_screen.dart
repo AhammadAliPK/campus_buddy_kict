@@ -128,6 +128,16 @@ class _LinksScreenState extends State<LinksScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
             title: const Text('Kuantan campus map'),
             subtitle: const Text('IIUM Kuantan on Google Maps'),
             onTap: () => _openMap(context, kuantan: true),
@@ -151,6 +161,21 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _share(context),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatelessWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
       ),
     );
   }
