@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -21,6 +22,29 @@ class _CoursesScreenState extends State<CoursesScreen> {
   void initState() {
     super.initState();
     _courses = List.of(sampleCourses);
+    _loadCourses();
+  }
+
+  Future<void> _loadCourses() async {
+    try {
+      var stored = await NotesDb.instance.listCourses();
+      if (stored.isEmpty) {
+        stored = List.of(sampleCourses);
+        await NotesDb.instance.replaceCourses(stored);
+      }
+      if (!mounted) return;
+      setState(() => _courses = stored);
+    } catch (e) {
+      debugPrint('CoursesScreen load failed: $e');
+    }
+  }
+
+  Future<void> _persistCourses() async {
+    try {
+      await NotesDb.instance.replaceCourses(List<Course>.of(_courses));
+    } catch (e) {
+      debugPrint('CoursesScreen save failed: $e');
+    }
   }
 
   void _toggleFavorite(int index) {
@@ -29,35 +53,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
         isFavorite: !_courses[index].isFavorite,
       );
     });
+    _persistCourses();
   }
-
-  static const _weekdayNumbers = {
-    'Monday': DateTime.monday,
-    'Tuesday': DateTime.tuesday,
-    'Wednesday': DateTime.wednesday,
-    'Thursday': DateTime.thursday,
-    'Friday': DateTime.friday,
-    'Saturday': DateTime.saturday,
-    'Sunday': DateTime.sunday,
-  };
 
   // Monday 09:00, asked Monday 08:00 -> today 09:00
   // Monday 09:00, asked Monday 10:00 -> next Monday 09:00
   // Monday 09:00, asked Tuesday 10:00 -> next Monday 09:00
-  DateTime _nextOccurrence(String day, String time) {
-    final parts = time.split(':');
-    final now = DateTime.now();
-    final hour = parts.isNotEmpty ? int.tryParse(parts[0]) ?? 0 : 0;
-    final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-    final targetWeekday = _weekdayNumbers[day] ?? now.weekday;
-    var daysAhead = (targetWeekday - now.weekday + 7) % 7;
-    var when = DateTime(now.year, now.month, now.day, hour, minute);
-    if (daysAhead == 0 && !when.isAfter(now)) {
-      daysAhead = 7;
-    }
-    when = when.add(Duration(days: daysAhead));
-    return when;
-  }
+  DateTime _nextOccurrence(String day, String time) =>
+      ReminderService.nextOccurrence(day, time);
 
   Future<void> _toggleReminder(int index) async {
     final course = _courses[index];
@@ -110,6 +113,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() => _courses[index] = _courses[index].copyWith(
       reminderOn: !course.reminderOn,
     ));
+    _persistCourses();
   }
 
   Future<bool> _confirmDismiss(Course course) async {
@@ -139,6 +143,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
   void _removeWithUndo(int index) {
     final removed = _courses.removeAt(index);
     setState(() {});
+    _persistCourses();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -146,10 +151,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
           content: Text('${removed.code} removed'),
           action: SnackBarAction(
             label: 'UNDO',
-            onPressed: () => setState(() {
-              final at = index > _courses.length ? _courses.length : index;
-              _courses.insert(at, removed);
-            }),
+            onPressed: () {
+              setState(() {
+                final at = index > _courses.length ? _courses.length : index;
+                _courses.insert(at, removed);
+              });
+              _persistCourses();
+            },
           ),
         ),
       );
@@ -176,6 +184,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
               onTap: () {
                 _courses.removeAt(index);
                 setState(() {});
+                _persistCourses();
                 Navigator.pop(context);
               },
             ),
@@ -194,6 +203,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
     if (course == null) return;
     setState(() => _courses.add(course));
+    _persistCourses();
   }
 
   @override
@@ -399,6 +409,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     setState(
                                       () => _courses[realIndex] = updated,
                                     );
+                                    _persistCourses();
                                   },
                                 ),
                               ),
@@ -410,6 +421,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                   _courses.removeAt(realIndex);
                                 }
                               });
+                              _persistCourses();
                             }
                           },
                           onLongPress: () => _showCourseMenu(realIndex),

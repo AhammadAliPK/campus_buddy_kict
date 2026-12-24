@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ReminderService {
   static final _plugin = FlutterLocalNotificationsPlugin();
@@ -21,6 +22,56 @@ class ReminderService {
 
   static bool _ready = false;
   static bool notificationsEnabled = true;
+
+  static const _weekdayNumbers = {
+    'Monday': DateTime.monday,
+    'Tuesday': DateTime.tuesday,
+    'Wednesday': DateTime.wednesday,
+    'Thursday': DateTime.thursday,
+    'Friday': DateTime.friday,
+    'Saturday': DateTime.saturday,
+    'Sunday': DateTime.sunday,
+  };
+
+  /// Next weekday-correct occurrence of a class time.
+  static DateTime nextOccurrence(String day, String time) {
+    final parts = time.split(':');
+    final now = DateTime.now();
+    final hour = parts.isNotEmpty ? int.tryParse(parts[0]) ?? 0 : 0;
+    final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    final targetWeekday = _weekdayNumbers[day] ?? now.weekday;
+    var daysAhead = (targetWeekday - now.weekday + 7) % 7;
+    var when = DateTime(now.year, now.month, now.day, hour, minute);
+    if (daysAhead == 0 && !when.isAfter(now)) {
+      daysAhead = 7;
+    }
+    when = when.add(Duration(days: daysAhead));
+    return when;
+  }
+
+  /// Re-schedule every saved course whose reminder was on.
+  static Future<void> restoreCourseReminders() async {
+    try {
+      final courses = await NotesDb.instance.listCourses();
+      for (final c in courses) {
+        if (!c.reminderOn || c.time.isEmpty) continue;
+        final when = nextOccurrence(
+          c.day,
+          c.time,
+        ).subtract(const Duration(minutes: 15));
+        if (when.isAfter(DateTime.now())) {
+          await schedule(
+            c.code.hashCode,
+            c.code,
+            '${c.name} starts in 15 minutes',
+            when,
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('ReminderService.restoreCourseReminders failed: $e');
+    }
+  }
 
   static Future<void> init() async {
     if (_ready) return;

@@ -18,7 +18,9 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   void initState() {
     super.initState();
-    ReminderService.init();
+    ReminderService.init().then(
+      (_) => ReminderService.restoreCourseReminders(),
+    );
   }
 
   @override
