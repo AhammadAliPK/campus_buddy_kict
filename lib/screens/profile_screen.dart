@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -16,6 +18,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _editing = false;
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+  File? _profilePhoto;
   late final VideoPlayerController _video;
   bool _videoReady = false;
 
@@ -49,6 +52,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto() async {
+    final photo = await ImagePicker().pickImage(
+      source: ImageSource.camera,
+      maxWidth: 800,
+    );
+    if (photo == null || !mounted) return;
+    setState(() => _profilePhoto = File(photo.path));
+  }
+
   void _toggleEdit() {
     setState(() {
       if (_editing) {
@@ -56,8 +68,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _nickname = _nicknameCtrl.text.trim();
         _bio = _bioCtrl.text.trim();
       }
+      _editing = !_editing;
     });
-    _editing = !_editing;
   }
 
   @override
@@ -66,6 +78,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(
         title: const Text('My Profile'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.camera_alt_outlined),
+            tooltip: 'Take profile photo',
+            onPressed: _pickPhoto,
+          ),
           IconButton(
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
@@ -83,9 +100,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: CircleAvatar(
                 radius: 52,
                 backgroundColor: _ringColors[_ringIndex],
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 48,
-                  backgroundImage: NetworkImage('https://picsum.photos/200'),
+                  backgroundImage: _profilePhoto != null
+                      ? FileImage(_profilePhoto!)
+                      : const NetworkImage('https://picsum.photos/200'),
                 ),
               ),
             ),

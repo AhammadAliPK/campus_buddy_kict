@@ -3,6 +3,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -13,18 +14,27 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   static const _cities = ['Kuala Lumpur', 'Kuantan', 'Johor Bahru'];
+  static const _dailyReminderId = 4311;
 
   final _service = PrayerService();
   final _player = AudioPlayer();
   String _city = _cities.first;
   String? _pinnedPrayer;
+  PrayerTimes? _latestTimes;
+  bool _dailyReminderOn = false;
   late Future<PrayerTimes> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchTimes(_city);
+    _future = _loadTimes(_city);
     _loadSavedCity();
+  }
+
+  Future<PrayerTimes> _loadTimes(String city) async {
+    final times = await _service.fetchTimes(city);
+    _latestTimes = times;
+    return times;
   }
 
   @override
@@ -39,7 +49,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     if (saved != null && _cities.contains(saved) && mounted) {
       setState(() {
         _city = saved;
-        _future = _service.fetchTimes(_city);
+        _future = _loadTimes(_city);
       });
     }
   }
@@ -48,14 +58,77 @@ class _PrayerScreenState extends State<PrayerScreen> {
     if (city == null) return;
     setState(() {
       _city = city;
-      _future = _service.fetchTimes(_city);
+      _future = _loadTimes(_city);
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('prayer_city', city);
   }
 
+  Future<void> _toggleDailyFajrReminder() async {
+    final enabled = await ReminderService.checkNotificationsEnabled();
+    if (!mounted) return;
+    if (!enabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Notifications are off. Enable them in Settings → Apps → '
+            'Campus Buddy KICT → Notifications (iPhone: Settings → '
+            'Notifications → Campus Buddy KICT).',
+          ),
+        ),
+      );
+      return;
+    }
+    final times = _latestTimes;
+    if (times == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Load prayer times first')),
+      );
+      return;
+    }
+    try {
+      if (_dailyReminderOn) {
+        await ReminderService.cancel(_dailyReminderId);
+      } else {
+        final parts = times.fajr.split(':');
+        final hour = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
+        final minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
+        if (hour == null || minute == null) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Fajr time is unavailable')),
+          );
+          return;
+        }
+        await ReminderService.scheduleDaily(
+          _dailyReminderId,
+          'Fajr',
+          '${times.fajr} — time for Fajr',
+          hour,
+          minute,
+        );
+      }
+      if (!mounted) return;
+      setState(() => _dailyReminderOn = !_dailyReminderOn);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _dailyReminderOn
+                ? 'Daily Fajr reminder on (${times.fajr})'
+                : 'Daily Fajr reminder off',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update reminder: $e')),
+      );
+    }
+  }
+
   Future<void> _reload() async {
-    final next = _service.fetchTimes(_city);
+    final next = _loadTimes(_city);
     setState(() {
       _future = next;
     });
@@ -91,6 +164,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: const Text('Prayer times · KL'),
         actions: [
+          IconButton(
+            icon: Icon(
+              _dailyReminderOn
+                  ? Icons.notifications_active
+                  : Icons.notifications_none,
+            ),
+            tooltip: 'Daily Fajr reminder',
+            onPressed: _toggleDailyFajrReminder,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
