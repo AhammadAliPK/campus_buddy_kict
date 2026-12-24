@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -37,7 +38,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => _videoReady = true);
       _video.play();
     });
+    _loadProfile(); // Week 11: bring back the saved profile
   }
+
+  // Week 11 Step 24: read the saved profile (if any) from SQLite
+  Future<void> _loadProfile() async {
+    final row = await NotesDb.instance.loadProfile();
+    if (row == null || !mounted) return; // never saved yet -> keep defaults
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _matric = row['matric'] as String;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
+    });
+  }
+
+  // Week 11 Step 24: write the current profile to SQLite
+  void _saveProfile() =>
+      NotesDb.instance.saveProfile(_nickname, _bio, _matric);
 
   @override
   void dispose() {
@@ -59,6 +79,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _nickname = _nicknameCtrl.text.trim();
         _bio = _bioCtrl.text.trim();
         _matric = _matricCtrl.text.trim();
+        _saveProfile(); // Week 11: the Save commits to the database too
       }
       _editing = !_editing;
     });
@@ -73,6 +94,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _bioCtrl.text = _bio;
       _matricCtrl.text = _matric;
     });
+    _saveProfile(); // Week 11: the reset is saved too
   }
 
   @override
