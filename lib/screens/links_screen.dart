@@ -1,11 +1,9 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/services/link_opener.dart';
 import 'package:share_plus/share_plus.dart';
 
-// Model for campus website links
 class LinkItem {
   final String title;
   final String subtitle;
@@ -20,7 +18,6 @@ class LinkItem {
       );
 }
 
-// Campus website links
 const _links = [
   LinkItem(
     'IIUM portal',
@@ -62,10 +59,8 @@ class LinksScreen extends StatefulWidget {
 }
 
 class _LinksScreenState extends State<LinksScreen> {
-  // Controls whether website links open in-app
   bool _openInApp = false;
 
-  // Open a URI using the selected launch mode
   Future<void> _open(BuildContext context, String uri) async {
     final ok = await LinkOpener.open(
       uri,
@@ -81,7 +76,6 @@ class _LinksScreenState extends State<LinksScreen> {
     }
   }
 
-  // Open university hotline
   void _callHotline(BuildContext context) {
     _open(context, 'tel:+60361964000');
   }
@@ -100,15 +94,12 @@ class _LinksScreenState extends State<LinksScreen> {
     final encodedSubject = Uri.encodeComponent(subject);
     final encodedBody = Uri.encodeComponent(body);
 
-
     final emailUri =
         'mailto:$advisorEmail?subject=$encodedSubject&body=$encodedBody';
 
     _open(context, emailUri);
   }
 
-
-  // Open IIUM Gombak campus map
   void _openMap(BuildContext context) {
     _open(
       context,
@@ -119,7 +110,6 @@ class _LinksScreenState extends State<LinksScreen> {
     );
   }
 
-  // Open IIUM Kuantan campus map
   void _openKuantanMap(BuildContext context) {
     _open(
       context,
@@ -130,7 +120,6 @@ class _LinksScreenState extends State<LinksScreen> {
     );
   }
 
-  // Share Campus Buddy KICT
   void _share(BuildContext context) {
     SharePlus.instance.share(
       ShareParams(
@@ -148,7 +137,6 @@ class _LinksScreenState extends State<LinksScreen> {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          // Week 7: Open in-app switch
           SwitchListTile(
             secondary: const Icon(Icons.open_in_browser),
             title: const Text('Open in-app'),
@@ -165,7 +153,6 @@ class _LinksScreenState extends State<LinksScreen> {
 
           const Divider(),
 
-          // IIUM website links
           ..._links.map(
                 (link) => Card(
               child: ListTile(
@@ -180,7 +167,6 @@ class _LinksScreenState extends State<LinksScreen> {
 
           const Divider(),
 
-          // IIUM Gombak campus map
           ListTile(
             leading: const Icon(Icons.map),
             title: const Text('Campus map'),
@@ -188,7 +174,19 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _openMap(context),
           ),
 
-          // IIUM Kuantan campus map
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MapViewerScreen(),
+                ),
+              );
+            },
+          ),
+
           ListTile(
             leading: const Icon(Icons.location_on),
             title: const Text('IIUM Kuantan Campus'),
@@ -196,7 +194,6 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _openKuantanMap(context),
           ),
 
-          // University hotline
           ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
@@ -204,7 +201,6 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _callHotline(context),
           ),
 
-          // Academic advisor email
           ListTile(
             leading: const Icon(Icons.mail),
             title: const Text('Email academic advisor'),
@@ -216,13 +212,31 @@ class _LinksScreenState extends State<LinksScreen> {
 
           const Divider(),
 
-          // Share Campus Buddy KICT
           ListTile(
             leading: const Icon(Icons.share),
             title: const Text('Share Campus Buddy KICT'),
             onTap: () => _share(context),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatelessWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Campus map'),
+      ),
+      body: InteractiveViewer(
+        maxScale: 5,
+        child: Center(
+          child: Image.asset('assets/campus_map.png'),
+        ),
       ),
     );
   }

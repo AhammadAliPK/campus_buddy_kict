@@ -143,69 +143,68 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   }
                 }
 
-                return Column(
-                  children: [
-                    if (nextPrayer != null &&
-                        remainingMinutes != null)
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _reload();
+                    await _future;
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      if (nextPrayer != null &&
+                          remainingMinutes != null)
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            '$nextPrayer in ${remainingMinutes ~/ 60}h '
+                                '${remainingMinutes % 60}m',
+                          ),
+                        ),
                       Padding(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(12),
                         child: Text(
-                          '$nextPrayer in ${remainingMinutes ~/ 60}h '
-                              '${remainingMinutes % 60}m',
+                          '${times.gregorianDate} · Malaysia method',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium,
                         ),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        '${times.gregorianDate} · Malaysia method',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium,
-                      ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final (name, time, icon) in rows)
-                            if (name == nextPrayer)
-                              Card(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primaryContainer,
-                                child: ListTile(
-                                  leading: Icon(icon),
-                                  title: Text(name),
-                                  trailing: Text(
-                                    time,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(
-                                      fontWeight:
-                                      FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            else
-                              ListTile(
-                                leading: Icon(icon),
-                                title: Text(name),
-                                trailing: Text(
-                                  time,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(
-                                    fontWeight:
-                                    FontWeight.bold,
-                                  ),
+                      for (final (name, time, icon) in rows)
+                        if (name == nextPrayer)
+                          Card(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primaryContainer,
+                            child: ListTile(
+                              leading: Icon(icon),
+                              title: Text(name),
+                              trailing: Text(
+                                time,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                        ],
-                      ),
-                    ),
-                  ],
+                            ),
+                          )
+                        else
+                          ListTile(
+                            leading: Icon(icon),
+                            title: Text(name),
+                            trailing: Text(
+                              time,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                    ],
+                  ),
                 );
               },
             ),
