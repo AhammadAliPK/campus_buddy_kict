@@ -2,6 +2,7 @@ import 'dart:io'; // Week 10 HW3: File
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart'; // Week 10 HW3
 import 'package:video_player/video_player.dart'; // Week 10 Step 20
+import 'package:campus_buddy_kict/services/notes_db.dart'; // Week 11 Step 24
 
 const _defaultNickname = 'Guest Student';
 const _defaultBio = 'Kuliyyah of ICT · Year 4 · Mobile App Development.';
@@ -47,6 +48,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _loadProfile(); // Week 11 Step 24
     // Week 10 Step 20
     _video = VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
@@ -67,6 +69,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  // Week 11 Step 24: the saved profile comes back from the database
+  Future<void> _loadProfile() async {
+    final row = await NotesDb.instance.loadProfile();
+    if (row == null || !mounted) return; // first run: keep the defaults
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _matric = row['matric'] as String;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
+    });
+  }
+
   void _toggleEdit() {
     setState(() {
       if (_editing) {
@@ -78,6 +94,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _matric = _matricCtrl.text.trim();
         // keep the boxes in sync with what was actually saved
         _nicknameCtrl.text = _nickname;
+        // Week 11 Step 24: the save commits -> write it to the database
+        NotesDb.instance.saveProfile(_nickname, _bio, _matric);
       }
       _editing = !_editing;
     });
@@ -93,6 +111,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _bioCtrl.text = _bio;
       _matricCtrl.text = _matric;
     });
+    NotesDb.instance.saveProfile(_nickname, _bio, _matric); // Week 11
   }
 
   @override

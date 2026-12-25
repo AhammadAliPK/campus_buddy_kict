@@ -5,6 +5,7 @@ import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart'; // Week 10 Step 15
+import 'package:campus_buddy_kict/services/notes_db.dart'; // Week 11 HW1
 
 // Day filter from Week 4, picked by tapping the day chips.
 const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
@@ -35,6 +36,54 @@ String _shortDay(String day) =>
 String _startTime(String time) =>
     time.split(RegExp(r'\s*[–-]\s*')).first.trim();
 
+// Week 10 Exercise: weekday-correct next class.
+// (Week 11 HW2: moved out of the State so shell_screen can use it too.)
+// Works for 'Monday' and for 'Tuesday/Thursday' (picks the sooner day).
+// Same day + still ahead -> today; otherwise later in the week (max 7 days).
+//
+// Test examples:
+// 1. 'Monday' 09:00, asked Monday 08:00    -> today (Monday) 09:00
+// 2. 'Monday' 09:00, asked Monday 10:00    -> next Monday 09:00 (+7 days)
+// 3. 'Friday' 11:30, asked Tuesday 20:00   -> this Friday 11:30 (+3 days)
+// 4. 'Tuesday/Thursday' 15:30, asked Wednesday 12:00 -> Thursday 15:30
+DateTime nextOccurrence(String day, String time, {DateTime? now}) {
+  const weekdays = {
+    'Monday': DateTime.monday,
+    'Tuesday': DateTime.tuesday,
+    'Wednesday': DateTime.wednesday,
+    'Thursday': DateTime.thursday,
+    'Friday': DateTime.friday,
+    'Saturday': DateTime.saturday,
+    'Sunday': DateTime.sunday,
+  };
+  final parts = _startTime(time).split(':');
+  final hour = int.parse(parts[0]);
+  final minute = int.parse(parts[1]);
+  now ??= DateTime.now();
+
+  DateTime? best;
+  weekdays.forEach((name, weekday) {
+    if (!day.contains(name)) return;
+    final daysAhead = (weekday - now!.weekday + 7) % 7; // 0 = today
+    var when = DateTime(
+        now.year, now.month, now.day + daysAhead, hour, minute);
+    // today but already started -> same day next week
+    if (!when.isAfter(now)) {
+      when = DateTime(
+          now.year, now.month, now.day + daysAhead + 7, hour, minute);
+    }
+    if (best == null || when.isBefore(best!)) best = when;
+  });
+
+  // No day name found (e.g. empty): fall back to today / tomorrow
+  if (best == null) {
+    var when = DateTime(now.year, now.month, now.day, hour, minute);
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+    return when;
+  }
+  return best!;
+}
+
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
 
@@ -46,16 +95,34 @@ class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
   bool _favOnly = false; // Homework 3: "favourites only" chip
   String? _filterDay; // null = all days
-  late List<Course> _courses;
+  List<Course> _courses = []; // Week 11 HW1: filled from the database
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses); // our own copy, safe to change
-    // Exercise: sort by day ONCE here (it used to happen in every build).
-    // If build() kept sorting, every drag would snap back to day order.
-    _courses.sort((a, b) => _dayRank(a.day).compareTo(_dayRank(b.day)));
+    _loadCourses();
   }
+
+  // Week 11 Homework 1: load from the database; first run (empty) -> seed
+  Future<void> _loadCourses() async {
+    var courses = await NotesDb.instance.loadCourses();
+    if (courses.isEmpty) {
+      courses = List.of(sampleCourses); // our own copy, safe to change
+      // Exercise: sort by day ONCE here (it used to happen in every build).
+      // If build() kept sorting, every drag would snap back to day order.
+      courses.sort((a, b) => _dayRank(a.day).compareTo(_dayRank(b.day)));
+      await NotesDb.instance.saveCourses(courses);
+    }
+    if (!mounted) return;
+    setState(() {
+      _courses = courses;
+      _loading = false;
+    });
+  }
+
+  // Week 11 Homework 1: every change (add, star, remove, ...) is written
+  void _persist() => NotesDb.instance.saveCourses(_courses);
 
   // The list on screen is a filtered view, so find the course in _courses
   // instead of trusting the row number.
@@ -66,6 +133,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() {
       _courses[i] = _courses[i].copyWith(isFavorite: !_courses[i].isFavorite);
     });
+    _persist();
   }
 
   void _toggleEnrolled(Course course) {
@@ -73,6 +141,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() {
       _courses[i] = _courses[i].copyWith(enrolled: !_courses[i].enrolled);
     });
+    _persist();
   }
 
   Future<void> _addCourse() async {
@@ -88,6 +157,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       (c) => _dayRank(c.day) > _dayRank(course.day),
     );
     setState(() => _courses.insert(at == -1 ? _courses.length : at, course));
+    _persist();
   }
 
   // Step 5 + Homework 2: tap a row -> detail page -> it may answer.
@@ -105,6 +175,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     } else if (result is Course) {
       setState(() => _courses[i] = result); // edited copy replaces the row
     }
+    _persist();
     // null = back button = nothing changes
   }
 
@@ -120,6 +191,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() {
       _courses = _courses.map((c) => c.copyWith(isFavorite: false)).toList();
     });
+    _persist();
   }
 
   // Week 9 Step 2 + 4: swipe finished -> remove the course, offer UNDO.
@@ -130,6 +202,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (i == -1) return;
     final removed = _courses.removeAt(i); // remember WHAT you removed
     setState(() {});
+    _persist();
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -138,9 +211,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
           label: 'UNDO',
           // clamp: if more rows went since, put it back at the end instead
           // of crashing (the PDF's "UNDO crashes after more swipes" row)
-          onPressed: () => setState(
-            () => _courses.insert(i.clamp(0, _courses.length), removed),
-          ),
+          onPressed: () {
+            setState(
+              () => _courses.insert(i.clamp(0, _courses.length), removed),
+            );
+            _persist();
+          },
         ),
       ),
     );
@@ -185,6 +261,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         _courses[slots[k]] = shown[k];
       }
     });
+    _persist();
   }
 
   // Week 9 Step 6: long-press a row -> menu slides up from the bottom.
@@ -209,6 +286,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
               onTap: () {
                 _courses.remove(course);
                 setState(() {});
+                _persist();
                 Navigator.pop(context); // close the menu
               },
             ),
@@ -218,52 +296,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
-  // Week 10 Exercise: weekday-correct next class.
-  // Works for 'Monday' and for 'Tuesday/Thursday' (picks the sooner day).
-  // Same day + still ahead -> today; otherwise later in the week (max 7 days).
-  //
-  // Test examples:
-  // 1. 'Monday' 09:00, asked Monday 08:00    -> today (Monday) 09:00
-  // 2. 'Monday' 09:00, asked Monday 10:00    -> next Monday 09:00 (+7 days)
-  // 3. 'Friday' 11:30, asked Tuesday 20:00   -> this Friday 11:30 (+3 days)
-  // 4. 'Tuesday/Thursday' 15:30, asked Wednesday 12:00 -> Thursday 15:30
-  DateTime _nextOccurrence(String day, String time, {DateTime? now}) {
-    const weekdays = {
-      'Monday': DateTime.monday,
-      'Tuesday': DateTime.tuesday,
-      'Wednesday': DateTime.wednesday,
-      'Thursday': DateTime.thursday,
-      'Friday': DateTime.friday,
-      'Saturday': DateTime.saturday,
-      'Sunday': DateTime.sunday,
-    };
-    final parts = _startTime(time).split(':');
-    final hour = int.parse(parts[0]);
-    final minute = int.parse(parts[1]);
-    now ??= DateTime.now();
-
-    DateTime? best;
-    weekdays.forEach((name, weekday) {
-      if (!day.contains(name)) return;
-      final daysAhead = (weekday - now!.weekday + 7) % 7; // 0 = today
-      var when = DateTime(
-          now.year, now.month, now.day + daysAhead, hour, minute);
-      // today but already started -> same day next week
-      if (!when.isAfter(now)) {
-        when = DateTime(
-            now.year, now.month, now.day + daysAhead + 7, hour, minute);
-      }
-      if (best == null || when.isBefore(best!)) best = when;
-    });
-
-    // No day name found (e.g. empty): fall back to today / tomorrow
-    if (best == null) {
-      var when = DateTime(now.year, now.month, now.day, hour, minute);
-      if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
-      return when;
-    }
-    return best!;
-  }
+  DateTime _nextOccurrence(String day, String time) =>
+      nextOccurrence(day, time);
 
   // Week 10 Step 15: bell on -> schedule 15 min before class; bell off -> cancel
   Future<void> _toggleReminder(Course course) async {
@@ -301,6 +335,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (i == -1) return;
     setState(() =>
         _courses[i] = _courses[i].copyWith(reminderOn: !course.reminderOn));
+    _persist(); // Week 11 HW2: the bell survives a restart
   }
 
   @override
@@ -388,7 +423,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
             // Homework 2: NO courses at all (everything swiped away) gets
             // its own empty state with a way out. "Nothing matches the
             // filter" keeps the old message.
-            child: _courses.isEmpty
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _courses.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

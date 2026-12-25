@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/notes_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart'; // Week 10 Step 7
+import 'package:campus_buddy_kict/services/notes_db.dart'; // Week 11 HW2
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -19,7 +20,22 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   void initState() {
     super.initState();
-    ReminderService.init();
+    _restoreBells(); // Week 11 HW2 (it starts the reminder service first)
+  }
+
+  // Week 11 Homework 2: on app start, re-schedule every course whose bell
+  // is on (read from the database), 15 minutes before its next class.
+  Future<void> _restoreBells() async {
+    await ReminderService.init();
+    final courses = await NotesDb.instance.loadCourses();
+    for (final c in courses.where((c) => c.reminderOn)) {
+      await ReminderService.schedule(
+        c.code.hashCode, // same id as the bell uses
+        c.code,
+        '${c.name} starts in 15 minutes',
+        nextOccurrence(c.day, c.time).subtract(const Duration(minutes: 15)),
+      );
+    }
   }
 
   @override
