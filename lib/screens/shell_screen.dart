@@ -29,8 +29,8 @@ class _ShellScreenState extends State<ShellScreen> {
         children: const [
           HomeScreen(),
           CoursesScreen(),
-          ProfileScreen(),
           NotesScreen(),
+          ProfileScreen(),
         ],
       ),
 
@@ -49,14 +49,14 @@ class _ShellScreenState extends State<ShellScreen> {
             label: 'Courses',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Profile',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.sticky_note_2_outlined),
             selectedIcon: Icon(Icons.sticky_note_2),
             label: 'Notes',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profile',
           ),
         ],
       ),

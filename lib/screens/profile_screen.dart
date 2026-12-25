@@ -1,5 +1,7 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'dart:io';
 
@@ -172,6 +174,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             tooltip: _editing ? 'Save profile' : 'Edit profile',
             onPressed: _toggleEdit,
           ),
+
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () => FirebaseAuth.instance.signOut(),
+          ),
         ],
       ),
 
@@ -282,6 +289,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 6),
 
               Text(
+                FirebaseAuth.instance.currentUser?.email ?? '',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.black),
+              ),
+
+              const SizedBox(height: 6),
+
+              Text(
                 _bio,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.black54),
@@ -306,9 +321,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 });
               },
               child: _videoReady
-                  ? AspectRatio(
-                      aspectRatio: _video.value.aspectRatio,
-                      child: VideoPlayer(_video),
+                  ? Center(
+                      child: SizedBox(
+                        width: 700,
+                        child: AspectRatio(
+                          aspectRatio: _video.value.aspectRatio,
+                          child: VideoPlayer(_video),
+                        ),
+                      ),
                     )
                   : const Text('Loading video...'),
             ),
