@@ -15,7 +15,7 @@ class NotesDb {
     final dbFolder = await getDatabasesPath();
     return openDatabase(
       p.join(dbFolder, 'campus_buddy_kict.db'),
-      version: 2,
+      version: 3,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE notes (
@@ -26,9 +26,11 @@ class NotesDb {
           )
         ''');
         await _createProfileTable(db);
+        await _createCourseTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createProfileTable(db);
+        if (oldVersion < 3) await _createCourseTables(db);
       },
     );
   }
@@ -41,6 +43,30 @@ class NotesDb {
       matric TEXT NOT NULL
     )
   ''');
+
+  Future<void> _createCourseTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE courses (
+        code TEXT NOT NULL PRIMARY KEY,
+        name TEXT NOT NULL,
+        credit_hours INTEGER NOT NULL,
+        day TEXT NOT NULL,
+        icon INTEGER NOT NULL,
+        time TEXT NOT NULL,
+        venue TEXT NOT NULL,
+        instructor TEXT,
+        is_favorite INTEGER NOT NULL,
+        enrolled INTEGER NOT NULL,
+        reminder_on INTEGER NOT NULL,
+        position INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE course_setup (
+        id INTEGER PRIMARY KEY CHECK (id = 1)
+      )
+    ''');
+  }
 
   Future<List<Note>> listAll() async {
     final db = await database;

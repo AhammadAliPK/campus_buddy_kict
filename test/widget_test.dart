@@ -1,9 +1,13 @@
 import 'dart:convert';
 
+import 'package:campus_buddy_kict/data/courses.dart';
+import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
+import 'package:campus_buddy_kict/services/course_store.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -54,7 +58,9 @@ void main() {
     );
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-    await tester.pumpWidget(const MaterialApp(home: CoursesScreen()));
+    await tester.pumpWidget(
+      MaterialApp(home: CoursesScreen(store: _MemoryCourseStore())),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Set class reminder').first);
     await tester.pumpAndSettle();
@@ -68,7 +74,20 @@ void main() {
   testWidgets('swipe removes a course, Undo restores it, and Keep cancels', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: CoursesScreen()));
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async =>
+          call.method == 'pendingNotificationRequests' ? <Object>[] : true,
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final store = _MemoryCourseStore();
+    await tester.pumpWidget(MaterialApp(home: CoursesScreen(store: store)));
+    await tester.pumpAndSettle();
     final normal = find.byKey(const ValueKey('CSCI 4340'));
     final enrolled = find.byKey(const ValueKey('CSCI 4311'));
 
@@ -115,6 +134,64 @@ void main() {
       tester.getTopLeft(normal).dy,
       lessThan(tester.getTopLeft(enrolled).dy),
     );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(MaterialApp(home: CoursesScreen(store: store)));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(normal).dy,
+      lessThan(tester.getTopLeft(enrolled).dy),
+    );
+    expect(
+      find.descendant(of: normal, matching: find.byIcon(Icons.star)),
+      findsOneWidget,
+    );
+
+    await swipeLeft(normal);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(MaterialApp(home: CoursesScreen(store: store)));
+    await tester.pumpAndSettle();
+    expect(normal, findsNothing);
+    expect(enrolled, findsOneWidget);
+  });
+
+  testWidgets('startup restores only reminders enabled in saved courses', (
+    tester,
+  ) async {
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final scheduled = <int>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'zonedSchedule') {
+        scheduled.add(call.arguments['id'] as int);
+      }
+      return switch (call.method) {
+        'initialize' || 'areNotificationsEnabled' => true,
+        'pendingNotificationRequests' => <Object>[],
+        _ => null,
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final store = _MemoryCourseStore([
+      sampleCourses[0].copyWith(reminderOn: true),
+      sampleCourses[1],
+    ]);
+    await tester.pumpWidget(MaterialApp(home: CoursesScreen(store: store)));
+    await tester.pumpAndSettle();
+    expect(scheduled, [ReminderService.courseId(sampleCourses[0].code)]);
+    expect(find.byTooltip('Cancel reminder'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Cancel reminder'));
+    await tester.pumpAndSettle();
+    expect((await store.load([])).first.reminderOn, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(MaterialApp(home: CoursesScreen(store: store)));
+    await tester.pumpAndSettle();
+    expect(scheduled, hasLength(1));
+    expect(find.byTooltip('Cancel reminder'), findsNothing);
   });
 
   testWidgets('pull refresh retries the API and a right swipe pins a row', (
@@ -234,5 +311,20 @@ class _TestCamera extends ImagePickerPlatform {
   }) async {
     requestedSource = source;
     return XFile('assets/Artanis.jpg');
+  }
+}
+
+class _MemoryCourseStore extends CourseStore {
+  _MemoryCourseStore([this._courses]);
+
+  List<Course>? _courses;
+
+  @override
+  Future<List<Course>> load(List<Course> initialCourses) async =>
+      List.of(_courses ??= initialCourses);
+
+  @override
+  Future<void> save(List<Course> courses) async {
+    _courses = List.of(courses);
   }
 }

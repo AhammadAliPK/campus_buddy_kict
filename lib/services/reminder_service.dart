@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 class ReminderService {
   static const fajrId = 1;
   static final _plugin = FlutterLocalNotificationsPlugin();
+  static bool _initialized = false;
   static Future<void>? _initialization;
   static Future<void>? _permissionRequest;
 
@@ -28,11 +29,13 @@ class ReminderService {
   }
 
   static Future<void> init() async {
+    if (_initialized) return;
+    final initialization = _initialization ??= _initialize();
     try {
-      await (_initialization ??= _initialize());
-    } catch (_) {
-      _initialization = null;
-      rethrow;
+      await initialization;
+      _initialized = true;
+    } finally {
+      if (identical(_initialization, initialization)) _initialization = null;
     }
   }
 
