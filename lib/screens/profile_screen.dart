@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -14,9 +15,14 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   String _nickname = 'Guest Student';
   String _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
+  String _matric = '';
+
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
+  final _matricCtrl = TextEditingController();
+
   bool _editing = false;
+  bool _profileLoading = true;
 
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
@@ -32,8 +38,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
+    _matricCtrl.text = _matric;
+
+    // Week 11: Load saved profile
+    _loadProfile();
 
     _video = VideoPlayerController.networkUrl(
       Uri.parse(
@@ -48,10 +59,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  // Week 11 Step 24: Load profile from SQLite
+  Future<void> _loadProfile() async {
+    final profile = await NotesDb.instance.loadProfile();
+
+    if (!mounted) return;
+
+    setState(() {
+      if (profile != null) {
+        _nickname = profile['nickname'] as String;
+        _bio = profile['bio'] as String;
+        _matric = profile['matric'] as String;
+
+        _nicknameCtrl.text = _nickname;
+        _bioCtrl.text = _bio;
+        _matricCtrl.text = _matric;
+      }
+
+      _profileLoading = false;
+    });
+  }
+
   @override
   void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
+    _matricCtrl.dispose();
     _video.dispose();
     super.dispose();
   }
@@ -79,25 +112,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  void _toggleEdit() {
-    setState(() {
-      if (_editing) {
-        // leaving edit mode: copy controller values into state
-        _nickname = _nicknameCtrl.text.trim();
-        _bio = _bioCtrl.text.trim();
-      }
-      _editing = !_editing;
-    });
+  // Week 11 Step 24: Save profile to SQLite
+  Future<void> _toggleEdit() async {
+    if (_editing) {
+      final nickname = _nicknameCtrl.text.trim();
+      final bio = _bioCtrl.text.trim();
+      final matric = _matricCtrl.text.trim();
+
+      await NotesDb.instance.saveProfile(
+        nickname,
+        bio,
+        matric,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _nickname = nickname;
+        _bio = bio;
+        _matric = matric;
+        _editing = false;
+      });
+    } else {
+      setState(() {
+        _editing = true;
+      });
+    }
   }
 
   void _resetText() {
     setState(() {
-      _nickname = 'Guest Student';
-      _bio =
+      _nicknameCtrl.text = 'Guest Student';
+      _bioCtrl.text =
       'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
-
-      _nicknameCtrl.text = _nickname;
-      _bioCtrl.text = _bio;
+      _matricCtrl.text = '';
     });
   }
 
@@ -109,7 +157,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         actions: [
           IconButton(
             icon: Icon(_editing ? Icons.check : Icons.edit),
-            onPressed: _toggleEdit,
+            onPressed: _profileLoading ? null : _toggleEdit,
           ),
         ],
       ),
@@ -147,6 +195,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
 
             const SizedBox(height: 12),
+
             if (_editing) ...[
               TextField(
                 controller: _nicknameCtrl,
@@ -156,7 +205,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   prefixIcon: Icon(Icons.person),
                 ),
               ),
+
               const SizedBox(height: 12),
+
+              // Week 11: Matric number field
+              TextField(
+                controller: _matricCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Matric Number',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.badge),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
               TextField(
                 controller: _bioCtrl,
                 maxLines: 3,
@@ -166,12 +230,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   border: OutlineInputBorder(),
                 ),
               ),
+
               const SizedBox(height: 12),
+
               ElevatedButton.icon(
                 onPressed: _toggleEdit,
                 icon: const Icon(Icons.save),
                 label: const Text('Save'),
               ),
+
               TextButton(
                 onPressed: _resetText,
                 child: const Text('Reset'),
@@ -182,7 +249,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
+
+              // Week 11: Display matric number
+              if (_matric.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Matric No: $_matric',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+
               const SizedBox(height: 6),
+
               Text(
                 _bio,
                 textAlign: TextAlign.center,
