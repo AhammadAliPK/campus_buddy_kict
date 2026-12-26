@@ -133,6 +133,17 @@ class _LinksScreenState extends State<LinksScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            subtitle: const Text('Pinch to zoom IIUM Gombak map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.location_on_outlined),
             title: const Text('Kuantan campus map'),
             subtitle: const Text('IIUM Kuantan (Indera Mahkota)'),
             onTap: () => _openKuantanMap(context),
@@ -154,6 +165,46 @@ class _LinksScreenState extends State<LinksScreen> {
             leading: const Icon(Icons.share),
             title: const Text('Share Campus Buddy KICT'),
             onTap: () => _share(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  Key _viewerKey = UniqueKey();
+
+  void _resetZoom() {
+    setState(() => _viewerKey = UniqueKey());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: Stack(
+        children: [
+          InteractiveViewer(
+            key: _viewerKey,
+            maxScale: 5,
+            child: Center(child: Image.asset('assets/campus_map.png')),
+          ),
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FilledButton.icon(
+              onPressed: _resetZoom,
+              icon: const Icon(Icons.zoom_out_map),
+              label: const Text('Reset zoom'),
+            ),
           ),
         ],
       ),

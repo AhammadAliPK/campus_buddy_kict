@@ -22,7 +22,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   bool _isGrid = false;
   bool _favoritesOnly = false;
-  String? _selectedDay; // null = all days
+  String? _selectedDay;
   late List<Course> _courses;
 
   @override
@@ -57,27 +57,33 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() => _courses.add(course));
   }
 
-  Future<void> _confirmDelete(Course course) async {
-    final confirmed = await showDialog<bool>(
+  void _showRowMenu(Course course) {
+    showModalBottomSheet(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove course?'),
-        content: Text('Are you sure you want to remove ${course.code}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
-          ),
-        ],
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.star),
+              title: const Text('Toggle favourite'),
+              onTap: () {
+                _toggleFavorite(course);
+                Navigator.pop(sheetContext);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete),
+              title: const Text('Remove'),
+              onTap: () {
+                setState(() => _courses.remove(course));
+                Navigator.pop(sheetContext);
+              },
+            ),
+          ],
+        ),
       ),
     );
-    if (confirmed == true) {
-      setState(() => _courses.remove(course));
-    }
   }
 
   @override
@@ -151,9 +157,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
           ),
           const SizedBox(height: 4),
           Expanded(
-            child: shown.isEmpty
+            child: _courses.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('No courses — add one below'),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _addCourse,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add a course'),
+                        ),
+                      ],
+                    ),
+                  )
+                : shown.isEmpty
                 ? const Center(child: Text('No classes! Alhamdulillah :)'))
                 : _isGrid
+                // Swipe-remove (Dismissible) is kept in the list view only.
                 ? GridView.builder(
                     padding: const EdgeInsets.all(8),
                     gridDelegate:
@@ -198,60 +220,126 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       final shortDay = course.day.length >= 3
                           ? course.day.substring(0, 3)
                           : course.day;
-                      return ListTile(
-                        tileColor: index.isOdd
-                            ? Colors.black.withValues(alpha: 0.03)
-                            : null,
-                        leading: GestureDetector(
-                          onTap: () => _toggleEnrolled(course),
-                          child: CircleAvatar(
-                            backgroundColor: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer,
-                            child: Icon(
-                              course.enrolled
-                                  ? Icons.check_circle
-                                  : course.icon,
-                              color: course.enrolled
-                                  ? Colors.green
-                                  : Theme.of(context)
-                                        .colorScheme
-                                        .onPrimaryContainer,
-                            ),
-                          ),
+
+                      return Dismissible(
+                        key: ValueKey(course.code),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          color: Colors.red.shade400,
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 24),
+                          child: const Icon(Icons.delete, color: Colors.white),
                         ),
-                        title: Text(course.code),
-                        subtitle: Text(
-                          '${course.name}\n'
-                          '$shortDay · ${course.time} · ${course.venue}\n'
-                          'Instructor: ${course.instructor ?? 'TBA'}',
-                        ),
-                        isThreeLine: true,
-                        trailing: IconButton(
-                          icon: Icon(
-                            course.isFavorite ? Icons.star : Icons.star_border,
-                            color: course.isFavorite ? Colors.amber : null,
-                          ),
-                          onPressed: () => _toggleFavorite(course),
-                        ),
-                        onLongPress: () => _confirmDelete(course),
-                        onTap: () async {
-                          final result = await Navigator.push<Object?>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  CourseDetailScreen(course: course),
-                            ),
-                          );
-                          if (result == true) {
-                            setState(() => _courses.remove(course));
-                          } else if (result is Course) {
-                            final idx = _courses.indexOf(course);
-                            if (idx != -1) {
-                              setState(() => _courses[idx] = result);
-                            }
-                          }
+                        confirmDismiss: (_) async {
+                          if (!course.enrolled) return true;
+                          return await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: const Text('Remove enrolled course?'),
+                                  content: Text(
+                                    '${course.code} is enrolled — remove anyway?',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, false),
+                                      child: const Text('Keep'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, true),
+                                      child: const Text('Remove'),
+                                    ),
+                                  ],
+                                ),
+                              ) ??
+                              false;
                         },
+                        onDismissed: (_) {
+                          final origIndex = _courses.indexOf(course);
+                          if (origIndex == -1) return;
+
+                          setState(() {
+                            _courses.removeAt(origIndex);
+                          });
+
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text('${course.code} removed'),
+                                action: SnackBarAction(
+                                  label: 'UNDO',
+                                  onPressed: () {
+                                    setState(() {
+                                      final target = origIndex.clamp(
+                                        0,
+                                        _courses.length,
+                                      );
+                                      _courses.insert(target, course);
+                                    });
+                                  },
+                                ),
+                              ),
+                            );
+                        },
+                        child: ListTile(
+                          tileColor: index.isOdd
+                              ? Colors.black.withValues(alpha: 0.03)
+                              : null,
+                          leading: GestureDetector(
+                            onTap: () => _toggleEnrolled(course),
+                            child: CircleAvatar(
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
+                              child: Icon(
+                                course.enrolled
+                                    ? Icons.check_circle
+                                    : course.icon,
+                                color: course.enrolled
+                                    ? Colors.green
+                                    : Theme.of(context)
+                                          .colorScheme
+                                          .onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                          title: Text(course.code),
+                          subtitle: Text(
+                            '${course.name}\n'
+                            '$shortDay · ${course.time} · ${course.venue}\n'
+                            'Instructor: ${course.instructor ?? 'TBA'}',
+                          ),
+                          isThreeLine: true,
+                          trailing: IconButton(
+                            icon: Icon(
+                              course.isFavorite
+                                  ? Icons.star
+                                  : Icons.star_border,
+                              color: course.isFavorite ? Colors.amber : null,
+                            ),
+                            onPressed: () => _toggleFavorite(course),
+                          ),
+                          onLongPress: () => _showRowMenu(course),
+                          onTap: () async {
+                            final result = await Navigator.push<Object?>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    CourseDetailScreen(course: course),
+                              ),
+                            );
+                            if (result == true) {
+                              setState(() => _courses.remove(course));
+                            } else if (result is Course) {
+                              final idx = _courses.indexOf(course);
+                              if (idx != -1) {
+                                setState(() => _courses[idx] = result);
+                              }
+                            }
+                          },
+                        ),
                       );
                     },
                   ),
