@@ -13,6 +13,8 @@ class _SignInScreenState extends State<SignInScreen> {
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
 
+  final _confirmPasswordCtrl = TextEditingController();
+
   bool _isSignUp = false;
   bool _busy = false;
   String? _error;
@@ -21,6 +23,7 @@ class _SignInScreenState extends State<SignInScreen> {
   void dispose() {
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
+    _confirmPasswordCtrl.dispose(); // Homework 1
     super.dispose();
   }
 
@@ -45,7 +48,6 @@ class _SignInScreenState extends State<SignInScreen> {
         );
       }
 
-      // No navigation! AuthGate handles it.
 
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -88,7 +90,6 @@ class _SignInScreenState extends State<SignInScreen> {
 
                   const SizedBox(height: 20),
 
-                  // Email field
                   TextFormField(
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
@@ -104,7 +105,6 @@ class _SignInScreenState extends State<SignInScreen> {
 
                   const SizedBox(height: 12),
 
-                  // Password field
                   TextFormField(
                     controller: _passwordCtrl,
                     obscureText: true,
@@ -118,7 +118,24 @@ class _SignInScreenState extends State<SignInScreen> {
                         : null,
                   ),
 
-                  // Error message
+                  if (_isSignUp) ...[
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _confirmPasswordCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Confirm Password',
+                        prefixIcon: Icon(Icons.lock_outline),
+                      ),
+                      validator: (v) {
+                        if (v != _passwordCtrl.text) {
+                          return 'Passwords do not match';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
+
                   if (_error != null) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -131,7 +148,6 @@ class _SignInScreenState extends State<SignInScreen> {
 
                   const SizedBox(height: 20),
 
-                  // Sign-in / Sign-up button
                   FilledButton(
                     onPressed: _busy ? null : _submit,
                     child: _busy
@@ -148,11 +164,13 @@ class _SignInScreenState extends State<SignInScreen> {
                     ),
                   ),
 
-                  // Switch between sign-in and sign-up
                   TextButton(
-                    onPressed: () => setState(() {
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
                       _isSignUp = !_isSignUp;
                       _error = null;
+                      _confirmPasswordCtrl.clear();
                     }),
                     child: Text(
                       _isSignUp
