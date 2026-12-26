@@ -5,11 +5,20 @@ class ProfileScreen extends StatefulWidget {
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
+
 class _ProfileScreenState extends State<ProfileScreen> {
+  static const _defaultNickname = 'Guest Student';
+  static const _defaultBio =
+      'Kuliyyah of ICT Year 4\nLoves Chelsea and coffee.';
+  static const _defaultMatric = '2317785'; 
+
   String _nickname = 'Irfan';
-  String _bio = 'Kuliyyah of ICT Year 4\nLoves Chelsea and coffee.';
+  String _bio = _defaultBio;
+  String _matric = _defaultMatric;
+
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
+  final _matricCtrl = TextEditingController();
   bool _editing = false;
 
   @override
@@ -17,22 +26,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
+    _matricCtrl.text = _matric;
   }
 
   @override
   void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
+    _matricCtrl.dispose();
     super.dispose();
   }
 
   void _toggleEdit() {
     setState(() {
       if (_editing) {
-        _nickname = _nicknameCtrl.text.trim();
+        final trimmedName = _nicknameCtrl.text.trim();
+        _nickname = trimmedName.isEmpty ? _defaultNickname : trimmedName;
+        _nicknameCtrl.text = _nickname;
         _bio = _bioCtrl.text.trim();
+        _matric = _matricCtrl.text.trim();
       }
       _editing = !_editing;
+    });
+  }
+
+  void _reset() {
+    setState(() {
+      _nickname = _defaultNickname;
+      _bio = _defaultBio;
+      _matric = _defaultMatric;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
     });
   }
 
@@ -45,7 +70,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           IconButton(
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
-          )
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -55,7 +80,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             const CircleAvatar(
               radius: 48,
-              backgroundImage: NetworkImage('https://picsum.photos/200'),
+              backgroundImage: AssetImage('assets/me.jpg'),
             ),
             const SizedBox(height: 12),
             if (_editing) ...[
@@ -77,15 +102,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   border: OutlineInputBorder(),
                 ),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _matricCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Matric number',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.badge),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: _toggleEdit,
+                icon: const Icon(Icons.save),
+                label: const Text('Save'),
+              ),
+              TextButton(
+                onPressed: _reset,
+                child: const Text('Reset'),
+              ),
             ] else ...[
-              Text(_nickname, style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+              Text(
+                _nickname,
+                style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 6),
-              Text(_bio, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+              Text(
+                _bio,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.black54),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Matric: $_matric',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: Colors.black45),
+              ),
             ],
           ],
         ),
       ),
     );
   }
-  
 }

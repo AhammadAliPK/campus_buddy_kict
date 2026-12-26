@@ -18,7 +18,7 @@ class AboutScreen extends StatelessWidget {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text('Developer: Your Name'),
+            const Text('Developer: Ahmad Irfan Mustaqim bin Zakaria'),
             const SizedBox(height: 8),
             const Text('Version: 1.0.0 - Week 6'),
             const SizedBox(height: 24),
