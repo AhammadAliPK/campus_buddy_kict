@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';

@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 
@@ -9,6 +10,7 @@ const List<Course> sampleCourses = [
     'Monday',
     Icons.phone_iphone,
     enrolled: true,
+    time: '09:20',
   ),
   Course(
     'CSCI 1301',
