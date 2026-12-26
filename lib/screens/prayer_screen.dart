@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
+import 'package:flutter/foundation.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -14,6 +16,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   final _player = AudioPlayer();
   late Future<PrayerTimes> _future;
+
+  // Week 10 Homework 1: Daily Fajr reminder
+  bool _fajrReminderOn = false;
+  static const int _fajrReminderId = 1001;
 
   // Homework 1: City selection
   String _city = 'Kuala Lumpur';
@@ -39,6 +45,91 @@ class _PrayerScreenState extends State<PrayerScreen> {
     });
   });
 
+  // Week 10 Homework 1: Toggle daily Fajr reminder
+  Future<void> _toggleFajrReminder() async {
+    if (_fajrReminderOn) {
+      await ReminderService.cancel(_fajrReminderId);
+
+      if (!mounted) return;
+
+      setState(() => _fajrReminderOn = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Daily Fajr reminder disabled'),
+        ),
+      );
+
+    } else {
+      try {
+        // Homework 2: Check notification permission
+        final allowed = await ReminderService.hasPermission();
+
+        if (!mounted) return;
+
+        if (!allowed) {
+          final settingsPath =
+          defaultTargetPlatform == TargetPlatform.iOS
+              ? 'Settings → Notifications → Campus Buddy KICT'
+              : 'Settings → Apps → Campus Buddy KICT → Notifications';
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Notifications are disabled. Enable them in $settingsPath.',
+              ),
+              duration: const Duration(seconds: 5),
+            ),
+          );
+
+          return;
+        }
+
+        final times = await _future;
+
+        final parts = times.fajr.split(':');
+        final now = DateTime.now();
+
+        final when = DateTime(
+          now.year,
+          now.month,
+          now.day,
+          int.parse(parts[0]),
+          int.parse(parts[1]),
+        );
+
+        await ReminderService.init();
+
+        await ReminderService.scheduleDaily(
+          _fajrReminderId,
+          'Prayer reminder',
+          'Fajr at ${times.fajr}',
+          when,
+        );
+
+        if (!mounted) return;
+
+        setState(() => _fajrReminderOn = true);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Daily Fajr reminder enabled at ${times.fajr}',
+            ),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not schedule Fajr reminder'),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   void dispose() {
     _player.dispose();
@@ -51,6 +142,16 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: Text('Prayer times · $_city'),
         actions: [
+          // Week 10 Homework 1: Fajr reminder button
+          IconButton(
+            icon: Icon(
+              _fajrReminderOn
+                  ? Icons.notifications_active
+                  : Icons.notifications_off,
+            ),
+            tooltip: 'Daily Fajr reminder',
+            onPressed: _toggleFajrReminder,
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _reload,

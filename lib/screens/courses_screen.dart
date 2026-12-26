@@ -5,6 +5,7 @@ import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favorites_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
+import 'package:flutter/foundation.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -89,6 +90,64 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }
   }
 
+  // Homework 2: Check permission before enabling a reminder.
+  Future<void> _toggleReminder(Course course) async {
+    if (course.reminderOn) {
+      await ReminderService.cancel(course.code.hashCode);
+    } else {
+      final allowed = await ReminderService.hasPermission();
+      if (!mounted) return;
+
+      if (!allowed) {
+        final settingsPath = defaultTargetPlatform == TargetPlatform.iOS
+            ? 'Settings → Notifications → Campus Buddy KICT'
+            : 'Settings → Apps → Campus Buddy KICT → Notifications';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Notifications are disabled. Enable them in $settingsPath.'),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+        return;
+      }
+
+      if (course.time.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No class time available')),
+        );
+        return;
+      }
+
+      final when = _nextOccurrence(course.day, course.time)
+          .subtract(const Duration(minutes: 15));
+      if (!when.isAfter(DateTime.now())) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('The reminder time has already passed')),
+        );
+        return;
+      }
+
+      await ReminderService.schedule(
+        course.code.hashCode,
+        course.code,
+        '${course.name} starts in 15 minutes',
+        when,
+      );
+    }
+
+    if (!mounted) return;
+    final currentIndex = _courses.indexWhere((item) => item.code == course.code);
+    if (currentIndex == -1) return;
+    setState(() {
+      _courses[currentIndex] = _courses[currentIndex].copyWith(
+        reminderOn: !course.reminderOn,
+      );
+    });
+  }
+
+  // Test 1: Monday 09:00, asked Monday 08:00 -> today 09:00
+  // Test 2: Monday 09:00, asked Monday 10:00 -> next Monday 09:00
+  // Test 3: Thursday 14:00, asked Tuesday 08:00 -> Thursday 14:00
   DateTime _nextOccurrence(String day, String time) {
     final weekdays = {
       'Monday': DateTime.monday,
@@ -337,24 +396,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 ? Icons.notifications_active
                                 : Icons.notifications_none,
                           ),
-                          onPressed: () async {
-                            if (course.reminderOn) {
-                              await ReminderService.cancel(course.code.hashCode);
-                            } else {
-                              final when = _nextOccurrence(course.day, course.time)
-                                  .subtract(const Duration(minutes: 15));
-
-                              await ReminderService.schedule(
-                                course.code.hashCode, // stable id per course
-                                course.code,
-                                '${course.name} starts in 15 minutes',
-                                when,
-                              );
-                            }
-
-                            setState(() => _courses[index] =
-                                _courses[index].copyWith(reminderOn: !course.reminderOn));
-                          },
+                          onPressed: () => _toggleReminder(course),
                         ),
                         IconButton(
                           icon: Icon(

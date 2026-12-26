@@ -1,6 +1,8 @@
 
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:image_picker/image_picker.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -22,6 +24,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Week 10: Video player
   late final VideoPlayerController _video;
   bool _videoReady = false;
+
+  // Week 10 Homework 3: Camera
+  final _picker = ImagePicker();
+  File? _photo;
 
   @override
   void initState() {
@@ -48,6 +54,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _bioCtrl.dispose();
     _video.dispose();
     super.dispose();
+  }
+
+  // Week 10 Homework 3: Take profile photo
+  Future<void> _takePhoto() async {
+    try {
+      final photo = await _picker.pickImage(
+        source: ImageSource.camera,
+      );
+
+      if (photo == null || !mounted) return;
+
+      setState(() {
+        _photo = File(photo.path);
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open camera'),
+        ),
+      );
+    }
   }
 
   void _toggleEdit() {
@@ -96,14 +125,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: CircleAvatar(
                 radius: 52,
                 backgroundColor: _ringColors[_ringIndex],
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 48,
-                  backgroundImage: NetworkImage(
+                  backgroundImage: _photo != null
+                      ? FileImage(_photo!)
+                      : const NetworkImage(
                     'https://picsum.photos/200',
                   ),
                 ),
               ),
             ),
+
+            // Week 10 Homework 3: Camera button
+            const SizedBox(height: 8),
+            Center(
+              child: IconButton(
+                icon: const Icon(Icons.camera_alt),
+                tooltip: 'Take profile photo',
+                onPressed: _takePhoto,
+              ),
+            ),
+
             const SizedBox(height: 12),
             if (_editing) ...[
               TextField(
