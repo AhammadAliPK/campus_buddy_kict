@@ -90,14 +90,33 @@ class _CoursesScreenState extends State<CoursesScreen> {
   }
 
   DateTime _nextOccurrence(String day, String time) {
+    final weekdays = {
+      'Monday': DateTime.monday,
+      'Tuesday': DateTime.tuesday,
+      'Wednesday': DateTime.wednesday,
+      'Thursday': DateTime.thursday,
+      'Friday': DateTime.friday,
+      'Saturday': DateTime.saturday,
+      'Sunday': DateTime.sunday,
+    };
+
     final parts = time.split(':');
     final now = DateTime.now();
+    final targetDay = weekdays[day]!;
 
-    var when = DateTime(now.year, now.month, now.day,
-        int.parse(parts[0]), int.parse(parts[1]));
+    final daysUntil = (targetDay - now.weekday + 7) % 7;
 
-    // crude: if that time already passed today -> tomorrow
-    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+    var when = DateTime(
+      now.year,
+      now.month,
+      now.day + daysUntil,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+
+    if (!when.isAfter(now)) {
+      when = when.add(const Duration(days: 7));
+    }
 
     return when;
   }
