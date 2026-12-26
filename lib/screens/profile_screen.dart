@@ -1,9 +1,9 @@
-
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:campus_buddy_kict/services/notes_db.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // Week 12
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -159,6 +159,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _profileLoading ? null : _toggleEdit,
           ),
+
+          // Week 12 Step 14: Sign-out button
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () => FirebaseAuth.instance.signOut(),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -250,7 +256,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 textAlign: TextAlign.center,
               ),
 
-              // Week 11: Display matric number
+
+              const SizedBox(height: 6),
+              Text(
+                FirebaseAuth.instance.currentUser?.email ?? '',
+                textAlign: TextAlign.center,
+              ),
+
+
               if (_matric.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
@@ -268,7 +281,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ],
 
-            // Week 10: Video playback
+
             const SizedBox(height: 12),
             GestureDetector(
               onTap: () => setState(() {
