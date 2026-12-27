@@ -1,37 +1,62 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final bool enableVideo;
+
+  const ProfileScreen({super.key, this.enableVideo = true});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
   String _nickname = 'Guest Student';
-  String _bio =
-      'Kuliyyah of ICT · Year 4 · Loves nasi ayam and clean code.';
+  String _bio = 'Kuliyyah of ICT · Year 4 · Loves nasi ayam and clean code.';
   String _matric = '2311586';
 
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
+  final ImagePicker _picker = ImagePicker();
+  File? _profileImage;
 
   bool _editing = false;
   int _ringIndex = 0;
 
-  final _ringColors = [
-    Colors.teal,
-    Colors.amber,
-    Colors.purple,
-  ];
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
   @override
   void initState() {
     super.initState();
+
     _nicknameCtrl.text = _nickname;
     _matricCtrl.text = _matric;
     _bioCtrl.text = _bio;
+
+    if (widget.enableVideo) {
+      _video = VideoPlayerController.networkUrl(
+        Uri.parse(
+          'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+        ),
+      );
+
+      _video.initialize().then((_) {
+        if (!mounted) return;
+
+        setState(() {
+          _videoReady = true;
+        });
+
+        _video.play();
+      });
+    }
   }
 
   @override
@@ -39,24 +64,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    if (widget.enableVideo) {
+      _video.dispose();
+    }
     super.dispose();
   }
 
   void _toggleEdit() {
-  setState(() {
-    if (_editing) {
-      _nickname = _nicknameCtrl.text.trim().isEmpty
-          ? 'Guest Student'
-          : _nicknameCtrl.text.trim();
+    setState(() {
+      if (_editing) {
+        _nickname = _nicknameCtrl.text.trim().isEmpty
+            ? 'Guest Student'
+            : _nicknameCtrl.text.trim();
 
-      _bio = _bioCtrl.text.trim();
-      _matric = _matricCtrl.text.trim();
+        _bio = _bioCtrl.text.trim();
+        _matric = _matricCtrl.text.trim();
 
-      _nicknameCtrl.text = _nickname;
-    }
-    _editing = !_editing;
-  });
-}
+        _nicknameCtrl.text = _nickname;
+      }
+      _editing = !_editing;
+    });
+  }
+
+  Future<void> _takeProfilePhoto() async {
+    final XFile? photo = await _picker.pickImage(source: ImageSource.camera);
+
+    if (photo == null) return;
+
+    setState(() {
+      _profileImage = File(photo.path);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,21 +114,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             GestureDetector(
-  onDoubleTap: () {
-  setState(() {
-    _ringIndex = (_ringIndex + 1) % 3;
-  });
-},
-  child: CircleAvatar(
-    radius: 54,
-    backgroundColor: _ringColors[_ringIndex],
-    child: const CircleAvatar(
-      radius: 48,
-      backgroundImage: AssetImage('assets/me.jpg'),
-    ),
-  ),
-),
+              onDoubleTap: () {
+                setState(() {
+                  _ringIndex = (_ringIndex + 1) % 3;
+                });
+              },
+              child: CircleAvatar(
+                radius: 54,
+                backgroundColor: _ringColors[_ringIndex],
+                child: CircleAvatar(
+                  radius: 48,
+                  backgroundImage: _profileImage != null
+                      ? FileImage(_profileImage!)
+                      : const AssetImage('assets/me.jpg') as ImageProvider,
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            TextButton.icon(
+              onPressed: _takeProfilePhoto,
+              icon: const Icon(Icons.camera_alt),
+              label: const Text('Take Profile Photo'),
+            ),
+
             const SizedBox(height: 12),
+
             if (_editing) ...[
               TextField(
                 controller: _nicknameCtrl,
@@ -129,18 +179,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
 
               const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _nickname = 'Guest Student';
-                      _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    _nickname = 'Guest Student';
+                    _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
 
-                      _nicknameCtrl.text = _nickname;
-                      _bioCtrl.text = _bio;
-                    });
-                  },
-                  child: const Text('Reset'),
-                ),
+                    _nicknameCtrl.text = _nickname;
+                    _bioCtrl.text = _bio;
+                  });
+                },
+                child: const Text('Reset'),
+              ),
             ] else ...[
               Text(
                 _nickname,
@@ -152,10 +202,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 _matric,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.grey,
-                  fontSize: 14,
-                ),
+                style: const TextStyle(color: Colors.grey, fontSize: 14),
               ),
 
               const SizedBox(height: 6),
@@ -165,6 +212,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black54),
               ),
             ],
+
+            // Campus video
+            const SizedBox(height: 16),
+
+            GestureDetector(
+              onTap: () {
+                setState(() {
+                  if (_video.value.isPlaying) {
+                    _video.pause();
+                  } else {
+                    _video.play();
+                  }
+                });
+              },
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Center(child: CircularProgressIndicator()),
+            ),
           ],
         ),
       ),

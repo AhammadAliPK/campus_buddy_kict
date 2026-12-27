@@ -4,6 +4,8 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'clear_favourites_screen.dart';
 import 'course_detail_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
+import '../utils/class_schedule.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -199,6 +201,11 @@ Future<void> _openAddDialog() async {
     ),
   );
 }
+
+  // Test examples:
+// Monday 09:00, asked Monday 08:00 -> today 09:00
+// Monday 09:00, asked Monday 10:00 -> next Monday 09:00
+// Thursday 14:00, asked Tuesday 10:00 -> Thursday 14:00
 
 @override
 Widget build(BuildContext context) {
@@ -496,6 +503,40 @@ Expanded(
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  IconButton(
+                    icon: Icon(
+                      course.reminderOn
+                          ? Icons.notifications_active
+                          : Icons.notifications_none,
+                    ),
+                    onPressed: () async {
+                      if (course.reminderOn) {
+                        await ReminderService.cancel(course.code.hashCode);
+                      } else {
+                        final when = nextOccurrence(course.day, course.time)
+                            .subtract(const Duration(minutes: 15));
+
+                        await ReminderService.schedule(
+                          course.code.hashCode,
+                          course.code,
+                          '${course.name} starts in 15 minutes',
+                          when,
+                        );
+                      }
+
+                      setState(() {
+                        final courseIndex = _courses.indexWhere(
+                              (c) => c.code == course.code,
+                        );
+
+                        if (courseIndex != -1) {
+                          _courses[courseIndex] = _courses[courseIndex].copyWith(
+                            reminderOn: !course.reminderOn,
+                          );
+                        }
+                      });
+                    },
+                  ),
                   IconButton(
                     icon: Icon(
                       course.enrolled

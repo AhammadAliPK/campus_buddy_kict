@@ -13,21 +13,22 @@ class Course {
 
   final bool isFavorite;
   final bool enrolled;
+  final bool reminderOn;
 
   const Course(
-    this.code,
-    this.name,
-    this.creditHours,
-    this.day,
-    this.icon,
-    this.time,
-    this.venue,
-    this.instructor, {
-    this.isFavorite = false,
-    this.enrolled = false,
-    });
+      this.code,
+      this.name,
+      this.creditHours,
+      this.day,
+      this.icon,
+      this.time,
+      this.venue,
+      this.instructor, {
+        this.isFavorite = false,
+        this.enrolled = false,
+        this.reminderOn = false,
+      });
 
-    
   Course copyWith({
     String? code,
     String? name,
@@ -39,6 +40,7 @@ class Course {
     String? instructor,
     bool? isFavorite,
     bool? enrolled,
+    bool? reminderOn,
   }) {
     return Course(
       code ?? this.code,
@@ -51,6 +53,7 @@ class Course {
       instructor ?? this.instructor,
       isFavorite: isFavorite ?? this.isFavorite,
       enrolled: enrolled ?? this.enrolled,
+      reminderOn: reminderOn ?? this.reminderOn,
     );
   }
 }
