@@ -30,9 +30,12 @@ class ReminderService {
   static final tapped = ValueNotifier<String?>(null);
 
   // Step 5 — ask permission, set up once
-  static bool _ready = false;
-  static Future<void> init() async {
-    if (_ready) return;
+  // Week 11 — keep the Future, so the shell and the Courses screen can both
+  // call init() at start-up and share one setup (and one permission popup).
+  static Future<void>? _setup;
+  static Future<void> init() => _setup ??= _init();
+
+  static Future<void> _init() async {
     tzdata.initializeTimeZones(); // Step 9
     tz.setLocalLocation(tz.getLocation('Asia/Kuala_Lumpur')); // Step 9
 
@@ -59,7 +62,6 @@ class ReminderService {
     if (launch?.didNotificationLaunchApp ?? false) {
       tapped.value = launch!.notificationResponse?.payload;
     }
-    _ready = true;
   }
 
   // Step 6 — show a notification right now

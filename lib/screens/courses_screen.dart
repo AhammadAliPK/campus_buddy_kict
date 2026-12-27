@@ -6,6 +6,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
@@ -19,20 +20,43 @@ class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false; // the screen remembers which view is on
   bool _favOnly = false; // Homework 3: is the "favourites only" chip on?
   String? _dayFilter; // Week 4 day filter, picked with chips; null = All days
-  late List<Course> _courses;
+  List<Course> _courses = []; // filled from the database, see _loadCourses
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    // Our own copy, safe to change. It starts in timetable order (day, then
-    // time); after that the order the user drags into sticks (Week 9 exercise).
-    _courses = sortedByDay(sampleCourses);
-    // Week 10 — reminderOn is not saved yet, so every bell starts off after
-    // a restart. Cancel any reminders left from last time so the phone
-    // matches the bells (Week 11 storage will make the bells stick).
-    for (final c in _courses) {
-      _cancelReminders(c);
+    _loadCourses();
+  }
+
+  /// Week 11 homework 1 + 2 — read the courses back, then restore the bells.
+  Future<void> _loadCourses() async {
+    var courses = await NotesDb.instance.loadCourses();
+    if (courses.isEmpty) {
+      // First run: start from my timetable (day, then time). After that the
+      // order the user drags into sticks (Week 9 exercise).
+      courses = sortedByDay(sampleCourses);
+      await NotesDb.instance.saveCourses(courses);
     }
+    if (!mounted) return;
+    setState(() {
+      _courses = courses;
+      _loading = false;
+    });
+    // The bells are saved now, so make the phone match them: bell on =
+    // schedule again (same ids, so it replaces and never doubles), bell off
+    // = cancel anything left over from before.
+    await ReminderService.init(); // the time zone must be ready first
+    for (final c in courses) {
+      c.reminderOn ? await _scheduleReminders(c) : await _cancelReminders(c);
+    }
+  }
+
+  /// Week 11 — change the list on screen AND in the database. Every edit to
+  /// _courses goes through here, so nothing is forgotten after a restart.
+  void _update(VoidCallback change) {
+    setState(change);
+    NotesDb.instance.saveCourses(_courses);
   }
 
   /// Week 10 Step 13 + in-class exercise — weekday-correct next occurrence.
@@ -121,13 +145,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
       await _scheduleReminders(course);
     }
     if (!mounted) return;
-    setState(
+    _update(
       () => _courses[index] = course.copyWith(reminderOn: !course.reminderOn),
     );
   }
 
   void _toggleFavorite(int index) {
-    setState(() {
+    _update(() {
       _courses[index] = _courses[index].copyWith(
         isFavorite: !_courses[index].isFavorite,
       );
@@ -136,7 +160,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   // Week 10 — the enrolment toggle is back: tap the round icon on a row.
   void _toggleEnrolled(int index) {
-    setState(() {
+    _update(() {
       _courses[index] = _courses[index].copyWith(
         enrolled: !_courses[index].enrolled,
       );
@@ -150,7 +174,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
           AddCourseDialog(existingCodes: _courses.map((c) => c.code).toList()),
     );
     if (course == null) return; // the user cancelled, so do nothing
-    setState(() => _courses.add(course));
+    _update(() => _courses.add(course));
   }
 
   // Week 6 exercise: this one works, because _courses lives in this State
@@ -163,7 +187,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       ),
     );
     if (yes != true) return; // No, or system back (null) = do nothing
-    setState(() {
+    _update(() {
       _courses = _courses.map((c) => c.copyWith(isFavorite: false)).toList();
     });
   }
@@ -251,7 +275,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
               ),
             ),
           Expanded(
-            child: _courses.isEmpty
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _courses.isEmpty
                 // Assignment 7 HW2 — everything removed: offer the add popup.
                 ? Center(
                     child: Column(
@@ -323,7 +349,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     // fixed newIndex, so the old onReorder line
                     // `if (newIndex > oldIndex) newIndex--;` is not needed.
                     onReorderItem: (oldIndex, newIndex) {
-                      setState(() {
+                      _update(() {
                         final moved = _courses.removeAt(oldIndex);
                         _courses.insert(newIndex, moved);
                       });
@@ -383,8 +409,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         },
                         // Step 4 — remove it, remember WHAT was removed, offer UNDO
                         onDismissed: (_) {
-                          final removed = _courses.removeAt(realIndex);
-                          setState(() {});
+                          final removed = _courses[realIndex];
+                          _update(() => _courses.removeAt(realIndex));
                           _cancelReminders(removed); // gone -> no reminders
                           // hide the old snack bar first, so the UNDO on
                           // screen always belongs to the LAST swipe
@@ -398,7 +424,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                   // clamp: if more rows went since, put it back
                                   // at the end instead of crashing
                                   onPressed: () {
-                                    setState(
+                                    _update(
                                       () => _courses.insert(
                                         realIndex.clamp(0, _courses.length),
                                         removed,
@@ -483,12 +509,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               ),
                             );
                             if (result == true) {
-                              setState(
-                                () => _courses.remove(course),
-                              ); // removed
+                              _update(() => _courses.remove(course)); // removed
                               _cancelReminders(course);
                             } else if (result is Course) {
-                              setState(() {
+                              // code is UNIQUE in the database, so an edit
+                              // may not reuse another course's code
+                              if (_courses.any(
+                                (c) => c != course && c.code == result.code,
+                              )) {
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      '${result.code} is already in your list',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+                              _update(() {
                                 final i = _courses.indexOf(course);
                                 _courses[i] = result; // edited → swap the row
                               });
@@ -519,10 +558,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     leading: const Icon(Icons.delete),
                                     title: const Text('Remove'),
                                     onTap: () {
-                                      final removed = _courses.removeAt(
-                                        realIndex,
+                                      final removed = _courses[realIndex];
+                                      _update(
+                                        () => _courses.removeAt(realIndex),
                                       );
-                                      setState(() {});
                                       _cancelReminders(removed);
                                       Navigator.pop(context); // close the menu
                                     },

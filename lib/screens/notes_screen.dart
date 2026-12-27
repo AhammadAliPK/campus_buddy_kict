@@ -92,7 +92,7 @@ class _NotesScreenState extends State<NotesScreen> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: TextField(
               decoration: const InputDecoration(
-                hintText: 'Search titles',
+                hintText: 'Search notes',
                 prefixIcon: Icon(Icons.search),
                 border: OutlineInputBorder(),
                 isDense: true,
@@ -116,7 +116,7 @@ class _NotesScreenState extends State<NotesScreen> {
         child: Text(
           _query.isEmpty
               ? 'No notes yet — tap + to write one'
-              : 'No note titles match "$_query"',
+              : 'No notes match "$_query"',
         ),
       );
     }

@@ -19,7 +19,11 @@ class AboutScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text('Developer: Sara Iman'), // ← your name
-            const Text('1.0.0 · Week 6'),
+            // Week 11 homework 3 — the hidden way in: long-press the version
+            GestureDetector(
+              onLongPress: () => Navigator.pushNamed(context, '/debug-notes'),
+              child: const Text('1.0.0 · Week 6'),
+            ),
             const SizedBox(height: 16),
             TextButton(
               onPressed: () => Navigator.pop(context),

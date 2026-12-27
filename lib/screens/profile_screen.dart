@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart'; // Week 10 Step 20
+import 'package:campus_buddy_kict/services/notes_db.dart'; // Week 11
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -26,7 +27,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // only a field of this State object in RAM, and nothing writes it to
   // storage, so when the app closes the State (and the photo) is gone.
   // Week 10 — the photo picked from the camera or gallery. Not saved yet:
-  // it is gone after a restart (Week 11 stores it).
+  // it is gone after a restart (the Week 11 profile table is text only).
   File? _photo;
   // Week 10 Step 20 — a controller we own from initState to dispose
   late final VideoPlayerController _video;
@@ -38,6 +39,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _loadProfile(); // Week 11 — then swap in the saved one, if there is one
     _video = VideoPlayerController.networkUrl(
       Uri.parse(
         'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
@@ -57,6 +59,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _matricCtrl.dispose();
     _video.dispose();
     super.dispose();
+  }
+
+  /// Week 11 Step 24 — read the saved profile. No row yet = keep the defaults.
+  Future<void> _loadProfile() async {
+    final row = await NotesDb.instance.loadProfile();
+    if (row == null || !mounted) return;
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _matric = row['matric'] as String;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
+    });
   }
 
   /// Week 10 — plugin -> permission prompt (first time) -> async result
@@ -115,6 +131,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _nicknameCtrl.text = _nickname; // so the box shows it next time
         _bio = _bioCtrl.text.trim();
         _matric = _matricCtrl.text.trim(); // Homework 1
+        // Week 11 — the save commits here, so write it to the DB here too
+        NotesDb.instance.saveProfile(
+          nickname: _nickname,
+          bio: _bio,
+          matric: _matric,
+        );
       }
       _editing = !_editing;
     });
