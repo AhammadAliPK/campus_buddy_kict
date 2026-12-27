@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'placeholder_screen.dart';
 import 'clear_favourites_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:share_plus/share_plus.dart';

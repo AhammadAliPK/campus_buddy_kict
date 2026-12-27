@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import '../services/notes_db.dart';
 
 import 'dart:io';
 
@@ -27,6 +28,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final ImagePicker _picker = ImagePicker();
   File? _profileImage;
 
+  Future<void> _loadProfile() async {
+    final profile = await NotesDb.instance.getProfile();
+
+    if (!mounted) return;
+
+    if (profile != null) {
+      setState(() {
+        _nickname = profile['nickname'] as String;
+        _bio = profile['bio'] as String;
+        _matric = profile['matric'] as String;
+
+        _nicknameCtrl.text = _nickname;
+        _bioCtrl.text = _bio;
+        _matricCtrl.text = _matric;
+      });
+    }
+  }
+
   bool _editing = false;
   int _ringIndex = 0;
 
@@ -39,6 +58,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname;
     _matricCtrl.text = _matric;
     _bioCtrl.text = _bio;
+    _loadProfile();
 
     if (widget.enableVideo) {
       _video = VideoPlayerController.networkUrl(
@@ -70,20 +90,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
-  void _toggleEdit() {
-    setState(() {
-      if (_editing) {
-        _nickname = _nicknameCtrl.text.trim().isEmpty
-            ? 'Guest Student'
-            : _nicknameCtrl.text.trim();
+  Future<void> _toggleEdit() async {
+    if (_editing) {
+      final nickname = _nicknameCtrl.text.trim().isEmpty
+          ? 'Guest Student'
+          : _nicknameCtrl.text.trim();
 
-        _bio = _bioCtrl.text.trim();
-        _matric = _matricCtrl.text.trim();
+      final bio = _bioCtrl.text.trim();
+      final matric = _matricCtrl.text.trim();
 
+      await NotesDb.instance.saveProfile(
+        nickname: nickname,
+        bio: bio,
+        matric: matric,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _nickname = nickname;
+        _bio = bio;
+        _matric = matric;
         _nicknameCtrl.text = _nickname;
-      }
-      _editing = !_editing;
-    });
+        _editing = false;
+      });
+    } else {
+      setState(() {
+        _editing = true;
+      });
+    }
   }
 
   Future<void> _takeProfilePhoto() async {

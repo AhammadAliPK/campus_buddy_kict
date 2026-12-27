@@ -29,6 +29,58 @@ class Course {
         this.reminderOn = false,
       });
 
+  Course.fromDatabase(
+      this.code,
+      this.name,
+      this.creditHours,
+      this.day,
+      this.icon,
+      this.time,
+      this.venue,
+      this.instructor, {
+        this.isFavorite = false,
+        this.enrolled = false,
+        this.reminderOn = false,
+      });
+
+  // Convert SQLite row into Course
+  factory Course.fromRow(Map<String, dynamic> row) {
+    return Course.fromDatabase(
+      row['code'] as String,
+      row['name'] as String,
+      row['creditHours'] as int,
+      row['day'] as String,
+      IconData(
+        // ignore: non_const_argument_for_const_parameter
+        row['icon'] as int,
+        fontFamily: 'MaterialIcons',
+      ),
+      row['time'] as String,
+      row['venue'] as String,
+      row['instructor'] as String?,
+      isFavorite: (row['isFavorite'] as int) == 1,
+      enrolled: (row['enrolled'] as int) == 1,
+      reminderOn: (row['reminderOn'] as int) == 1,
+    );
+  }
+
+  // Convert Course into SQLite row
+  Map<String, dynamic> toRow() {
+    return {
+      'code': code,
+      'name': name,
+      'creditHours': creditHours,
+      'day': day,
+      'icon': icon.codePoint,
+      'time': time,
+      'venue': venue,
+      'instructor': instructor,
+      'isFavorite': isFavorite ? 1 : 0,
+      'enrolled': enrolled ? 1 : 0,
+      'reminderOn': reminderOn ? 1 : 0,
+    };
+  }
+
   Course copyWith({
     String? code,
     String? name,
