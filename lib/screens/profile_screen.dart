@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:campus_buddy_kict/services/notes_db.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -25,6 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _editing = false;
   bool _profileLoading = true;
   bool _profileSaving = false;
+  bool _signingOut = false;
 
   // Week 9: Avatar ring colours
   int _ringIndex = 0;
@@ -215,6 +217,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() {});
   }
 
+  Future<void> _signOut() async {
+    if (_signingOut || _profileSaving) return;
+
+    setState(() => _signingOut = true);
+
+    try {
+      await FirebaseAuth.instance.signOut();
+
+      // AuthGate automatically returns to SignInScreen.
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to sign out. Try again.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _signingOut = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -224,7 +248,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           IconButton(
             icon: Icon(_editing ? Icons.check : Icons.edit),
             tooltip: _editing ? 'Save profile' : 'Edit profile',
-            onPressed: _profileLoading || _profileSaving ? null : _toggleEdit,
+            onPressed: _profileLoading || _profileSaving || _signingOut
+                ? null
+                : _toggleEdit,
+          ),
+
+          // Week 12: Sign out
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sign out',
+            onPressed: _signingOut || _profileSaving ? null : _signOut,
           ),
         ],
       ),
@@ -333,6 +366,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _nickname,
                 style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
+              ),
+
+              const SizedBox(height: 6),
+
+              // Week 12: Signed-in account
+              Text(
+                FirebaseAuth.instance.currentUser?.email ?? '',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.teal, fontSize: 14),
               ),
 
               const SizedBox(height: 6),

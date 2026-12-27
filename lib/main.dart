@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 
-import 'package:campus_buddy_kict/screens/shell_screen.dart';
+import 'firebase_options.dart';
+
+import 'package:campus_buddy_kict/screens/auth_gate.dart';
 import 'package:campus_buddy_kict/screens/about_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
   runApp(const CampusBuddyKictApp());
 }
 
@@ -18,7 +24,7 @@ class CampusBuddyKictApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
-      home: const ShellScreen(),
+      home: const AuthGate(),
       routes: {'/about': (context) => const AboutScreen()},
     );
   }
