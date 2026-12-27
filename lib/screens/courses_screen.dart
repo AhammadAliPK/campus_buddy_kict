@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:campus_buddy_kict/services/reminder_service.dart';
-import 'package:campus_buddy_kict/data/courses.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
@@ -18,24 +18,130 @@ class CoursesScreen extends StatefulWidget {
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
   bool _favoritesOnly = false;
+  bool _loading = true;
+  String? _loadError;
 
-  late List<Course> _courses;
+  List<Course> _courses = [];
+
+  Future<void> _pendingSave = Future<void>.value();
 
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses);
+    _loadCourses();
+  }
+
+  Future<void> _loadCourses() async {
+    try {
+      final courses = await NotesDb.instance.loadCourses();
+
+      if (!mounted) return;
+
+      setState(() {
+        _courses = courses;
+        _loading = false;
+        _loadError = null;
+      });
+
+      await _restoreReminders();
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _loading = false;
+        _loadError = 'Unable to load courses: $e';
+      });
+    }
+  }
+
+  Future<void> _saveCourses() {
+    final snapshot = List<Course>.of(_courses);
+
+    _pendingSave = _pendingSave.then((_) async {
+      try {
+        await NotesDb.instance.saveCourses(snapshot);
+      } catch (e) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Unable to save courses: $e')));
+      }
+    });
+
+    return _pendingSave;
+  }
+
+  // Stable notification ID across application restarts.
+  int _reminderId(String code) {
+    int hash = 0;
+
+    for (final unit in code.codeUnits) {
+      hash = (hash * 31 + unit) & 0x3fffffff;
+    }
+
+    return hash + 2000;
+  }
+
+  Future<void> _scheduleCourseReminder(Course course) async {
+    final validTime = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$')
+        .hasMatch(course.time);
+
+    if (!validTime) {
+      throw const FormatException('Invalid class time');
+    }
+
+    await ReminderService.init();
+
+    final when = _nextOccurrence(
+      course.day,
+      course.time,
+    ).subtract(const Duration(minutes: 15));
+
+    await ReminderService.schedule(
+      _reminderId(course.code),
+      course.code,
+      '${course.name} starts in 15 minutes',
+      when,
+    );
+  }
+
+  Future<void> _restoreReminders() async {
+    final courses = List<Course>.of(_courses);
+
+    for (final course in courses) {
+      if (course.reminderOn) {
+        try {
+          await _scheduleCourseReminder(course);
+        } catch (e) {
+          debugPrint('Unable to restore ${course.code}: $e');
+        }
+      }
+    }
+  }
+
+  Future<void> _cancelCourseReminder(Course course) async {
+    try {
+      await ReminderService.init();
+      await ReminderService.cancel(_reminderId(course.code));
+    } catch (e) {
+      debugPrint('Unable to cancel ${course.code}: $e');
+    }
   }
 
   // Toggle favourite status
   void _toggleFavorite(Course course) {
-    final index = _courses.indexOf(course);
+    final index = _courses.indexWhere((c) => c.code == course.code);
 
     if (index == -1) return;
 
     setState(() {
-      _courses[index] = course.copyWith(isFavorite: !course.isFavorite);
+      _courses[index] = _courses[index].copyWith(
+        isFavorite: !_courses[index].isFavorite,
+      );
     });
+
+    _saveCourses();
   }
 
   // Remove a course with confirmation
@@ -67,8 +173,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }
 
     setState(() {
-      _courses.remove(course);
+      _courses.removeWhere((c) => c.code == course.code);
     });
+
+    await _saveCourses();
+    await _cancelCourseReminder(course);
   }
 
   // Week 9: Confirm swipe removal for enrolled courses
@@ -113,15 +222,18 @@ class _CoursesScreenState extends State<CoursesScreen> {
       _courses.removeAt(originalIndex);
     });
 
+    _saveCourses();
+
+    final cancellation = _cancelCourseReminder(removed);
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${removed.code} removed'),
         action: SnackBarAction(
           label: 'UNDO',
-          onPressed: () {
+          onPressed: () async {
             if (!mounted) return;
 
-            // Prevent duplicate courses when restoring
             if (_courses.any((c) => c.code == removed.code)) {
               return;
             }
@@ -133,6 +245,18 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
               _courses.insert(restoreIndex, removed);
             });
+
+            await _saveCourses();
+            await cancellation;
+
+            if (removed.reminderOn &&
+                _courses.any((c) => c.code == removed.code && c.reminderOn)) {
+              try {
+                await _scheduleCourseReminder(removed);
+              } catch (e) {
+                debugPrint('Unable to restore reminder: $e');
+              }
+            }
           },
         ),
       ),
@@ -183,7 +307,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
     if (!mounted || result == null) return;
 
-    final index = _courses.indexOf(course);
+    final index = _courses.indexWhere((c) => c.code == course.code);
+
     if (index == -1) return;
 
     setState(() {
@@ -193,6 +318,24 @@ class _CoursesScreenState extends State<CoursesScreen> {
         _courses[index] = result.updatedCourse!;
       }
     });
+
+    await _saveCourses();
+
+    if (result.removed) {
+      await _cancelCourseReminder(course);
+    } else if (result.updatedCourse != null) {
+      final updated = result.updatedCourse!;
+
+      await _cancelCourseReminder(course);
+
+      if (updated.reminderOn) {
+        try {
+          await _scheduleCourseReminder(updated);
+        } catch (e) {
+          debugPrint('Unable to update reminder: $e');
+        }
+      }
+    }
   }
 
   // Week 6: Clear Favourites
@@ -205,6 +348,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (!mounted || confirmed != true) {
       return;
     }
+
+    await _saveCourses();
 
     setState(() {
       for (int i = 0; i < _courses.length; i++) {
@@ -225,6 +370,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
       return;
     }
 
+    await _saveCourses();
+
     setState(() {
       _courses.add(course);
     });
@@ -232,19 +379,37 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   // Week 10: Calculate the next class occurrence
   DateTime _nextOccurrence(String day, String time) {
+    const weekdays = {
+      'monday': DateTime.monday,
+      'tuesday': DateTime.tuesday,
+      'wednesday': DateTime.wednesday,
+      'thursday': DateTime.thursday,
+      'friday': DateTime.friday,
+      'saturday': DateTime.saturday,
+      'sunday': DateTime.sunday,
+    };
+
+    final targetDay = weekdays[day.trim().toLowerCase()];
+
+    if (targetDay == null) {
+      throw FormatException('Invalid class day: $day');
+    }
+
     final parts = time.split(':');
     final now = DateTime.now();
+
+    final daysUntil = (targetDay - now.weekday + 7) % 7;
 
     var when = DateTime(
       now.year,
       now.month,
-      now.day,
+      now.day + daysUntil,
       int.parse(parts[0]),
       int.parse(parts[1]),
     );
 
-    if (!when.isAfter(now)) {
-      when = when.add(const Duration(days: 1));
+    if (!when.subtract(const Duration(minutes: 15)).isAfter(now)) {
+      when = when.add(const Duration(days: 7));
     }
 
     return when;
@@ -252,57 +417,38 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   // Week 10: Enable or cancel a class reminder
   Future<void> _toggleReminder(Course course) async {
-    final id = course.code.hashCode;
     final enable = !course.reminderOn;
 
     try {
       if (enable) {
-        final validTime = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$')
-            .hasMatch(course.time);
-
-        if (!validTime) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Invalid or missing class time')),
-          );
-          return;
-        }
-
-        final when = _nextOccurrence(
-          course.day,
-          course.time,
-        ).subtract(const Duration(minutes: 15));
-
-        if (!when.isAfter(DateTime.now())) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Reminder time has already passed')),
-          );
-          return;
-        }
-
-        await ReminderService.schedule(
-          id,
-          course.code,
-          '${course.name} starts in 15 minutes',
-          when,
-        );
+        await _scheduleCourseReminder(course);
       } else {
-        await ReminderService.cancel(id);
+        await ReminderService.init();
+        await ReminderService.cancel(_reminderId(course.code));
       }
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Unable to update reminder: $e')));
+
       return;
     }
 
     if (!mounted) return;
+
     final index = _courses.indexWhere((c) => c.code == course.code);
+
     if (index == -1) return;
 
     setState(() {
       _courses[index] = _courses[index].copyWith(reminderOn: enable);
     });
+
+    await _saveCourses();
+
+    if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -315,6 +461,27 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('My Courses')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_loadError != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('My Courses')),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_loadError!),
+              TextButton(onPressed: _loadCourses, child: const Text('Retry')),
+            ],
+          ),
+        ),
+      );
+    }
     // Total credit hours
     final totalCh = _courses.fold<int>(
       0,
@@ -526,6 +693,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           }
                         }
                       });
+                      _saveCourses();
                     },
 
                     itemBuilder: (context, index) {

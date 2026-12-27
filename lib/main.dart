@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/shell_screen.dart';
 import 'package:campus_buddy_kict/screens/about_screen.dart';
 
-void main() => runApp(const CampusBuddyKictApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const CampusBuddyKictApp());
+}
 
 class CampusBuddyKictApp extends StatelessWidget {
   const CampusBuddyKictApp({super.key});
@@ -16,7 +19,6 @@ class CampusBuddyKictApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
       home: const ShellScreen(),
-
       routes: {'/about': (context) => const AboutScreen()},
     );
   }

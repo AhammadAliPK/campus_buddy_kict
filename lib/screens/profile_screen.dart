@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -22,6 +23,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _matricCtrl = TextEditingController();
 
   bool _editing = false;
+  bool _profileLoading = true;
+  bool _profileSaving = false;
 
   // Week 9: Avatar ring colours
   int _ringIndex = 0;
@@ -57,6 +60,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     _initializeVideo();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await NotesDb.instance.loadProfile();
+
+      if (!mounted) return;
+
+      if (profile != null) {
+        setState(() {
+          _nickname = profile['nickname'] as String;
+          _bio = profile['bio'] as String;
+          _matric = profile['matric'] as String;
+
+          _nicknameCtrl.text = _nickname;
+          _bioCtrl.text = _bio;
+          _matricCtrl.text = _matric;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Unable to load profile: $e')));
+    } finally {
+      if (mounted) {
+        setState(() => _profileLoading = false);
+      }
+    }
   }
 
   // Week 10: Load and automatically play video
@@ -92,19 +125,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // Edit and save profile information
-  void _toggleEdit() {
-    setState(() {
-      if (_editing) {
-        final enteredNickname = _nicknameCtrl.text.trim();
+  Future<void> _toggleEdit() async {
+    if (_profileLoading || _profileSaving) return;
 
-        _nickname = enteredNickname.isEmpty ? 'Guest Student' : enteredNickname;
+    if (!_editing) {
+      setState(() => _editing = true);
+      return;
+    }
 
-        _bio = _bioCtrl.text.trim();
-        _matric = _matricCtrl.text.trim();
+    final enteredNickname = _nicknameCtrl.text.trim();
+
+    final nickname = enteredNickname.isEmpty
+        ? 'Guest Student'
+        : enteredNickname;
+
+    final bio = _bioCtrl.text.trim();
+    final matric = _matricCtrl.text.trim();
+
+    setState(() => _profileSaving = true);
+
+    try {
+      await NotesDb.instance.saveProfile(
+        nickname: nickname,
+        bio: bio,
+        matric: matric,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _nickname = nickname;
+        _bio = bio;
+        _matric = matric;
+
+        _nicknameCtrl.text = nickname;
+        _editing = false;
+      });
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Profile saved')));
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Unable to save profile: $e')));
+    } finally {
+      if (mounted) {
+        setState(() => _profileSaving = false);
       }
-
-      _editing = !_editing;
-    });
+    }
   }
 
   // Assignment 8: Take a profile photo
@@ -155,7 +224,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           IconButton(
             icon: Icon(_editing ? Icons.check : Icons.edit),
             tooltip: _editing ? 'Save profile' : 'Edit profile',
-            onPressed: _toggleEdit,
+            onPressed: _profileLoading || _profileSaving ? null : _toggleEdit,
           ),
         ],
       ),
@@ -202,6 +271,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (_editing) ...[
               TextField(
                 controller: _nicknameCtrl,
+                enabled: !_profileSaving,
                 decoration: const InputDecoration(
                   labelText: 'Nickname',
                   border: OutlineInputBorder(),
@@ -214,6 +284,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               TextField(
                 controller: _bioCtrl,
                 maxLines: 3,
+                enabled: !_profileSaving,
                 keyboardType: TextInputType.multiline,
                 decoration: const InputDecoration(
                   labelText: 'Bio',
@@ -226,6 +297,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               TextField(
                 controller: _matricCtrl,
                 keyboardType: TextInputType.number,
+                enabled: !_profileSaving,
                 decoration: const InputDecoration(
                   labelText: 'Matric Number',
                   border: OutlineInputBorder(),
@@ -236,25 +308,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 12),
 
               ElevatedButton.icon(
-                onPressed: _toggleEdit,
+                onPressed: _profileLoading || _profileSaving
+                    ? null
+                    : _toggleEdit,
                 icon: const Icon(Icons.save),
                 label: const Text('Save'),
               ),
 
               TextButton(
-                onPressed: () {
-                  setState(() {
-                    _nickname = 'Guest Student';
+                onPressed: _profileSaving
+                    ? null
+                    : () {
+                        _nicknameCtrl.text = 'Guest Student';
 
-                    _bio = 'Kuliyyah of ICT · Year 4 · Loves nasi ayam gepuk and caramel macchiato.';
+                        _bioCtrl.text = 'Kuliyyah of ICT · Year 4 · Loves nasi ayam gepuk and caramel macchiato.';
 
-                    _matric = '2310400';
-
-                    _nicknameCtrl.text = _nickname;
-                    _bioCtrl.text = _bio;
-                    _matricCtrl.text = _matric;
-                  });
-                },
+                        _matricCtrl.text = '2310400';
+                      },
                 child: const Text('Reset'),
               ),
             ] else ...[
