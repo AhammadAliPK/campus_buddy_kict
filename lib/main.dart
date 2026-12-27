@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/shell_screen.dart';
 import 'package:campus_buddy_kict/screens/about_screen.dart';
+import 'package:campus_buddy_kict/screens/debug_notes_screen.dart';
 
 void main() => runApp(const CampusBuddyKictApp());
 
@@ -16,6 +17,7 @@ class CampusBuddyKictApp extends StatelessWidget {
       home: const ShellScreen(),
       routes: {
         '/about': (context) => const AboutScreen(),
+        '/debug/notes': (context) => const DebugNotesScreen(),
       },
     );
   }

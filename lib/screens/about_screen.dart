@@ -25,7 +25,10 @@ class AboutScreen extends StatelessWidget {
 
             const SizedBox(height: 8),
 
-            const Text('1.0.0 · Week 6'),
+            GestureDetector(
+              onLongPress: () => Navigator.pushNamed(context, '/debug/notes'),
+              child: const Text('1.0.0 · Week 6'),
+            ),
 
             const SizedBox(height: 24),
 
