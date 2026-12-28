@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -20,10 +24,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
+  final _picker = ImagePicker();
 
+  File? _pickedPhoto;
   bool _editing = false;
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
 
   @override
   void initState() {
@@ -31,6 +40,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
+    _video.initialize().then((_) {
+      if (!mounted) return;
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
 
   @override
@@ -38,7 +58,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    _video.dispose();
     super.dispose();
+  }
+
+  Future<void> _takePhoto() async {
+    final photo = await _picker.pickImage(source: ImageSource.camera);
+    if (photo == null || !mounted) return;
+    setState(() => _pickedPhoto = File(photo.path));
   }
 
   void _toggleEdit() {
@@ -67,6 +94,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final ImageProvider avatarImage = _pickedPhoto != null
+        ? FileImage(_pickedPhoto!)
+        : const AssetImage('assets/me.jpg');
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Profile'),
@@ -89,14 +120,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: CircleAvatar(
                   radius: 52,
                   backgroundColor: _ringColors[_ringIndex],
-                  child: const CircleAvatar(
+                  child: CircleAvatar(
                     radius: 48,
-                    backgroundImage: AssetImage('assets/me.jpg'),
+                    backgroundImage: avatarImage,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            Center(
+              child: TextButton.icon(
+                onPressed: _takePhoto,
+                icon: const Icon(Icons.camera_alt_outlined),
+                label: const Text('Take profile photo'),
+              ),
+            ),
+            const SizedBox(height: 8),
             if (_editing) ...[
               TextField(
                 controller: _nicknameCtrl,
@@ -155,6 +193,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(fontSize: 12, color: Colors.black45),
               ),
             ],
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Center(child: Text('Loading video...')),
+            ),
           ],
         ),
       ),

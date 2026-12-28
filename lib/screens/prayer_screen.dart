@@ -1,7 +1,9 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -12,6 +14,8 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   static const _cityPrefKey = 'selected_prayer_city';
+  static const _fajrReminderPrefKey = 'daily_fajr_reminder_on';
+  static const _fajrNotificationId = 1001;
   static const _cities = [
     'Kuala Lumpur',
     'Kuantan',
@@ -21,7 +25,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
   ];
 
   final _service = PrayerService();
+  final _player = AudioPlayer();
+
   String _city = 'Kuala Lumpur';
+  bool _fajrReminderOn = false;
   PrayerTimes? _latestTimes;
   final List<String> _pinnedOrder = [];
   late Future<PrayerTimes> _future;
@@ -32,12 +39,19 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _initAndFetch();
   }
 
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
   Future<PrayerTimes> _initAndFetch() async {
     final prefs = await SharedPreferences.getInstance();
     final savedCity = prefs.getString(_cityPrefKey);
     if (savedCity != null && _cities.contains(savedCity)) {
       _city = savedCity;
     }
+    _fajrReminderOn = prefs.getBool(_fajrReminderPrefKey) ?? false;
     return _fetchForCity(_city);
   }
 
@@ -45,6 +59,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     final result = await _service.fetchTimes(city: city);
     if (mounted) {
       setState(() => _latestTimes = result);
+      await _player.play(AssetSource('sounds/bell.mp3'));
     }
     return result;
   }
@@ -65,6 +80,69 @@ class _PrayerScreenState extends State<PrayerScreen> {
       _latestTimes = null;
       _future = _fetchForCity(newCity);
     });
+  }
+
+  Future<void> _toggleDailyFajrReminder() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    if (_fajrReminderOn) {
+      await ReminderService.cancel(_fajrNotificationId);
+      await prefs.setBool(_fajrReminderPrefKey, false);
+      if (!mounted) return;
+      setState(() => _fajrReminderOn = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Daily Fajr reminder off')));
+      return;
+    }
+
+    final times = _latestTimes;
+    if (times == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Wait for prayer times to load first')),
+      );
+      return;
+    }
+
+    final permitted = await ReminderService.hasPermission();
+    if (!permitted) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Notifications are turned off. Enable them in: '
+              '${ReminderService.permissionSettingsPath}',
+            ),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      return;
+    }
+
+    final parts = times.fajr.split(':');
+    if (parts.length != 2) return;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return;
+
+    await ReminderService.scheduleDaily(
+      _fajrNotificationId,
+      'Fajr at ${times.fajr}',
+      'Daily Fajr prayer reminder ($_city)',
+      hour,
+      minute,
+    );
+    await prefs.setBool(_fajrReminderPrefKey, true);
+
+    if (!mounted) return;
+    setState(() => _fajrReminderOn = true);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('Daily reminder set: Fajr at ${times.fajr}')),
+      );
   }
 
   void _pinToTop(String prayerName) {
@@ -108,7 +186,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
     return h * 60 + m;
   }
 
-  /// Returns (nextPrayerName, countdownLabel) based on chronological schedule.
   (String?, String?) _nextPrayerInfo(PrayerTimes times) {
     final rows = _chronologicalRows(times);
     final now = DateTime.now();
@@ -155,6 +232,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: Icon(
+              _fajrReminderOn
+                  ? Icons.notifications_active
+                  : Icons.notifications_none,
+            ),
+            tooltip: 'Daily Fajr reminder',
+            onPressed: _toggleDailyFajrReminder,
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _reload,
@@ -252,7 +338,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     ),
                     confirmDismiss: (_) async {
                       _pinToTop(name);
-                      return false; // Snap row back after pinning to index 0
+                      return false;
                     },
                     child: _buildPrayerTile(
                       context,
