@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:campus_buddy_kict/screens/links_screen.dart';
+import 'package:share_plus/share_plus.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
+
+  void _shareApp() => SharePlus.instance.share(
+        ShareParams(text: 'Campus Buddy KICT built in CSCI 4311 at IIUM.'),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -9,6 +15,11 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            tooltip: 'Share',
+            onPressed: _shareApp,
+          ),
           IconButton(
             icon: const Icon(Icons.info_outline),
             onPressed: () => Navigator.pushNamed(context, '/about'),
@@ -25,7 +36,6 @@ class HomeScreen extends StatelessWidget {
               subtitle: const Text('Arrives in Week 8'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
-                // Placeholder screen for Week 8
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -42,18 +52,12 @@ class HomeScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.link),
               title: const Text('Campus links'),
-              subtitle: const Text('Arrives in Week 7'),
+              subtitle: const Text('Websites, map, call, email, share'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                // Placeholder screen for Week 7
-                Navigator.push(
+              onTap: () async {
+                await Navigator.push<bool>(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => Scaffold(
-                      appBar: AppBar(title: const Text('Campus Links')),
-                      body: const Center(child: Text('Coming in Week 7')),
-                    ),
-                  ),
+                  MaterialPageRoute(builder: (_) => const LinksScreen()),
                 );
               },
             ),
@@ -63,7 +67,7 @@ class HomeScreen extends StatelessWidget {
               leading: const Icon(Icons.info_outline),
               title: const Text('About Campus Buddy KICT'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.pushNamed(context, '/about'), // Opens via named route
+              onTap: () => Navigator.pushNamed(context, '/about'),
             ),
           ),
         ],
