@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favourites_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -88,6 +89,84 @@ class _CoursesScreenState extends State<CoursesScreen> {
         }
       });
     }
+  }
+
+  static const _weekdayNumbers = {
+    'Monday': DateTime.monday,
+    'Tuesday': DateTime.tuesday,
+    'Wednesday': DateTime.wednesday,
+    'Thursday': DateTime.thursday,
+    'Friday': DateTime.friday,
+    'Saturday': DateTime.saturday,
+    'Sunday': DateTime.sunday,
+  };
+
+  /// Next weekday-correct occurrence of a class.
+  /// Examples:
+  /// - Monday 09:00, asked Monday 08:00 -> today 09:00
+  /// - Monday 09:00, asked Monday 10:00 -> next Monday 09:00
+  /// - Monday 09:00, asked Tuesday 10:00 -> next Monday 09:00
+  DateTime? _nextOccurrence(String day, String time) {
+    final match = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(time);
+    final target = _weekdayNumbers[day];
+    if (match == null || target == null) return null;
+
+    final hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final now = DateTime.now();
+    var when = DateTime(now.year, now.month, now.day, hour, minute);
+    when = when.add(Duration(days: (target - now.weekday + 7) % 7));
+    if (!when.isAfter(now)) {
+      when = when.add(const Duration(days: 7));
+    }
+    return when;
+  }
+
+  Future<void> _toggleReminder(int actualIndex) async {
+    final course = _courses[actualIndex];
+
+    if (course.reminderOn) {
+      await ReminderService.cancel(course.code.hashCode);
+    } else {
+      final allowed = await ReminderService.ensurePermission();
+      if (!mounted) return;
+      if (!allowed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Notifications are off. Turn them on in '
+              '${ReminderService.permissionInstructions}.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      final next = _nextOccurrence(course.day, course.time);
+      if (next == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Set a valid class time (HH:MM) first.'),
+          ),
+        );
+        return;
+      }
+
+      final when = next.subtract(const Duration(minutes: 15));
+      await ReminderService.schedule(
+        course.code.hashCode,
+        course.code,
+        '${course.name} starts in 15 minutes',
+        when,
+      );
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _courses[actualIndex] = _courses[actualIndex].copyWith(
+        reminderOn: !course.reminderOn,
+      );
+    });
   }
 
   void _showCourseMenu(int index) {
@@ -421,14 +500,30 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             '${course.time} · ${course.venue}',
                           ),
                           isThreeLine: true,
-                          trailing: IconButton(
-                            icon: Icon(
-                              course.isFavorite
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              color: course.isFavorite ? Colors.amber : null,
-                            ),
-                            onPressed: () => _toggleFavorite(actualIndex),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(
+                                  course.reminderOn
+                                      ? Icons.notifications_active
+                                      : Icons.notifications_none,
+                                ),
+                                tooltip: 'Class reminder',
+                                onPressed: () => _toggleReminder(actualIndex),
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  course.isFavorite
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  color: course.isFavorite
+                                      ? Colors.amber
+                                      : null,
+                                ),
+                                onPressed: () => _toggleFavorite(actualIndex),
+                              ),
+                            ],
                           ),
                           onTap: () => _openCourseDetail(course),
                           onLongPress: () => _showCourseMenu(actualIndex),

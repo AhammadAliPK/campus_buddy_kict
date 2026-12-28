@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -18,6 +19,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _editing = false;
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
 
   @override
   void initState() {
@@ -25,6 +28,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
+    _initVideo();
+  }
+
+  Future<void> _initVideo() async {
+    try {
+      await _video.initialize();
+      if (!mounted) return;
+      setState(() => _videoReady = true);
+      await _video.play();
+    } catch (e) {
+      debugPrint('ProfileScreen: video failed to load — $e');
+    }
   }
 
   @override
@@ -32,6 +53,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    _video.dispose();
     super.dispose();
   }
 
@@ -150,6 +172,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black54, fontSize: 12),
               ),
             ],
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () {
+                if (!_videoReady) return;
+                setState(() {
+                  _video.value.isPlaying ? _video.pause() : _video.play();
+                });
+              },
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...'),
+            ),
           ],
         ),
       ),
