@@ -15,9 +15,7 @@ class CampusBuddyKictApp extends StatelessWidget {
     return MaterialApp(
       title: 'Campus Buddy KICT',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.teal,
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
       initialRoute: '/',
       routes: {
@@ -28,4 +26,3 @@ class CampusBuddyKictApp extends StatelessWidget {
     );
   }
 }
-
