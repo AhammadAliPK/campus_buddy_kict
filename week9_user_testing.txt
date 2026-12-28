@@ -1,0 +1,11 @@
+Week 9 - Assignment 7: User Testing
+
+Task:
+Remove the least favourite course and refresh the prayer times.
+
+Observations:
+The tester successfully completed both tasks.
+No noticeable hesitation was observed.
+
+Conclusion:
+Both tasks were completed successfully.
