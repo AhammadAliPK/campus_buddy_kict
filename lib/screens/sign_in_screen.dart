@@ -12,6 +12,7 @@ class _SignInScreenState extends State<SignInScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
   bool _isSignUp = false;
   bool _busy = false;
   String? _error;
@@ -20,6 +21,7 @@ class _SignInScreenState extends State<SignInScreen> {
   void dispose() {
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
+    _confirmCtrl.dispose();
     super.dispose();
   }
 
@@ -103,6 +105,20 @@ class _SignInScreenState extends State<SignInScreen> {
                     validator: (v) =>
                         (v?.length ?? 0) < 6 ? '6+ characters' : null,
                   ),
+                  if (_isSignUp) ...[
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _confirmCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Confirm password',
+                        prefixIcon: Icon(Icons.lock_outline),
+                      ),
+                      validator: (v) => v == _passwordCtrl.text
+                          ? null
+                          : 'Passwords do not match',
+                    ),
+                  ],
                   if (_error != null) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -127,10 +143,13 @@ class _SignInScreenState extends State<SignInScreen> {
                         : Text(_isSignUp ? 'Sign up' : 'Sign in'),
                   ),
                   TextButton(
-                    onPressed: () => setState(() {
-                      _isSignUp = !_isSignUp;
-                      _error = null;
-                    }),
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
+                            _isSignUp = !_isSignUp;
+                            _error = null;
+                            _confirmCtrl.clear();
+                          }),
                     child: Text(
                       _isSignUp
                           ? 'Have an account? Sign in'
