@@ -1,0 +1,3 @@
+Week 9 - In-class Exercise: Reorderable Timetable
+
+Although both features use the long-press gesture, no conflict was observed during testing because dragging the reorder handle reorders the course, while long-pressing the course name opens the bottom sheet.

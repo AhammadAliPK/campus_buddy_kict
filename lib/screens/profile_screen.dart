@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -10,8 +9,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   String _nickname = 'Guest Student';
-  String _bio =
-      'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
+  String _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
   String _matric = '202300000';
 
   final _nicknameCtrl = TextEditingController();
@@ -19,6 +17,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _matricCtrl = TextEditingController();
 
   bool _editing = false;
+
+  int _ringIndex = 0;
+  final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
   @override
   void initState() {
@@ -71,22 +72,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            
-      Center(
-        child: SizedBox(
-          width: 96,
-          height: 96,
-          child: ClipOval(
-            child: Image.asset(
-            'assets/me.jpg',
-            width: 96,
-            height: 96,
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
+            Center(
+              child: GestureDetector(
+                onDoubleTap: () =>
+                    setState(() => _ringIndex = (_ringIndex + 1) % 3),
+                child: CircleAvatar(
+                  radius: 52,
+                  backgroundColor: _ringColors[_ringIndex],
+                  child: SizedBox(
+                    width: 96,
+                    height: 96,
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/me.jpg',
+                        width: 96,
+                        height: 96,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.center,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
+
             const SizedBox(height: 12),
 
             if (_editing) ...[
@@ -132,8 +141,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: () {
                   setState(() {
                     _nickname = 'Guest Student';
-                    _bio =
-                        'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
+                    _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
                     _matric = '202300000';
 
                     _nicknameCtrl.text = _nickname;

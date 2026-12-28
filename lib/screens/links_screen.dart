@@ -59,59 +59,50 @@ class _LinksScreenState extends State<LinksScreen> {
   Future<void> _open(
     BuildContext context,
     String uri, {
-      LaunchMode mode = LaunchMode.externalApplication,
-    }
-  ) async {
+    LaunchMode mode = LaunchMode.externalApplication,
+  }) async {
     final ok = await LinkOpener.open(uri, mode: mode);
 
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Cannot open $uri on this device'),
-        ),
+        SnackBar(content: Text('Cannot open $uri on this device')),
       );
     }
   }
 
-  void _callHotline(BuildContext context) =>
-      _open(context, 'tel:+60361964000');
+  void _callHotline(BuildContext context) => _open(context, 'tel:+60361964000');
 
   void _emailAdvisor(BuildContext context) {
     final email = Uri(
       scheme: 'mailto',
       path: 'norsaremah@iium.edu.my',
-      query: 'subject=${Uri.encodeComponent('Advising session')}'
-          '&body=${Uri.encodeComponent(
-            'Assalamualaikum,\n\n'
-            'I would like to book an advising session.\n\n'
-            'Matric number: 2315968\n\n'
-            'Thank you.',
-          )}',
+      query:
+          'subject=${Uri.encodeComponent('Advising session')}'
+          '&body=${Uri.encodeComponent('Assalamualaikum,\n\n'
+          'I would like to book an advising session.\n\n'
+          'Matric number: 2315968\n\n'
+          'Thank you.')}',
     );
 
     _open(context, email.toString());
   }
 
   void _openMap(BuildContext context) => _open(
-        context,
-        Platform.isAndroid
-            ? 'geo:3.0717,101.7182?q=IIUM+Gombak+Campus'
-            : 'https://maps.apple.com/?q=IIUM+Gombak+Campus'
-                '&ll=3.0717,101.7182',
-      );
+    context,
+    Platform.isAndroid
+        ? 'geo:3.0717,101.7182?q=IIUM+Gombak+Campus'
+        : 'https://maps.apple.com/?q=IIUM+Gombak+Campus'
+              '&ll=3.0717,101.7182',
+  );
 
   void _share(BuildContext context) => SharePlus.instance.share(
-        ShareParams(
-          text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.',
-        ),
-      );
+    ShareParams(text: 'Campus Buddy KICT — built in CSCI 4311 at IIUM.'),
+  );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Campus links'),
-      ),
+      appBar: AppBar(title: const Text('Campus links')),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -150,6 +141,16 @@ class _LinksScreenState extends State<LinksScreen> {
             onTap: () => _openMap(context),
           ),
           ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('View offline map'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
             subtitle: const Text('+60 3-6196 4000'),
@@ -171,11 +172,47 @@ class _LinksScreenState extends State<LinksScreen> {
             leading: const Icon(Icons.map_outlined),
             title: const Text('Kuantan campus map'),
             subtitle: const Text('IIUM Kuantan Campus'),
-            onTap: () => _open(
-              context,
-              'geo:3.84618,103.30821?q=IIUM+Kuantan+Campus',
+            onTap: () =>
+                _open(context, 'geo:3.84618,103.30821?q=IIUM+Kuantan+Campus'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class MapViewerScreen extends StatefulWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  State<MapViewerScreen> createState() => _MapViewerScreenState();
+}
+
+class _MapViewerScreenState extends State<MapViewerScreen> {
+  Key _viewerKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: Column(
+        children: [
+          Expanded(
+            child: InteractiveViewer(
+              key: _viewerKey,
+              maxScale: 5,
+              child: Center(child: Image.asset('assets/campus_map.png')),
             ),
           ),
+          FilledButton(
+            onPressed: () {
+              setState(() {
+                _viewerKey = UniqueKey();
+              });
+            },
+            child: const Text('Reset zoom'),
+          ),
+          const SizedBox(height: 12),
         ],
       ),
     );

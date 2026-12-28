@@ -12,7 +12,8 @@ class PrayerScreen extends StatefulWidget {
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   late Future<PrayerTimes> _future;
-
+  String? _pinnedPrayer;
+  String? _pinnedDate;
   String _city = 'Kuala Lumpur';
 
   @override
@@ -126,50 +127,77 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   }
                 }
 
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        '${times.gregorianDate} · Malaysia method',
-                        style: Theme.of(context).textTheme.titleMedium,
+                if (_pinnedDate == times.gregorianDate) {
+                  final pinnedIndex = rows.indexWhere(
+                    (row) => row.$1 == _pinnedPrayer,
+                  );
+
+                  if (pinnedIndex != -1) {
+                    final pinned = rows.removeAt(pinnedIndex);
+                    rows.insert(0, pinned);
+                  }
+                }
+
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _reload();
+                    try {
+                      await _future;
+                    } catch (_) {
+                      // FutureBuilder displays the error.
+                    }
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          '${times.gregorianDate} · Malaysia method',
+                          style: Theme.of(context).textTheme.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final (name, time, icon) in rows)
-                            if (name == nextPrayer)
-                              Card(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primaryContainer,
-                                child: ListTile(
-                                  leading: Icon(icon),
-                                  title: Text(name),
-                                  trailing: Text(
-                                    time,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              )
-                            else
-                              ListTile(
-                                leading: Icon(icon),
-                                title: Text(name),
-                                trailing: Text(
-                                  time,
-                                  style: Theme.of(context).textTheme.titleLarge
-                                      ?.copyWith(fontWeight: FontWeight.bold),
-                                ),
+
+                      for (final (name, time, icon) in rows)
+                        Dismissible(
+                          key: ValueKey(name),
+                          direction: DismissDirection.startToEnd,
+                          background: Container(
+                            color: Colors.teal,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.only(left: 24),
+                            child: const Icon(
+                              Icons.push_pin,
+                              color: Colors.white,
+                            ),
+                          ),
+                          confirmDismiss: (_) async {
+                            setState(() {
+                              _pinnedPrayer = name;
+                              _pinnedDate = times.gregorianDate;
+                            });
+
+                            return false;
+                          },
+                          child: Card(
+                            color: name == nextPrayer
+                                ? Theme.of(context).colorScheme.primaryContainer
+                                : Colors.transparent,
+                            elevation: 0,
+                            child: ListTile(
+                              leading: Icon(icon),
+                              title: Text(name),
+                              trailing: Text(
+                                time,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
-                        ],
-                      ),
-                    ),
-                  ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 );
               },
             ),
