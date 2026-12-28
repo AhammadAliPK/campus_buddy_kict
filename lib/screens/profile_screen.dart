@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -51,6 +52,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
           ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () => FirebaseAuth.instance.signOut(),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -103,6 +108,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
+              Text(FirebaseAuth.instance.currentUser?.email ?? ''),
               const SizedBox(height: 6),
               Text(
                 _bio,
