@@ -7,8 +7,8 @@ class Course {
   final String day;
   final String time;
   final String venue;
-  final String? instructor;
   final IconData icon;
+  final String? instructor;
   final bool isFavorite;
   final bool enrolled;
 
@@ -17,9 +17,9 @@ class Course {
     this.name,
     this.creditHours,
     this.day,
+    this.time,
+    this.venue,
     this.icon, {
-    this.time = 'TBA',
-    this.venue = 'TBA',
     this.instructor,
     this.isFavorite = false,
     this.enrolled = false,
@@ -32,8 +32,8 @@ class Course {
     String? day,
     String? time,
     String? venue,
-    String? instructor,
     IconData? icon,
+    String? instructor,
     bool? isFavorite,
     bool? enrolled,
   }) {
@@ -42,9 +42,9 @@ class Course {
       name ?? this.name,
       creditHours ?? this.creditHours,
       day ?? this.day,
+      time ?? this.time,
+      venue ?? this.venue,
       icon ?? this.icon,
-      time: time ?? this.time,
-      venue: venue ?? this.venue,
       instructor: instructor ?? this.instructor,
       isFavorite: isFavorite ?? this.isFavorite,
       enrolled: enrolled ?? this.enrolled,

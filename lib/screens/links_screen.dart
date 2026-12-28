@@ -184,6 +184,18 @@ class _LinksScreenState extends State<LinksScreen> {
           ),
           Card(
             child: ListTile(
+              leading: const Icon(Icons.map_outlined),
+              title: const Text('View offline map'),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MapViewerScreen()),
+                );
+              },
+            ),
+          ),
+          Card(
+            child: ListTile(
               leading: const Icon(Icons.share),
               title: const Text('Share Campus Buddy'),
               subtitle: const Text('Tell a friend about the app'),
@@ -200,6 +212,21 @@ class _LinksScreenState extends State<LinksScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 16, 8, 4),
       child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+    );
+  }
+}
+
+class MapViewerScreen extends StatelessWidget {
+  const MapViewerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Campus map')),
+      body: InteractiveViewer(
+        maxScale: 5,
+        child: Center(child: Image.asset('assets/campus_map.png')),
+      ),
     );
   }
 }

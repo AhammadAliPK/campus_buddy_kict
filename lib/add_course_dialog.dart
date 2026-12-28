@@ -12,8 +12,11 @@ class AddCourseDialog extends StatefulWidget {
 
 class _AddCourseDialogState extends State<AddCourseDialog> {
   final _formKey = GlobalKey<FormState>();
+
   final _codeCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
+  final _timeCtrl = TextEditingController();
+  final _venueCtrl = TextEditingController();
 
   String _day = 'Monday';
 
@@ -25,6 +28,8 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   void dispose() {
     _codeCtrl.dispose();
     _nameCtrl.dispose();
+    _timeCtrl.dispose();
+    _venueCtrl.dispose();
     super.dispose();
   }
 
@@ -36,6 +41,8 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
       _nameCtrl.text.trim(),
       _creditHours,
       _day,
+      _timeCtrl.text.trim(),
+      _venueCtrl.text.trim(),
       Icons.auto_stories,
     );
 
@@ -86,8 +93,27 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                     (v?.trim().isEmpty ?? true) ? 'Name is required' : null,
               ),
 
+              TextFormField(
+                controller: _timeCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Time (e.g. 09:00–10:30)',
+                ),
+                validator: (v) =>
+                    (v?.trim().isEmpty ?? true) ? 'Time is required' : null,
+              ),
+
+              TextFormField(
+                controller: _venueCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Venue (e.g. LT A)',
+                ),
+                validator: (v) =>
+                    (v?.trim().isEmpty ?? true) ? 'Venue is required' : null,
+              ),
+
               DropdownButtonFormField<String>(
                 initialValue: _day,
+                decoration: const InputDecoration(labelText: 'Day'),
                 items: _days
                     .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                     .toList(),

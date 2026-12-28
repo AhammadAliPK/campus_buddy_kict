@@ -103,7 +103,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                   );
                 }
 
-                return _PrayerTimesView(times: times);
+                return _PrayerTimesView(times: times, onRefresh: _reload);
               },
             ),
           ),
@@ -176,8 +176,9 @@ class _ErrorView extends StatelessWidget {
 
 class _PrayerTimesView extends StatelessWidget {
   final PrayerTimes times;
+  final Future<void> Function() onRefresh;
 
-  const _PrayerTimesView({required this.times});
+  const _PrayerTimesView({required this.times, required this.onRefresh});
 
   String? _nextPrayer(DateTime now) {
     final nowMinutes = now.hour * 60 + now.minute;
@@ -201,65 +202,69 @@ class _PrayerTimesView extends StatelessWidget {
     final theme = Theme.of(context);
     final nextPrayer = _nextPrayer(DateTime.now());
 
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.location_on),
-                    const SizedBox(width: 8),
-                    Text(times.city, style: theme.textTheme.titleMedium),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(times.date, style: theme.textTheme.headlineSmall),
-                if (times.hijriDate.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    times.hijriDate,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(12),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on),
+                      const SizedBox(width: 8),
+                      Text(times.city, style: theme.textTheme.titleMedium),
+                    ],
                   ),
+                  const SizedBox(height: 8),
+                  Text(times.date, style: theme.textTheme.headlineSmall),
+                  if (times.hijriDate.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      times.hijriDate,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-        ),
-        ...PrayerTimes.prayerNames.map((name) {
-          final isSunrise = name == 'Sunrise';
-          final isNext = name == nextPrayer;
-
-          return Card(
-            color: isNext ? theme.colorScheme.primaryContainer : null,
-            child: ListTile(
-              leading: Icon(_iconFor(name)),
-              title: Text(name),
-              subtitle: isSunrise
-                  ? const Text('Marks the end of the Fajr window')
-                  : null,
-              trailing: Text(
-                times.timings[name] ?? '--:--',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
               ),
             ),
-          );
-        }),
-        const SizedBox(height: 8),
-        Text(
-          'Source: Aladhan API · Muslim World League method',
-          style: theme.textTheme.bodySmall,
-          textAlign: TextAlign.center,
-        ),
-      ],
+          ),
+          ...PrayerTimes.prayerNames.map((name) {
+            final isSunrise = name == 'Sunrise';
+            final isNext = name == nextPrayer;
+
+            return Card(
+              color: isNext ? theme.colorScheme.primaryContainer : null,
+              child: ListTile(
+                leading: Icon(_iconFor(name)),
+                title: Text(name),
+                subtitle: isSunrise
+                    ? const Text('Marks the end of the Fajr window')
+                    : null,
+                trailing: Text(
+                  times.timings[name] ?? '--:--',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 8),
+          Text(
+            'Source: Aladhan API · Muslim World League method',
+            style: theme.textTheme.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 
