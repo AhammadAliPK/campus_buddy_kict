@@ -1,0 +1,5 @@
+# Week 12 exercise: guard the data
+
+If a student signs in on a second phone, the account works but their notes are not there. Firebase only knows who they are, while the notes sit in a SQLite file on the first phone. There is a problem on one phone too: the notes table does not record an owner, so if two people sign in on the same device they both see the same notes.
+
+The small fix is to add a `user_id` column to notes, fill it with the Firebase uid, and add `WHERE user_id = ?` to every query. That separates the accounts and still works offline, but the notes still do not follow the student to a new phone. To get that, I would move the notes to Firestore under `users/{uid}/notes`, with a security rule that only lets the owner read and write them. The cost is that the notes then depend on Google's service, usage is billed as it grows, and two phones editing the same note offline can conflict. For Campus Buddy I would choose Firestore, because students expect their notes to be there after they change phones.

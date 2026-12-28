@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:firebase_auth/firebase_auth.dart'; // Week 12
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart'; // Week 10 Step 20
@@ -152,6 +153,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
           ),
+          // Week 12 — no Navigator here: the AuthGate flips to sign-in
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sign out',
+            onPressed: () => FirebaseAuth.instance.signOut(),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -241,6 +248,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 _nickname,
                 style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              // Week 12 — who is signed in
+              Text(
+                FirebaseAuth.instance.currentUser?.email ?? '',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),
