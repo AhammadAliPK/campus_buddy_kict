@@ -5,6 +5,7 @@ import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favourites_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -14,18 +15,74 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
-  late List<Course> _courses;
+  List<Course> _courses = [];
+  bool _loading = true;
+
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses);
+    _loadCourses();
   }
 
-  void _toggleFavorite(int index) {
+  Future<void> _loadCourses() async {
+    var courses = await NotesDb.instance.listCourses();
+
+    if (courses.isEmpty) {
+      for (final course in sampleCourses) {
+        await NotesDb.instance.insertCourse(course);
+      }
+
+      courses = await NotesDb.instance.listCourses();
+    }
+
+    if (!mounted) return;
+
     setState(() {
-      _courses[index] = _courses[index].copyWith(
-        isFavorite: !_courses[index].isFavorite,
+      _courses = courses;
+      _loading = false;
+    });
+    await _restoreReminders();
+  }
+
+  Future<void> _restoreReminders() async {
+    await ReminderService.init();
+
+    if (!await ReminderService.hasPermission()) return;
+
+    for (final course in _courses) {
+      if (!course.reminderOn) continue;
+
+      final startTime = course.time.split(RegExp(r'[-–—]')).first.trim();
+
+      if (!RegExp(r'^([01]?\d|2[0-3]):[0-5]\d$').hasMatch(startTime)) {
+        continue;
+      }
+
+      final when = _nextOccurrence(
+        course.day,
+        course.time,
+      ).subtract(const Duration(minutes: 15));
+
+      await ReminderService.schedule(
+        course.code.hashCode,
+        course.code,
+        '${course.name} starts in 15 minutes',
+        when,
       );
+    }
+  }
+
+  Future<void> _toggleFavorite(int index) async {
+    final updated = _courses[index].copyWith(
+      isFavorite: !_courses[index].isFavorite,
+    );
+
+    await NotesDb.instance.updateCourse(updated);
+
+    if (!mounted) return;
+
+    setState(() {
+      _courses[index] = updated;
     });
   }
 
@@ -38,19 +95,33 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (!mounted) return;
 
     if (confirmed == true) {
+      final updatedCourses = _courses.map((course) {
+        return course.copyWith(isFavorite: false);
+      }).toList();
+
+      for (final course in updatedCourses) {
+        await NotesDb.instance.updateCourse(course);
+      }
+
+      if (!mounted) return;
+
       setState(() {
-        for (int i = 0; i < _courses.length; i++) {
-          _courses[i] = _courses[i].copyWith(isFavorite: false);
-        }
+        _courses = updatedCourses;
       });
     }
   }
 
-  void _toggleEnrolled(int index) {
+  Future<void> _toggleEnrolled(int index) async {
+    final updated = _courses[index].copyWith(
+      enrolled: !_courses[index].enrolled,
+    );
+
+    await NotesDb.instance.updateCourse(updated);
+
+    if (!mounted) return;
+
     setState(() {
-      _courses[index] = _courses[index].copyWith(
-        enrolled: !_courses[index].enrolled,
-      );
+      _courses[index] = updated;
     });
   }
 
@@ -75,6 +146,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
     if (!mounted || confirmed != true) return;
 
+    await NotesDb.instance.deleteCourse(course.code);
+    await ReminderService.cancel(course.code.hashCode);
+
+    if (!mounted) return;
+
     setState(() {
       _courses.remove(course);
     });
@@ -88,6 +164,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
 
     if (!mounted || course == null) return;
+
+    await NotesDb.instance.insertCourse(course);
+
+    if (!mounted) return;
 
     setState(() {
       _courses.add(course);
@@ -105,10 +185,19 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (!mounted) return;
 
     if (result == true) {
+      await NotesDb.instance.deleteCourse(course.code);
+      await ReminderService.cancel(course.code.hashCode);
+
+      if (!mounted) return;
+
       setState(() {
         _courses.remove(course);
       });
     } else if (result is Course) {
+      await NotesDb.instance.updateCourse(result, oldCode: course.code);
+
+      if (!mounted) return;
+
       setState(() {
         final index = _courses.indexOf(course);
 
@@ -134,7 +223,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       'Sunday': DateTime.sunday,
     };
 
-    final parts = time.split('–').first.trim().split(':');
+    final parts = time.split(RegExp(r'[-–—]')).first.trim().split(':');
     final now = DateTime.now();
 
     final targetDay = dayMap[day]!;
@@ -165,6 +254,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
     int totalCh = 0;
     for (final c in _courses) {
       totalCh = totalCh + c.creditHours;
@@ -398,19 +491,51 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               false; // dialog closed by tapping outside -> treat as "Keep"
                         },
 
-                        onDismissed: (_) {
-                          final removed = _courses.removeAt(
-                            index,
-                          ); // remember WHAT you removed
-                          setState(() {});
-                          ScaffoldMessenger.of(context).showSnackBar(
+                        onDismissed: (_) async {
+                          final originalIndex = _courses.indexOf(course);
+                          final removed = course;
+
+                          setState(() {
+                            _courses.remove(course);
+                          });
+
+                          await NotesDb.instance.deleteCourse(removed.code);
+                          await ReminderService.cancel(removed.code.hashCode);
+
+                          if (!mounted) return;
+
+                          ScaffoldMessenger.of(this.context).showSnackBar(
                             SnackBar(
                               content: Text('${removed.code} removed'),
                               action: SnackBarAction(
                                 label: 'UNDO',
-                                onPressed: () => setState(
-                                  () => _courses.insert(index, removed),
-                                ),
+                                onPressed: () async {
+                                  await NotesDb.instance.insertCourse(removed);
+
+                                  if (!mounted) return;
+
+                                  setState(() {
+                                    final insertIndex = originalIndex
+                                        .clamp(0, _courses.length)
+                                        .toInt();
+
+                                    _courses.insert(insertIndex, removed);
+                                  });
+
+                                  if (removed.reminderOn) {
+                                    final when = _nextOccurrence(
+                                      removed.day,
+                                      removed.time,
+                                    ).subtract(const Duration(minutes: 15));
+
+                                    await ReminderService.schedule(
+                                      removed.code.hashCode,
+                                      removed.code,
+                                      '${removed.name} starts in 15 minutes',
+                                      when,
+                                    );
+                                  }
+                                },
                               ),
                             ),
                           );
@@ -443,17 +568,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             ],
                           ),
 
-                          // trailing: IconButton(
-                          //   tooltip: 'Favourite',
-                          //   icon: Icon(
-                          //     course.isFavorite
-                          //         ? Icons.star
-                          //         : Icons.star_border,
-                          //     color: course.isFavorite ? Colors.amber : null,
-                          //   ),
-                          //   onPressed: () =>
-                          //       _toggleFavorite(_courses.indexOf(course)),
-                          // ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -471,15 +585,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     _toggleFavorite(_courses.indexOf(course)),
                               ),
 
-                              // IconButton(
-                              //   tooltip: 'Class reminder',
-                              //   icon: Icon(
-                              //     course.reminderOn
-                              //         ? Icons.notifications_active
-                              //         : Icons.notifications_none,
-                              //   ),
-                              //   onPressed: () {},
-                              // ),
                               IconButton(
                                 tooltip: 'Class reminder',
                                 icon: Icon(
@@ -488,6 +593,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                       : Icons.notifications_none,
                                 ),
                                 onPressed: () async {
+                                  if (!course.reminderOn) {
+                                    final startTime = course.time
+                                        .split(RegExp(r'[-–—]'))
+                                        .first
+                                        .trim();
+
+                                    if (!RegExp(r'^([01]?\d|2[0-3]):[0-5]\d$')
+                                        .hasMatch(startTime)) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Please set a valid class time before enabling a reminder.',
+                                              ),
+                                            ),
+                                          );
+                                      return;
+                                    }
+                                  }
                                   // Assignment 8 — Permission-denied UX
                                   if (!course.reminderOn &&
                                       !await ReminderService.hasPermission()) {
@@ -503,7 +627,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     );
                                     return;
                                   }
-                                  
+
                                   if (course.reminderOn) {
                                     await ReminderService.cancel(
                                       course.code.hashCode,
@@ -526,16 +650,23 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
                                   if (!mounted) return;
 
-                                  setState(() {
-                                    final index = _courses.indexOf(course);
+                                  final index = _courses.indexOf(course);
 
-                                    if (index != -1) {
-                                      _courses[index] = _courses[index]
-                                          .copyWith(
-                                            reminderOn: !course.reminderOn,
-                                          );
-                                    }
-                                  });
+                                  if (index != -1) {
+                                    final updated = _courses[index].copyWith(
+                                      reminderOn: !course.reminderOn,
+                                    );
+
+                                    await NotesDb.instance.updateCourse(
+                                      updated,
+                                    );
+
+                                    if (!mounted) return;
+
+                                    setState(() {
+                                      _courses[index] = updated;
+                                    });
+                                  }
                                 },
                               ),
                             ],
@@ -555,17 +686,28 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     leading: const Icon(Icons.star),
                                     title: const Text('Toggle favourite'),
                                     onTap: () {
-                                      _toggleFavorite(index);
-                                      Navigator.pop(context); // close the menu
+                                      _toggleFavorite(_courses.indexOf(course));
+                                      Navigator.pop(context);
                                     },
                                   ),
                                   ListTile(
                                     leading: const Icon(Icons.delete),
                                     title: const Text('Remove'),
-                                    onTap: () {
-                                      _courses.removeAt(index);
-                                      setState(() {});
-                                      Navigator.pop(context); // close the menu
+                                    onTap: () async {
+                                      Navigator.pop(context);
+
+                                      await NotesDb.instance.deleteCourse(
+                                        course.code,
+                                      );
+                                      await ReminderService.cancel(
+                                        course.code.hashCode,
+                                      );
+
+                                      if (!mounted) return;
+
+                                      setState(() {
+                                        _courses.remove(course);
+                                      });
                                     },
                                   ),
                                 ],

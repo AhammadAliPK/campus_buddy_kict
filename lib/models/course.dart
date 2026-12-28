@@ -27,19 +27,33 @@ class Course {
     this.reminderOn = false,
   });
 
-  // // ← NEW method: make a copy with one difference
-  // Course copyWith({bool? isFavorite, bool? enrolled}) => Course(
-  //   code,
-  //   name,
-  //   creditHours,
-  //   day,
-  //   icon,
-  //   time,
-  //   venue,
-  //   instructor: instructor,
-  //   isFavorite: isFavorite ?? this.isFavorite,
-  //   enrolled: enrolled ?? this.enrolled,
-  // );
+  Map<String, dynamic> toRow() => {
+    'code': code,
+    'name': name,
+    'credit_hours': creditHours,
+    'day': day,
+    'icon': icon.codePoint,
+    'time': time,
+    'venue': venue,
+    'instructor': instructor,
+    'is_favorite': isFavorite ? 1 : 0,
+    'enrolled': enrolled ? 1 : 0,
+    'reminder_on': reminderOn ? 1 : 0,
+  };
+
+  factory Course.fromRow(Map<String, dynamic> row) => Course(
+    row['code'] as String,
+    row['name'] as String,
+    row['credit_hours'] as int,
+    row['day'] as String,
+    IconData(row['icon'] as int, fontFamily: 'MaterialIcons'),
+    row['time'] as String,
+    row['venue'] as String,
+    instructor: row['instructor'] as String?,
+    isFavorite: row['is_favorite'] == 1,
+    enrolled: row['enrolled'] == 1,
+    reminderOn: row['reminder_on'] == 1,
+  );
 
   Course copyWith({
     String? code,

@@ -57,7 +57,12 @@ class _NotesScreenState extends State<NotesScreen> {
                 decoration: const InputDecoration(hintText: 'Search notes...'),
                 onChanged: _search,
               )
-            : const Text('My notes'),
+            : GestureDetector(
+                onLongPress: () {
+                  Navigator.pushNamed(context, '/debug');
+                },
+                child: const Text('My notes'),
+              ),
         actions: [
           IconButton(
             icon: Icon(_searching ? Icons.close : Icons.search),

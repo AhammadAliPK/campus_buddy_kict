@@ -1,0 +1,24 @@
+(a) The new CREATE TABLE for fresh installs
+
+CREATE TABLE notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    pinned INTEGER NOT NULL DEFAULT 0
+);
+
+(b) An onUpgrade for version 2 without losing notes
+
+version: 2,
+onUpgrade: (db, oldVersion, newVersion) async {
+  if (oldVersion < 2) {
+    await db.execute(
+      'ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0'
+    );
+  }
+},
+
+(c) Why deleting users' data during an upgrade is unacceptable
+
+Deleting users' data during an application upgrade is unacceptable because it causes permanent data loss and reduces users' trust in the application.
