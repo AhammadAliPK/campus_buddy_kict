@@ -18,9 +18,12 @@ class AboutScreen extends StatelessWidget {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text('Developer: Ahmad Irfan Mustaqim bin Zakaria'),
+            const Text('Developer: Your Name'), // Replace with your name
             const SizedBox(height: 8),
-            const Text('Version: 1.0.0 - Week 6'),
+            GestureDetector(
+              onLongPress: () => Navigator.pushNamed(context, '/debug-db'),
+              child: const Text('Version: 1.0.0 - Week 11'),
+            ),
             const SizedBox(height: 24),
             TextButton(
               onPressed: () => Navigator.pop(context),

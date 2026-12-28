@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
 import 'package:campus_buddy_kict/screens/notes_screen.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class ShellScreen extends StatefulWidget {
@@ -17,7 +18,13 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   void initState() {
     super.initState();
-    ReminderService.init();
+    _initServices();
+  }
+
+  Future<void> _initServices() async {
+    await ReminderService.init();
+    final courses = await NotesDb.instance.listCourses();
+    await ReminderService.restoreCourseReminders(courses);
   }
 
   @override
@@ -52,8 +59,8 @@ class _ShellScreenState extends State<ShellScreen> {
             label: 'Profile',
           ),
           NavigationDestination(
-            icon: Icon(Icons.note_outlined),
-            selectedIcon: Icon(Icons.note),
+            icon: Icon(Icons.sticky_note_2_outlined),
+            selectedIcon: Icon(Icons.sticky_note_2),
             label: 'Notes',
           ),
         ],

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -40,6 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _loadProfileFromDb();
 
     _video = VideoPlayerController.networkUrl(
       Uri.parse(
@@ -50,6 +52,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       setState(() => _videoReady = true);
       _video.play();
+    });
+  }
+
+  Future<void> _loadProfileFromDb() async {
+    final saved = await NotesDb.instance.loadProfile();
+    if (saved == null || !mounted) return;
+    setState(() {
+      _nickname = saved['nickname']!;
+      _bio = saved['bio']!;
+      _matric = saved['matric']!;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
     });
   }
 
@@ -68,20 +83,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _pickedPhoto = File(photo.path));
   }
 
-  void _toggleEdit() {
-    setState(() {
-      if (_editing) {
-        final trimmedName = _nicknameCtrl.text.trim();
-        _nickname = trimmedName.isEmpty ? _defaultNickname : trimmedName;
+  Future<void> _toggleEdit() async {
+    if (_editing) {
+      final trimmedName = _nicknameCtrl.text.trim();
+      final nextNickname =
+          trimmedName.isEmpty ? _defaultNickname : trimmedName;
+      final nextBio = _bioCtrl.text.trim();
+      final nextMatric = _matricCtrl.text.trim();
+
+      await NotesDb.instance.saveProfile(
+        nickname: nextNickname,
+        bio: nextBio,
+        matric: nextMatric,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _nickname = nextNickname;
+        _bio = nextBio;
+        _matric = nextMatric;
         _nicknameCtrl.text = _nickname;
-        _bio = _bioCtrl.text.trim();
-        _matric = _matricCtrl.text.trim();
-      }
-      _editing = !_editing;
-    });
+        _editing = false;
+      });
+    } else {
+      setState(() => _editing = true);
+    }
   }
 
-  void _reset() {
+  Future<void> _reset() async {
+    await NotesDb.instance.saveProfile(
+      nickname: _defaultNickname,
+      bio: _defaultBio,
+      matric: _defaultMatric,
+    );
+    if (!mounted) return;
     setState(() {
       _nickname = _defaultNickname;
       _bio = _defaultBio;

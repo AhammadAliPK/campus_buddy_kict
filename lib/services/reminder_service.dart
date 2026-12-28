@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+import 'package:campus_buddy_kict/models/course.dart';
 
 class ReminderService {
   static final _plugin = FlutterLocalNotificationsPlugin();
@@ -137,4 +138,49 @@ class ReminderService {
   }
 
   static Future<void> cancel(int id) => _plugin.cancel(id: id);
+
+  static const _dayOrder = {
+    'Monday': DateTime.monday,
+    'Tuesday': DateTime.tuesday,
+    'Wednesday': DateTime.wednesday,
+    'Thursday': DateTime.thursday,
+    'Friday': DateTime.friday,
+    'Saturday': DateTime.saturday,
+    'Sunday': DateTime.sunday,
+  };
+
+  /// Weekday-correct next class occurrence (supports '14:00' or '08:30-10:00').
+  static DateTime nextClassOccurrence(String day, String time) {
+    final startTime = time.split('-')[0].trim();
+    final parts = startTime.split(':');
+    final hour = int.parse(parts[0]);
+    final minute = int.parse(parts[1]);
+
+    final now = DateTime.now();
+    final targetWeekday = _dayOrder[day] ?? now.weekday;
+    final daysAhead = (targetWeekday - now.weekday + 7) % 7;
+
+    var when = DateTime(now.year, now.month, now.day, hour, minute)
+        .add(Duration(days: daysAhead));
+    if (!when.isAfter(now)) {
+      when = when.add(const Duration(days: 7));
+    }
+    return when;
+  }
+
+  /// Re-schedules all courses that have reminderOn == true (called on app start).
+  static Future<void> restoreCourseReminders(List<Course> courses) async {
+    await init();
+    for (final c in courses) {
+      if (!c.reminderOn || c.time.trim().isEmpty) continue;
+      final when = nextClassOccurrence(c.day, c.time)
+          .subtract(const Duration(minutes: 15));
+      await schedule(
+        c.code.hashCode,
+        c.code,
+        '${c.name} starts in 15 minutes',
+        when,
+      );
+    }
+  }
 }
