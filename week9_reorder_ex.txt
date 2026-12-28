@@ -1,3 +1,23 @@
 Week 9 - In-class Exercise: Reorderable Timetable
 
-Although both features use the long-press gesture, no conflict was observed during testing because dragging the reorder handle reorders the course, while long-pressing the course name opens the bottom sheet.
+Although both features use the long-press gesture, 
+no conflict was observed during testing because 
+dragging the reorder handle reorders the course, 
+while long-pressing the course name 
+opens the bottom sheet.
+
+
+Assignment 7: User Testing
+
+Task:
+Remove the least favourite course 
+and refresh the prayer times.
+
+Observations:
+The tester successfully completed both tasks.
+No noticeable hesitation was observed.
+
+Conclusion:
+Both tasks were completed successfully.
+
+
