@@ -26,10 +26,10 @@ onUpgrade: (db, oldVersion, newVersion) async {
 },
 ```
 
-Old notes stay where they are and get `pinned = 0`. The DEFAULT is required, because SQLite will not add a NOT NULL column to existing rows without one.
+The old notes stay and just get `pinned = 0`. The DEFAULT has to be there, because SQLite won't add a NOT NULL column to rows that already exist without a value to put in it.
 
 **(c) Why not just delete the old data?**
 
-The notes exist only on that phone, so dropping the table during an update would destroy work the user has no other copy of.
+The notes are only saved on that phone, so if an update deletes them the user loses their work and can't get it back.
 
-*Note: my app is already on version 2, because I used it to add the profile and courses tables (see `lib/services/notes_db.dart`). In the real code this change would be version 3, with `if (oldVersion < 3)`.*
+*Note: my app is already on version 2, because I used that for the profile and courses tables (see `lib/services/notes_db.dart`). If I really added `pinned`, it would be version 3 with `if (oldVersion < 3)`.*
