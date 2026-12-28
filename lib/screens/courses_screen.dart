@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/data/courses.dart';
+import 'package:campus_buddy_kict/data/courses.dart' hide Course;
 import 'package:campus_buddy_kict/models/course.dart';
-import 'package:campus_buddy_kict/add_course_dialog.dart';
-import 'package:campus_buddy_kict/screens/course_detail_screen.dart'; // NEW import for detail screen
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -12,152 +10,150 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
-  bool _isGrid = false;
   late List<Course> _courses;
+  final Set<String> _favoriteCodes = <String>{};
 
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses); 
+    _courses = List<Course>.from(sampleCourses);
   }
 
-  void toggleFavorite(int index) {
+  void _toggleFavorite(String code) {
     setState(() {
-      _courses[index] = _courses[index].copyWith(isFavorite: !_courses[index].isFavorite);
+      if (_favoriteCodes.contains(code)) {
+        _favoriteCodes.remove(code);
+      } else {
+        _favoriteCodes.add(code);
+      }
     });
   }
 
-  void toggleEnrolled(int index) {
-    setState(() {
-      _courses[index] = _courses[index].copyWith(
-        enrolled: !_courses[index].enrolled,
-      );
-    });
-  }
+  void _openMenu(BuildContext context, int index) {
+    final course = _courses[index];
+    final isFav = _favoriteCodes.contains(course.code);
 
-  Future<void> addCourse() async {
-    final course = await showDialog<Course>(
+    showModalBottomSheet<void>(
       context: context,
-      builder: (context) => const AddCourseDialog(),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(isFav ? Icons.star : Icons.star_border),
+              title: const Text('Toggle favourite'),
+              onTap: () {
+                _toggleFavorite(course.code);
+                Navigator.pop(sheetContext);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete),
+              title: const Text('Remove'),
+              onTap: () {
+                final removed = _courses.removeAt(index);
+                _favoriteCodes.remove(removed.code);
+                setState(() {});
+                Navigator.pop(sheetContext);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('${removed.code} removed'),
+                    action: SnackBarAction(
+                      label: 'UNDO',
+                      onPressed: () =>
+                          setState(() => _courses.insert(index, removed)),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     );
-    if (course == null) return; 
-    setState(() => _courses.add(course));
   }
 
   @override
   Widget build(BuildContext context) {
-    int totalCh = 0;
-    for (final c in _courses) { 
-      totalCh = totalCh + c.creditHours;
-    }
-
-    final enrolledCh = _courses
+    final int enrolledCredits = _courses
         .where((c) => c.enrolled)
         .fold<int>(0, (sum, c) => sum + c.creditHours);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Courses'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: addCourse, 
-          ),
-          IconButton(
-            icon: _isGrid ? const Icon(Icons.grid_on) : const Icon(Icons.list),
-            tooltip: 'Grid view',
-            onPressed: () => setState(() => _isGrid = !_isGrid),
-          ),
-        ],
+        title: Text('Courses ($enrolledCredits cr)'),
       ),
-      body: Column(
-        children: [
-          Card(
-            margin: const EdgeInsets.all(12),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text('${_courses.length} courses, $totalCh credit hours\n'
-                  'Enrolled: $enrolledCh CH'), 
+      body: ListView.builder(
+        padding: const EdgeInsets.all(12),
+        itemCount: _courses.length,
+        itemBuilder: (context, index) {
+          final course = _courses[index];
+          final isFav = _favoriteCodes.contains(course.code);
+
+          return Dismissible(
+            key: ValueKey(course.code),
+            // Dismissible is used on the list view only, not the grid view.
+            direction: DismissDirection.endToStart,
+            background: Container(
+              color: Colors.red.shade400,
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(right: 24),
+              child: const Icon(Icons.delete, color: Colors.white),
             ),
-          ),
-          Expanded(
-            child: _isGrid
-                ? GridView.builder(
-                    padding: const EdgeInsets.all(8),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
+            confirmDismiss: (_) async {
+              if (!course.enrolled) return true;
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Remove enrolled course?'),
+                  content: Text('${course.code} is enrolled — remove anyway?'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Keep'),
                     ),
-                    itemCount: _courses.length,
-                    itemBuilder: (context, index) {
-                      final course = _courses[index]; 
-                      return Card(
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(course.icon, size: 40),
-                              const SizedBox(height: 8),
-                              Text(course.code,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold)),
-                              Text(course.name,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: _courses.length,
-                    itemBuilder: (context, index) {
-                      final course = _courses[index]; 
-                      return ListTile(
-                        tileColor: index.isOdd
-                            ? Colors.black.withValues(alpha: 0.03)
-                            : null,
-                        leading: CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                          child: Icon(
-                            course.enrolled ? Icons.check_circle : course.icon,
-                            color: course.enrolled 
-                                ? Colors.green 
-                                : Theme.of(context).colorScheme.onPrimaryContainer,
-                          ),
-                        ),
-                        title: Text(course.code),
-                        subtitle: Text('${course.name}\n${course.day}'),
-                        trailing: IconButton(
-                          icon: Icon(
-                            course.isFavorite
-                                ? Icons.star
-                                : Icons.star_border,
-                            color: course.isFavorite ? Colors.amber : null,
-                          ),
-                          onPressed: () => toggleFavorite(index),
-                        ),
-                        // Opens the detail screen and handles removal if answered true
-                        onTap: () async {
-                          final removed = await Navigator.push<bool>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => CourseDetailScreen(course: _courses[index]),
-                            ),
-                          );
-                          if (removed == true) {
-                            setState(() => _courses.removeAt(index));
-                          }
-                        }, 
-                      );
-                    },
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      child: const Text('Remove'),
+                    ),
+                  ],
+                ),
+              );
+              return confirmed ?? false;
+            },
+            onDismissed: (_) {
+              final removed = _courses.removeAt(index);
+              setState(() {});
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('${removed.code} removed'),
+                  action: SnackBarAction(
+                    label: 'UNDO',
+                    onPressed: () =>
+                        setState(() => _courses.insert(index, removed)),
                   ),
-          ),
-        ],
+                ),
+              );
+            },
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor:
+                    course.enrolled ? Colors.green.shade100 : null,
+                child: Icon(
+                  course.enrolled ? Icons.check : course.icon,
+                  color: course.enrolled ? Colors.green.shade800 : null,
+                ),
+              ),
+              title: Text(course.name), // change to match lib/models/course.dart
+              subtitle: Text('${course.code} · ${course.day}'),
+              trailing: IconButton(
+                icon: Icon(isFav ? Icons.star : Icons.star_border),
+                onPressed: () => _toggleFavorite(course.code),
+              ),
+              onLongPress: () => _openMenu(context, index),
+            ),
+          );
+        },
       ),
     );
   }

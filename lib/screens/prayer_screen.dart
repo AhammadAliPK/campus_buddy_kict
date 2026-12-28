@@ -19,9 +19,18 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchKlTimes();
   }
 
-  void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
-      });
+  void _reload() {
+    setState(() {
+      _future = _service.fetchKlTimes();
+    });
+  }
+
+  Future<void> _onRefresh() async {
+    _reload();
+    try {
+      await _future;
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,35 +86,32 @@ class _PrayerScreenState extends State<PrayerScreen> {
             ('Isha', times.isha, Icons.dark_mode),
           ];
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  '${times.gregorianDate} · Malaysia method',
-                  style: Theme.of(context).textTheme.titleMedium,
+          return RefreshIndicator(
+            onRefresh: _onRefresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${times.gregorianDate} · Malaysia method',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final (name, time, icon) in rows)
-                      ListTile(
-                        leading: Icon(icon),
-                        title: Text(name),
-                        trailing: Text(
-                          time,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+                for (final (name, time, icon) in rows)
+                  ListTile(
+                    leading: Icon(icon),
+                    title: Text(name),
+                    trailing: Text(
+                      time,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),
