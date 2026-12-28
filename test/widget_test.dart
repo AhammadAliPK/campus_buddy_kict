@@ -7,6 +7,9 @@ void main() {
   ) async {
     await tester.pumpWidget(const CampusBuddyKictApp());
 
+    await tester.tap(find.text('Courses'));
+    await tester.pumpAndSettle();
+
     expect(find.text('My Courses'), findsOneWidget);
   });
 }
