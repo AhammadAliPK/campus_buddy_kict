@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favourites_screen.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
@@ -28,28 +29,79 @@ class _CoursesScreenState extends State<CoursesScreen> {
     'Friday',
   ];
 
-  late List<Course> _courses;
+  List<Course> _courses = [];
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses);
+    _loadCourses();
   }
 
-  void _toggleFavorite(int index) {
+  Future<void> _loadCourses() async {
+    List<Course> courses;
+    try {
+      courses = await NotesDb.instance.loadOrSeedCourses(sampleCourses);
+    } catch (e) {
+      debugPrint('CoursesScreen: database unavailable — $e');
+      courses = List.of(sampleCourses);
+    }
+
+    if (!mounted) return;
     setState(() {
-      _courses[index] = _courses[index].copyWith(
-        isFavorite: !_courses[index].isFavorite,
-      );
+      _courses = courses;
+      _loading = false;
     });
+    await _restoreReminders(courses);
   }
 
-  void _toggleEnrolled(int index) {
-    setState(() {
-      _courses[index] = _courses[index].copyWith(
-        enrolled: !_courses[index].enrolled,
+  Future<void> _persist(Future<void> Function() operation) async {
+    try {
+      await operation();
+    } catch (e) {
+      debugPrint('CoursesScreen: database write failed — $e');
+    }
+  }
+
+  Future<void> _cancelCourseReminder(Course course) async {
+    if (!course.reminderOn) return;
+    try {
+      await ReminderService.cancel(course.code.hashCode);
+    } catch (e) {
+      debugPrint('CoursesScreen: cancel failed for ${course.code} — $e');
+    }
+  }
+
+  Future<void> _rescheduleReminder(String oldCode, Course course) async {
+    try {
+      await ReminderService.cancel(oldCode.hashCode);
+      final next = _nextOccurrence(course.day, course.time);
+      if (next == null) return;
+      await ReminderService.schedule(
+        course.code.hashCode,
+        course.code,
+        '${course.name} starts in 15 minutes',
+        next.subtract(const Duration(minutes: 15)),
       );
-    });
+    } catch (e) {
+      debugPrint('CoursesScreen: reminder reschedule failed — $e');
+    }
+  }
+
+  Future<void> _toggleFavorite(int index) async {
+    final updated = _courses[index].copyWith(
+      isFavorite: !_courses[index].isFavorite,
+    );
+    setState(() => _courses[index] = updated);
+    await _persist(() => NotesDb.instance.updateCourse(updated));
+  }
+
+  Future<void> _toggleEnrolled(int index) async {
+    final updated = _courses[index].copyWith(
+      enrolled: !_courses[index].enrolled,
+    );
+    setState(() => _courses[index] = updated);
+    await _persist(() => NotesDb.instance.updateCourse(updated));
   }
 
   Future<void> _addCourse() async {
@@ -64,6 +116,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() {
       _courses.add(course);
     });
+    await _persist(() => NotesDb.instance.insertCourse(course));
   }
 
   Future<void> _openCourseDetail(Course course) async {
@@ -79,15 +132,24 @@ class _CoursesScreenState extends State<CoursesScreen> {
       setState(() {
         _courses.remove(course);
       });
+      await _cancelCourseReminder(course);
+      await _persist(() => NotesDb.instance.deleteCourse(course.code));
     } else if (result is Course) {
       // Update the edited course
-      setState(() {
-        final index = _courses.indexOf(course);
+      final index = _courses.indexOf(course);
 
-        if (index != -1) {
+      if (index != -1) {
+        setState(() {
           _courses[index] = result;
+        });
+        await _persist(
+          () =>
+              NotesDb.instance.updateCourse(result, previousCode: course.code),
+        );
+        if (result.reminderOn) {
+          await _rescheduleReminder(course.code, result);
         }
-      });
+      }
     }
   }
 
@@ -120,6 +182,27 @@ class _CoursesScreenState extends State<CoursesScreen> {
       when = when.add(const Duration(days: 7));
     }
     return when;
+  }
+
+  Future<void> _restoreReminders(List<Course> courses) async {
+    for (final course in courses.where((c) => c.reminderOn)) {
+      try {
+        final id = course.code.hashCode;
+        if (await ReminderService.isScheduled(id)) continue;
+        final next = _nextOccurrence(course.day, course.time);
+        if (next == null) continue;
+        await ReminderService.schedule(
+          id,
+          course.code,
+          '${course.name} starts in 15 minutes',
+          next.subtract(const Duration(minutes: 15)),
+        );
+      } catch (e) {
+        debugPrint(
+          'CoursesScreen: failed to restore reminder for ${course.code} — $e',
+        );
+      }
+    }
   }
 
   Future<void> _toggleReminder(int actualIndex) async {
@@ -162,11 +245,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }
 
     if (!mounted) return;
+    final updated = course.copyWith(reminderOn: !course.reminderOn);
     setState(() {
-      _courses[actualIndex] = _courses[actualIndex].copyWith(
-        reminderOn: !course.reminderOn,
-      );
+      _courses[actualIndex] = updated;
     });
+    await _persist(() => NotesDb.instance.updateCourse(updated));
   }
 
   void _showCourseMenu(int index) {
@@ -208,6 +291,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   _courses.removeAt(index);
                 });
                 Navigator.pop(sheetContext);
+                _cancelCourseReminder(course);
+                _persist(() => NotesDb.instance.deleteCourse(course.code));
               },
             ),
           ],
@@ -230,6 +315,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
         _favoritesOnly = false;
       });
+      await _persist(() => NotesDb.instance.clearAllFavourites());
+      if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('All favourites have been cleared.')),
@@ -239,6 +326,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('My Courses')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
     int totalCh = 0;
 
     for (final c in _courses) {
@@ -463,14 +557,27 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         onDismissed: (_) {
                           final removed = _courses.removeAt(actualIndex);
                           setState(() {});
+                          _cancelCourseReminder(removed);
+                          _persist(
+                            () => NotesDb.instance.deleteCourse(removed.code),
+                          );
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('${removed.code} removed'),
                               action: SnackBarAction(
                                 label: 'UNDO',
-                                onPressed: () => setState(
-                                  () => _courses.insert(actualIndex, removed),
-                                ),
+                                onPressed: () {
+                                  setState(
+                                    () => _courses.insert(actualIndex, removed),
+                                  );
+                                  _persist(
+                                    () =>
+                                        NotesDb.instance.insertCourse(removed),
+                                  );
+                                  if (removed.reminderOn) {
+                                    _rescheduleReminder(removed.code, removed);
+                                  }
+                                },
                               ),
                             ),
                           );

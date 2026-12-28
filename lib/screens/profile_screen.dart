@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -28,6 +29,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _loadProfile();
 
     _video = VideoPlayerController.networkUrl(
       Uri.parse(
@@ -35,6 +37,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     _initVideo();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final data = await NotesDb.instance.getProfile();
+      if (!mounted || data == null || _editing) return;
+      setState(() {
+        _nickname = data['nickname']!;
+        _bio = data['bio']!;
+        _matric = data['matric']!;
+        _nicknameCtrl.text = _nickname;
+        _bioCtrl.text = _bio;
+        _matricCtrl.text = _matric;
+      });
+    } catch (e) {
+      debugPrint('ProfileScreen: load failed — $e');
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    try {
+      await NotesDb.instance.saveProfile(
+        nickname: _nickname,
+        bio: _bio,
+        matric: _matric,
+      );
+    } catch (e) {
+      debugPrint('ProfileScreen: save failed — $e');
+    }
   }
 
   Future<void> _initVideo() async {
@@ -57,23 +88,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
-  void _toggleEdit() {
+  Future<void> _toggleEdit() async {
+    if (!_editing) {
+      setState(() => _editing = true);
+      return;
+    }
+
+    // empty or spaces-only nickname -> put 'Guest Student' back
+    if (_nicknameCtrl.text.trim().isEmpty) {
+      _nicknameCtrl.text = 'Guest Student';
+    }
     setState(() {
-      if (_editing) {
-        // empty or spaces-only nickname -> put 'Guest Student' back
-        if (_nicknameCtrl.text.trim().isEmpty) {
-          _nicknameCtrl.text = 'Guest Student';
-        }
-        // leaving edit mode: copy controller values into state
-        _nickname = _nicknameCtrl.text.trim();
-        _bio = _bioCtrl.text.trim();
-        _matric = _matricCtrl.text.trim();
-      }
-      _editing = !_editing;
+      // leaving edit mode: copy controller values into state
+      _nickname = _nicknameCtrl.text.trim();
+      _bio = _bioCtrl.text.trim();
+      _matric = _matricCtrl.text.trim();
+      _editing = false;
     });
+    await _saveProfile();
   }
 
-  void _reset() {
+  Future<void> _reset() async {
     setState(() {
       _nickname = 'Guest Student';
       _bio = 'Kuliyyah of ICT · Year 2 · Loves nasi ayam and clean code.';
@@ -82,6 +117,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _bioCtrl.text = _bio;
       _matricCtrl.text = _matric;
     });
+    await _saveProfile();
   }
 
   @override
