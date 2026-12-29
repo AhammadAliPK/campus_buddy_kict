@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -11,17 +12,39 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final _prefs = SharedPreferencesAsync();
+  String _selectedCity = 'Kuala Lumpur';
   late Future<PrayerTimes> _future;
 
   @override
-  void initState() {
-    super.initState();
-    _future = _service.fetchKlTimes();
+void initState() {
+  super.initState();
+  _future = _loadSavedCityAndTimes();
+}
+
+Future<PrayerTimes> _loadSavedCityAndTimes() async {
+  final savedCity = await _prefs.getString('selected_city');
+
+  if (savedCity != null &&
+      ['Kuala Lumpur', 'Shah Alam', 'Kuantan'].contains(savedCity)) {
+    _selectedCity = savedCity;
   }
 
+  return _service.fetchTimes(_selectedCity);
+}
+
   void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
+        _future = _service.fetchTimes(_selectedCity);
       });
+
+Future<void> _changeCity(String city) async {
+  setState(() {
+    _selectedCity = city;
+    _future = _service.fetchTimes(_selectedCity);
+  });
+
+  await _prefs.setString('selected_city', city);
+}
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +54,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   future: _future,
   builder: (context, snapshot) {
     if (!snapshot.hasData) {
-      return const Text('Prayer times · KL');
+      return Text('Prayer times · $_selectedCity');
     }
 
     final times = snapshot.data!;
@@ -66,7 +89,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Prayer times · KL'),
+            Text('Prayer times · $_selectedCity'),
             Text(
               '$name in ${hours}h ${minutes}m',
               style: const TextStyle(fontSize: 12),
@@ -76,7 +99,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
       }
     }
 
-    return const Text('Prayer times · KL');
+    return Text('Prayer times · $_selectedCity');
   },
 ),
         actions: [
@@ -120,18 +143,23 @@ class _PrayerScreenState extends State<PrayerScreen> {
           final times = snapshot.data!;
 
           final rows = [
+            ('Imsak', times.imsak, Icons.nightlight),
             ('Fajr', times.fajr, Icons.nightlight),
             ('Sunrise', times.sunrise, Icons.wb_sunny),
             ('Dhuhr', times.dhuhr, Icons.wb_sunny),
             ('Asr', times.asr, Icons.wb_cloudy),
             ('Maghrib', times.maghrib, Icons.brightness_3),
+            ('Sunset', times.sunset, Icons.wb_sunny),
             ('Isha', times.isha, Icons.dark_mode),
-          ];
+            ];
 
           final now = DateTime.now();
 String? nextPrayer;
 
 for (final (name, time, _) in rows) {
+  if (name == 'Imsak' || name == 'Sunrise' || name == 'Sunset') {
+    continue;
+  }
   final h = int.parse(time.split(':')[0]);
   final m = int.parse(time.split(':')[1]);
 
@@ -143,6 +171,32 @@ for (final (name, time, _) in rows) {
 
           return Column(
             children: [
+              Padding(
+  padding: const EdgeInsets.all(12),
+  child: DropdownButton<String>(
+    value: _selectedCity,
+    isExpanded: true,
+    items: const [
+      DropdownMenuItem(
+        value: 'Kuala Lumpur',
+        child: Text('Kuala Lumpur'),
+      ),
+      DropdownMenuItem(
+        value: 'Shah Alam',
+        child: Text('Shah Alam'),
+      ),
+      DropdownMenuItem(
+        value: 'Kuantan',
+        child: Text('Kuantan'),
+      ),
+    ],
+    onChanged: (city) {
+  if (city != null) {
+    _changeCity(city);
+  }
+},
+  ),
+),
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(

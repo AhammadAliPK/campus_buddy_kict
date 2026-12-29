@@ -1,6 +1,7 @@
 class PrayerTimes {
   final String fajr, sunrise, dhuhr, asr, maghrib, isha;
   final String gregorianDate;
+  final String imsak, sunset;
 
   const PrayerTimes({
     required this.fajr,
@@ -10,6 +11,8 @@ class PrayerTimes {
     required this.maghrib,
     required this.isha,
     required this.gregorianDate,
+    required this.imsak,
+    required this.sunset,
   });
 
   factory PrayerTimes.fromJson(
@@ -24,6 +27,8 @@ class PrayerTimes {
       asr: t('Asr'),
       maghrib: t('Maghrib'),
       isha: t('Isha'),
+      imsak: t('Imsak'),
+      sunset: t('Sunset'),
       gregorianDate: gregorianDate,
     );
   }
