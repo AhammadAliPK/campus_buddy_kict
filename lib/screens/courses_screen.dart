@@ -115,24 +115,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
         .where((c) => c.enrolled)
         .fold<int>(0, (sum, c) => sum + c.creditHours);
 
-    // Sort courses by day (Week 4 homework)
-    final dayOrder = {
-      'Monday': 1,
-      'Tuesday': 2,
-      'Wednesday': 3,
-      'Thursday': 4,
-      'Friday': 5,
-      'Saturday': 6,
-      'Sunday': 7,
-    };
-
     final shown = _courses
         .where((c) => !_favoritesOnly || c.isFavorite)
         .toList();
-
-    shown.sort((a, b) {
-      return (dayOrder[a.day] ?? 8).compareTo(dayOrder[b.day] ?? 8);
-    });
 
     return Scaffold(
       appBar: AppBar(
@@ -231,9 +216,22 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 : shown.isEmpty
                 ? const Center(child: Text('No classes! Alhamdulillah :)'))
                 // Swipe-to-remove is available in list view only, not grid view.
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: shown.length,
+                : ReorderableListView.builder(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+
+    onReorder: (oldIndex, newIndex) {
+      setState(() {
+        final moved = _courses.removeAt(oldIndex);
+
+        if (newIndex > oldIndex) {
+          newIndex--;
+        }
+
+        _courses.insert(newIndex, moved);
+      });
+    },
+
+    itemCount: shown.length,
                     itemBuilder: (context, index) {
                       final course = shown[index];
 
