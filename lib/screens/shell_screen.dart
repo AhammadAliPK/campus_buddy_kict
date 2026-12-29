@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:campus_buddy_kict/screens/home_screen.dart';
 import 'package:campus_buddy_kict/screens/courses_screen.dart';
 import 'package:campus_buddy_kict/screens/profile_screen.dart';
+import 'package:campus_buddy_kict/screens/notes_screen.dart'; // Week 11
 import 'package:campus_buddy_kict/services/reminder_service.dart'; // Week 10
 
 class ShellScreen extends StatefulWidget {
@@ -36,6 +37,10 @@ class _ShellScreenState extends State<ShellScreen> {
             icon: Icon(CupertinoIcons.person),
             label: 'Profile',
           ),
+          BottomNavigationBarItem(           // Week 11
+            icon: Icon(CupertinoIcons.doc_text),
+            label: 'Notes',
+          ),
         ],
       ),
       tabBuilder: (context, index) {
@@ -45,8 +50,10 @@ class _ShellScreenState extends State<ShellScreen> {
           case 1:
             return const CoursesScreen();
           case 2:
-          default:
             return const ProfileScreen();
+          case 3:                             // Week 11
+          default:
+            return const NotesScreen();
         }
       },
     );

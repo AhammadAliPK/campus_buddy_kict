@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart'; // Week 10
+import 'package:campus_buddy_kict/services/notes_db.dart'; // Week 11
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -13,6 +14,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
+  // Week 11 — profile data (defaults until the database answers)
+  String _nickname = 'Muhammad Syahmi Aiman';
+  String _bio = 'Computer Science (Network & Security)';
+  String _matric = '2311469';
+  bool _editing = false;
+  final _nicknameCtrl = TextEditingController();
+  final _bioCtrl = TextEditingController();
+  final _matricCtrl = TextEditingController();
+
   // Week 10 — a video controller this screen owns
   late final VideoPlayerController _video;
   bool _videoReady = false;
@@ -20,6 +30,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _loadProfile(); // Week 11
+
     _video = VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
     ));
@@ -31,9 +43,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  /// Week 11 — read the saved profile (if any) from SQLite
+  Future<void> _loadProfile() async {
+    final row = await NotesDb.instance.loadProfile();
+    if (row == null || !mounted) return; // nothing saved yet -> keep defaults
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _matric = row['matric'] as String;
+    });
+  }
+
+  /// Week 11 — ✏️ starts editing, ✔️ saves to the screen AND the database
+  Future<void> _toggleEdit() async {
+    if (!_editing) {
+      _nicknameCtrl.text = _nickname; // pre-fill the boxes
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
+      setState(() => _editing = true);
+      return;
+    }
+    final nickname = _nicknameCtrl.text.trim();
+    setState(() {
+      _nickname = nickname.isEmpty ? 'Guest Student' : nickname;
+      _bio = _bioCtrl.text.trim();
+      _matric = _matricCtrl.text.trim();
+      _editing = false;
+    });
+    await NotesDb.instance.saveProfile(
+      nickname: _nickname,
+      bio: _bio,
+      matric: _matric,
+    );
+  }
+
   @override
   void dispose() {
-    _video.dispose(); // Week 10 — release it
+    _nicknameCtrl.dispose();
+    _bioCtrl.dispose();
+    _matricCtrl.dispose();
+    _video.dispose(); // Week 10
     super.dispose();
   }
 
@@ -52,6 +101,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         centerTitle: true,
         backgroundColor: Colors.white,
         elevation: 0.5,
+        actions: [
+          // Week 11 — edit / save
+          IconButton(
+            icon: Icon(_editing ? Icons.check : Icons.edit,
+                color: Colors.black),
+            tooltip: _editing ? 'Save' : 'Edit profile',
+            onPressed: _toggleEdit,
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -89,23 +147,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Muhammad Syahmi Aiman',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
+                  if (_editing) ...[
+                    // ---- edit mode: three boxes ----
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: _nicknameCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Name / nickname',
+                              border: OutlineInputBorder(),
+                              prefixIcon: Icon(Icons.person),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _bioCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Programme / bio',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _matricCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Student ID (matric)',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Computer Science (Network & Security)',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey,
-                      fontWeight: FontWeight.w500,
+                  ] else ...[
+                    // ---- view mode ----
+                    Text(
+                      _nickname,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _bio,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -136,7 +231,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    _buildInfoRow(label: 'Student ID', value: '2311469'),
+                    _buildInfoRow(label: 'Student ID', value: _matric),
                     const Divider(height: 24, thickness: 1),
                     _buildInfoRow(label: 'University', value: 'IIUM'),
                   ],

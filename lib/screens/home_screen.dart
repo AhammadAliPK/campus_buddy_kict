@@ -95,4 +95,4 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
-} 
+}
