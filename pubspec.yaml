@@ -13,9 +13,22 @@ dependencies:
     sdk: flutter
 
   cupertino_icons: ^1.0.8
+
+  # Existing packages
   url_launcher: ^6.3.3
   share_plus: ^13.3.1
   http: ^1.6.0
+
+  # Week 10 - Local Notifications and Reminders
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+
+  # Week 10 - Audio and Video
+  audioplayers: ^6.8.1
+  video_player: ^2.14.1
+
+  # UI package
+  material_ui: any
 
 dev_dependencies:
   flutter_test:
@@ -28,3 +41,4 @@ flutter:
 
   assets:
     - assets/campus_map.jpg
+    - assets/sounds/

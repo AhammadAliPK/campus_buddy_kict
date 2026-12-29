@@ -1,11 +1,17 @@
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:campus_buddy_kict/courses_screen.dart';
 import 'package:campus_buddy_kict/profile_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
-void main() {
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await ReminderService.init();
+
   runApp(const CampusBuddyKictApp());
 }
 

@@ -1,7 +1,9 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -14,6 +16,7 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final PrayerService _service = PrayerService();
+  final AudioPlayer _audioPlayer = AudioPlayer();
 
   late Future<PrayerTimes> _future;
   Timer? _countdownTimer;
@@ -46,15 +49,25 @@ class _PrayerScreenState extends State<PrayerScreen> {
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _audioPlayer.dispose();
     super.dispose();
   }
 
-  // Refresh prayer times from the API.
-  void _reload() {
+  // Refresh prayer times and play a chime after a successful refresh.
+  Future<void> _reload() async {
+    final request = _service.fetchKlTimes();
     setState(() {
-      _future = _service.fetchKlTimes();
+      _future = request;
       _now = DateTime.now();
     });
+
+    try {
+      await request;
+      await _audioPlayer.stop();
+      await _audioPlayer.play(AssetSource('sounds/bell.mp3'));
+    } catch (_) {
+      // FutureBuilder displays the API error. Do not play the chime on failure.
+    }
   }
 
   // Find the next upcoming obligatory prayer.
@@ -243,14 +256,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ];
 
           return RefreshIndicator(
-            onRefresh: () async {
-              _reload();
-              try {
-                await _future;
-              } catch (_) {
-                // FutureBuilder displays the error state; stop the refresh spinner.
-              }
-            },
+            onRefresh: _reload,
             color: _turquoise,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),

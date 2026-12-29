@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 
 const List<Course> sampleCourses = [
@@ -11,7 +12,8 @@ const List<Course> sampleCourses = [
     lecturer: 'Poyilikandiyil Ahammad Ali',
     time: '3:30 PM – 4:50 PM',
     venue: 'ICT LR 13, Level 2D',
-    enrolled: true, // Week 9: enrolled course for confirmation testing.
+    enrolled: true,
+    reminderTime: '15:30',
   ),
   Course(
     'CSCI 4342',
@@ -22,6 +24,7 @@ const List<Course> sampleCourses = [
     lecturer: 'Suriani bt. Sulaiman',
     time: '2:00 PM – 3:20 PM',
     venue: 'ICT TL-D4-04, Level 4D',
+    reminderTime: '14:00',
   ),
   Course(
     'CSCI 4343',
@@ -30,6 +33,7 @@ const List<Course> sampleCourses = [
     'Tue & Thu',
     Icons.analytics,
     lecturer: 'Raini binti Hassan',
+    reminderTime: '11:30',
   ),
   Course(
     'CSCI 4402',
@@ -40,6 +44,7 @@ const List<Course> sampleCourses = [
     lecturer: 'Ahmad Anwar bin Zainuddin',
     time: '11:30 AM – 12:50 PM',
     venue: 'ICT LT 1, Level 4D',
+    reminderTime: '11:30',
   ),
   Course(
     'INFO 4303',
@@ -50,6 +55,7 @@ const List<Course> sampleCourses = [
     lecturer: 'Mohamad Akhtar bin Ahmad Zainudin',
     time: '11:30 AM – 12:50 PM',
     venue: 'ICT TL-E4-02, Level 4E',
+    reminderTime: '11:30',
   ),
   Course(
     'SCSH 3164',
@@ -59,5 +65,6 @@ const List<Course> sampleCourses = [
     Icons.groups,
     lecturer: 'Norzalifa binti Zainal Abidin',
     time: '5:30 PM – 6:30 PM',
+    reminderTime: '17:30',
   ),
 ];

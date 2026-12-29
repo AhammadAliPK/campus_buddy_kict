@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -17,7 +19,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _editing = false;
 
-  // Week 9: avatar ring colours cycle when the avatar is double-tapped.
+  // Week 9: Avatar ring colours.
   int _ringIndex = 0;
   final List<Color> _ringColors = [
     Colors.teal,
@@ -25,17 +27,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Colors.purple,
   ];
 
+  // Week 10: Campus video controller.
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
+  String? _videoError;
+
   @override
   void initState() {
     super.initState();
+
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
+
+    // Initialise the campus video.
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
+
+    _initialiseVideo();
+  }
+
+  Future<void> _initialiseVideo() async {
+    try {
+      await _video.initialize();
+
+      if (!mounted) return;
+
+      setState(() {
+        _videoReady = true;
+      });
+
+      // Start playing after the video is loaded.
+      await _video.setVolume(0);
+      await _video.play();
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _videoError = 'Unable to load video. Please check your internet connection.';
+      });
+    }
   }
 
   @override
   void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
+    _video.dispose();
     super.dispose();
   }
 
@@ -45,11 +85,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (_nicknameCtrl.text.trim().isNotEmpty) {
           _nickname = _nicknameCtrl.text.trim();
         }
+
         _bio = _bioCtrl.text.trim();
       } else {
         _nicknameCtrl.text = _nickname;
         _bioCtrl.text = _bio;
       }
+
       _editing = !_editing;
     });
   }
@@ -84,20 +126,158 @@ class _ProfileScreenState extends State<ProfileScreen> {
               color: const Color(0xFFDDF5F2),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: const Color(0xFF007C80), size: 22),
+            child: Icon(
+              icon,
+              color: const Color(0xFF007C80),
+              size: 22,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.black54,
+                    fontSize: 12,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // Week 10: Campus video section.
+  Widget _buildCampusVideo() {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _sectionTitle('Campus Moments'),
+
+            const Text(
+              'Take a little break and enjoy this campus video.',
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.black54,
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                width: double.infinity,
+                color: const Color(0xFFE5F5F3),
+                child: _videoReady
+                    ? AspectRatio(
+                        aspectRatio: _video.value.aspectRatio,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            VideoPlayer(_video),
+
+                            // Play / pause button.
+                            ValueListenableBuilder<VideoPlayerValue>(
+                              valueListenable: _video,
+                              builder: (context, value, child) {
+                                return IconButton(
+                                  onPressed: () {
+                                    setState(() {
+                                      if (value.isPlaying) {
+                                        _video.pause();
+                                      } else {
+                                        if (value.position >=
+                                            value.duration) {
+                                          _video.seekTo(Duration.zero);
+                                        }
+                                        _video.play();
+                                      }
+                                    });
+                                  },
+                                  icon: Icon(
+                                    value.isPlaying
+                                        ? Icons.pause_circle_filled
+                                        : Icons.play_circle_fill,
+                                    color: Colors.white,
+                                    size: 55,
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.all(35),
+                        child: Column(
+                          children: [
+                            Icon(
+                              _videoError == null
+                                  ? Icons.video_library_rounded
+                                  : Icons.error_outline_rounded,
+                              size: 40,
+                              color: const Color(0xFF007C80),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              _videoError ?? 'Loading campus video...',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF007C80),
+                              ),
+                            ),
+                            if (_videoError == null) ...[
+                              const SizedBox(height: 12),
+                              const CircularProgressIndicator(
+                                color: Color(0xFF009FA3),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+              ),
+            ),
+
+            const SizedBox(height: 10),
+
+            const Row(
+              children: [
+                Icon(
+                  Icons.touch_app_rounded,
+                  size: 16,
+                  color: Color(0xFF007C80),
+                ),
+                SizedBox(width: 6),
+                Text(
+                  'Tap the video to play or pause.',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.black54,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -110,7 +290,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         actions: [
           IconButton(
             tooltip: _editing ? 'Save profile' : 'Edit profile',
-            icon: Icon(_editing ? Icons.check : Icons.edit_outlined),
+            icon: Icon(
+              _editing ? Icons.check : Icons.edit_outlined,
+            ),
             onPressed: _toggleEdit,
           ),
         ],
@@ -120,11 +302,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Profile header.
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF009FA3), Color(0xFF007C80)],
+                  colors: [
+                    Color(0xFF009FA3),
+                    Color(0xFF007C80),
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -132,11 +318,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               child: Column(
                 children: [
-                  // Double-tap the avatar to cycle teal, amber and purple rings.
+                  // Double-tap avatar to change ring colour.
                   GestureDetector(
                     onDoubleTap: () {
                       setState(() {
-                        _ringIndex = (_ringIndex + 1) % _ringColors.length;
+                        _ringIndex =
+                            (_ringIndex + 1) % _ringColors.length;
                       });
                     },
                     child: CircleAvatar(
@@ -158,12 +345,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 8),
+
                   const Text(
                     'Double-tap photo to change ring colour',
-                    style: TextStyle(color: Colors.white70, fontSize: 10),
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 10,
+                    ),
                   ),
+
                   const SizedBox(height: 12),
+
                   if (_editing)
                     TextField(
                       controller: _nicknameCtrl,
@@ -184,21 +378,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+
                   const SizedBox(height: 8),
+
                   const Text(
                     'Computer Science Student',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white, fontSize: 14),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                    ),
                   ),
+
                   const SizedBox(height: 4),
+
                   const Text(
                     'IIUM · KICT',
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                    ),
                   ),
                 ],
               ),
             ),
+
             const SizedBox(height: 24),
+
+            // About Me.
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(18),
@@ -206,6 +413,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _sectionTitle('About Me'),
+
                     if (_editing)
                       TextField(
                         controller: _bioCtrl,
@@ -216,7 +424,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       )
                     else
-                      Text(_bio, style: const TextStyle(height: 1.6, fontSize: 14)),
+                      Text(
+                        _bio,
+                        style: const TextStyle(
+                          height: 1.6,
+                          fontSize: 14,
+                        ),
+                      ),
+
                     if (_editing) ...[
                       const SizedBox(height: 12),
                       SizedBox(
@@ -232,7 +447,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
+
             const SizedBox(height: 20),
+
+            // Student information.
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(18),
@@ -240,19 +458,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _sectionTitle('Student Information'),
-                    _infoTile(icon: Icons.school_outlined, title: 'University', value: 'International Islamic University Malaysia'),
-                    _infoTile(icon: Icons.account_balance_outlined, title: 'Kulliyyah', value: 'Kulliyyah of Information and Communication Technology'),
-                    _infoTile(icon: Icons.computer_outlined, title: 'Programme', value: 'Bachelor of Computer Science (Software Engineering)'),
-                    _infoTile(icon: Icons.auto_stories_outlined, title: 'Current Project', value: 'Final Year Project II'),
+
+                    _infoTile(
+                      icon: Icons.school_outlined,
+                      title: 'University',
+                      value:
+                          'International Islamic University Malaysia',
+                    ),
+
+                    _infoTile(
+                      icon: Icons.account_balance_outlined,
+                      title: 'Kulliyyah',
+                      value:
+                          'Kulliyyah of Information and Communication Technology',
+                    ),
+
+                    _infoTile(
+                      icon: Icons.computer_outlined,
+                      title: 'Programme',
+                      value:
+                          'Bachelor of Computer Science (Software Engineering)',
+                    ),
+
+                    _infoTile(
+                      icon: Icons.auto_stories_outlined,
+                      title: 'Current Project',
+                      value: 'Final Year Project II',
+                    ),
                   ],
                 ),
               ),
             ),
+
             const SizedBox(height: 20),
+
+            // Week 10: Campus video.
+            _buildCampusVideo(),
+
+            const SizedBox(height: 20),
+
             const Center(
               child: Text(
                 'Made for IIUM students 🩵',
-                style: TextStyle(color: Colors.black45, fontSize: 12),
+                style: TextStyle(
+                  color: Colors.black45,
+                  fontSize: 12,
+                ),
               ),
             ),
           ],

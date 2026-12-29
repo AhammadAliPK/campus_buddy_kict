@@ -1,9 +1,10 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 const Color _turquoise = Color(0xFF009FA3);
 const Color _darkTurquoise = Color(0xFF007C80);
@@ -104,6 +105,107 @@ class _CoursesScreenState extends State<CoursesScreen> {
         enrolled: !course.enrolled,
       );
     });
+  }
+
+  // WEEK 10: Find the next class occurrence using its weekday and 24-hour time.
+  DateTime? _nextOccurrence(String dayText, String timeText) {
+    const dayMap = {
+      'MON': DateTime.monday,
+      'TUE': DateTime.tuesday,
+      'WED': DateTime.wednesday,
+      'THU': DateTime.thursday,
+      'FRI': DateTime.friday,
+      'SAT': DateTime.saturday,
+      'SUN': DateTime.sunday,
+    };
+
+    final selectedDays = <int>[];
+    for (final entry in dayMap.entries) {
+      if (RegExp(r'\b' + entry.key + r'\w*\b', caseSensitive: false)
+          .hasMatch(dayText)) {
+        selectedDays.add(entry.value);
+      }
+    }
+
+    final parts = timeText.split(':');
+    if (parts.length != 2 || selectedDays.isEmpty) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      return null;
+    }
+
+    final now = DateTime.now();
+    for (int offset = 0; offset <= 7; offset++) {
+      final date = now.add(Duration(days: offset));
+      if (!selectedDays.contains(date.weekday)) continue;
+      final occurrence = DateTime(date.year, date.month, date.day, hour, minute);
+      if (occurrence.isAfter(now)) return occurrence;
+    }
+    return null;
+  }
+
+  // WEEK 10: Enable or cancel the 15-minute class reminder.
+  Future<void> _toggleReminder(Course course) async {
+    final index = _courses.indexWhere((item) => item.code == course.code);
+    if (index == -1) return;
+
+    final current = _courses[index];
+    final reminderId = current.code.hashCode;
+
+    if (current.reminderOn) {
+      await ReminderService.cancel(reminderId);
+      if (!mounted) return;
+      setState(() => _courses[index] = current.copyWith(reminderOn: false));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Reminder for ${current.code} cancelled.'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: _darkTurquoise,
+        ),
+      );
+      return;
+    }
+
+    if (current.reminderTime.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This course does not have a valid class time.')),
+      );
+      return;
+    }
+
+    final classDate = _nextOccurrence(current.day, current.reminderTime);
+    if (classDate == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to determine the next class time.')),
+      );
+      return;
+    }
+
+    final reminderDate = classDate.subtract(const Duration(minutes: 15));
+    if (!reminderDate.isAfter(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('The next class is less than 15 minutes away. Try the next occurrence.')),
+      );
+      return;
+    }
+
+    await ReminderService.schedule(
+      reminderId,
+      '${current.code} Class Reminder',
+      '${current.name} starts in 15 minutes!',
+      reminderDate,
+    );
+
+    if (!mounted) return;
+    setState(() => _courses[index] = current.copyWith(reminderOn: true));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Reminder enabled for ${current.code}!'),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: _darkTurquoise,
+      ),
+    );
   }
 
   Future<void> _addCourse() async {
@@ -578,6 +680,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
           course: course,
           onTap: () => _openCourse(course),
           onFavoriteTap: () => _toggleFavorite(course),
+          onReminderTap: () => _toggleReminder(course),
           onEnrollmentTap: () => _toggleEnrollment(course),
           onLongPress: () => _showCourseMenu(course),
         ),
@@ -931,6 +1034,7 @@ class _CourseListCard extends StatelessWidget {
   final Course course;
   final VoidCallback onTap;
   final VoidCallback onFavoriteTap;
+  final VoidCallback onReminderTap;
   final VoidCallback onEnrollmentTap;
   final VoidCallback onLongPress;
 
@@ -938,6 +1042,7 @@ class _CourseListCard extends StatelessWidget {
     required this.course,
     required this.onTap,
     required this.onFavoriteTap,
+    required this.onReminderTap,
     required this.onEnrollmentTap,
     required this.onLongPress,
   });
@@ -1001,6 +1106,22 @@ class _CourseListCard extends StatelessWidget {
                         ],
                       ),
                     ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: course.reminderOn
+                      ? 'Turn off class reminder'
+                      : 'Set class reminder',
+                  onPressed: onReminderTap,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  padding: EdgeInsets.zero,
+                  icon: Icon(
+                    course.reminderOn
+                        ? Icons.notifications_active_rounded
+                        : Icons.notifications_none_rounded,
+                    color: course.reminderOn ? Colors.orange.shade700 : _turquoise,
+                    size: 23,
                   ),
                 ),
                 IconButton(

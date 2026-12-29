@@ -1,7 +1,7 @@
 
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:campus_buddy_kict/services/link_opener.dart';
 import 'package:campus_buddy_kict/screens/campus_map_screen.dart';
 import 'package:share_plus/share_plus.dart';
