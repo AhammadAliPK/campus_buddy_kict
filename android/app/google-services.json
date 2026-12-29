@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "151764309600",
+    "project_id": "campus-buddy-kict-231816-acdb4",
+    "storage_bucket": "campus-buddy-kict-231816-acdb4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:151764309600:android:1ae2a29681294913e4d505",
+        "android_client_info": {
+          "package_name": "edu.iium.campus_buddy_kict"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAFCrB1ACpqm9rXCuW3kC-IRSss7PDjd5c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
