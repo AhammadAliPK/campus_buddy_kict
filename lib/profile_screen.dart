@@ -1,6 +1,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -59,14 +60,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _videoReady = true;
       });
 
-      // Start playing after the video is loaded.
       await _video.setVolume(0);
       await _video.play();
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        _videoError = 'Unable to load video. Please check your internet connection.';
+        _videoError =
+            'Unable to load video. Please check your internet connection.';
       });
     }
   }
@@ -77,6 +78,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _bioCtrl.dispose();
     _video.dispose();
     super.dispose();
+  }
+
+  // Week 12: Firebase sign out.
+  Future<void> _signOut() async {
+    final shouldSignOut = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign out?'),
+        content: const Text(
+          'Are you sure you want to sign out of Campus Buddy KICT?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldSignOut != true) return;
+
+    await FirebaseAuth.instance.signOut();
+
+    // AuthGate automatically displays SignInScreen.
   }
 
   void _toggleEdit() {
@@ -194,7 +224,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           children: [
                             VideoPlayer(_video),
 
-                            // Play / pause button.
                             ValueListenableBuilder<VideoPlayerValue>(
                               valueListenable: _video,
                               builder: (context, value, child) {
@@ -284,6 +313,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final currentUser = FirebaseAuth.instance.currentUser;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Profile'),
@@ -295,8 +326,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             onPressed: _toggleEdit,
           ),
+
+          // Week 12: Sign out button.
+          IconButton(
+            tooltip: 'Sign out',
+            icon: const Icon(Icons.logout),
+            onPressed: _signOut,
+          ),
         ],
       ),
+
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -318,7 +357,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               child: Column(
                 children: [
-                  // Double-tap avatar to change ring colour.
                   GestureDetector(
                     onDoubleTap: () {
                       setState(() {
@@ -404,6 +442,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
 
             const SizedBox(height: 24),
+
+            // Week 12: Firebase account information.
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionTitle('Account Information'),
+
+                    _infoTile(
+                      icon: Icons.email_outlined,
+                      title: 'Signed-in Email',
+                      value: currentUser?.email ?? 'No email available',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 20),
 
             // About Me.
             Card(

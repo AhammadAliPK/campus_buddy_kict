@@ -1,23 +1,27 @@
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sqflite/sqflite.dart';
-import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import 'firebase_options.dart';
 
 import 'package:campus_buddy_kict/courses_screen.dart';
 import 'package:campus_buddy_kict/profile_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/notes_screen.dart';
+import 'package:campus_buddy_kict/screens/sign_in_screen.dart';
+
 import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialise SQLite for Chrome.
-  if (kIsWeb) {
-    databaseFactory = databaseFactoryFfiWeb;
-  }
+  // Initialise Firebase.
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
 
   // Initialise reminder service.
   await ReminderService.init();
@@ -98,10 +102,29 @@ class CampusBuddyKictApp extends StatelessWidget {
         ),
       ),
 
-      initialRoute: '/',
+      // AUTH GATE
+      home: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+
+        builder: (context, snapshot) {
+          // Wait until Firebase checks authentication.
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              body: Center(
+                child: CircularProgressIndicator(),
+              ),
+            );
+          }
+
+          // Signed in: show the main application.
+          // Signed out: show the sign-in screen.
+          return snapshot.hasData
+              ? const CampusHomeScreen()
+              : const SignInScreen();
+        },
+      ),
 
       routes: {
-        '/': (context) => const CampusHomeScreen(),
         '/profile-page': (context) => const ProfileScreen(),
         '/prayer-times': (context) => const PrayerScreen(),
       },
