@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_services.dart';
 
@@ -14,9 +15,12 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final AudioPlayer _audioPlayer = AudioPlayer();
 
   late Future<PrayerTimes> _future;
   Timer? _countdownTimer;
+
+  bool _chimePlayed = false;
 
   @override
   void initState() {
@@ -34,14 +38,30 @@ class _PrayerScreenState extends State<PrayerScreen> {
     );
   }
 
+  Future<void> _playChime() async {
+    if (_chimePlayed) return;
+
+    _chimePlayed = true;
+
+    try {
+      await _audioPlayer.play(
+        AssetSource('sounds/bell.mp3'),
+      );
+    } catch (e) {
+      debugPrint('Prayer chime error: $e');
+    }
+  }
+
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _audioPlayer.dispose();
     super.dispose();
   }
 
   void _reload() {
     setState(() {
+      _chimePlayed = false;
       _future = _service.fetchKlTimes();
     });
   }
@@ -100,6 +120,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
           }
 
           // SUCCESS STATE
+          if (snapshot.hasData) {
+            _playChime();
+          }
+
           final times = snapshot.data!;
 
           final rows = [

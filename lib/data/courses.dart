@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 
@@ -8,6 +9,7 @@ const List<Course> sampleCourses = [
     creditHours: 0.5,
     day: 'Tuesday',
     time: '5:00 PM - 7:00 PM',
+    reminderTime: '17:00',
     venue: 'Female Sport Complex Court 0',
     instructor: 'Sharel Rizel bin Dzahari',
     icon: Icons.sports_tennis,
@@ -18,6 +20,7 @@ const List<Course> sampleCourses = [
     creditHours: 3.0,
     day: 'Monday & Wednesday',
     time: '10:00 AM - 11:20 AM',
+    reminderTime: '10:00',
     venue: 'ICT TL-E5-01 Level 5E',
     instructor: 'Nurul Liyana binti Mohamad Zulkufli',
     icon: Icons.memory,
@@ -28,6 +31,7 @@ const List<Course> sampleCourses = [
     creditHours: 3.0,
     day: 'Monday & Wednesday',
     time: '2:00 PM - 3:20 PM',
+    reminderTime: '14:00',
     venue: 'Monday: ICT Cisco Lab 2 TL-E4-01; '
         'Wednesday: ICT Cisco Lab Level 4C',
     instructor: 'Zainab Senan Mahmod Attar Bashi',
@@ -39,6 +43,7 @@ const List<Course> sampleCourses = [
     creditHours: 3.0,
     day: 'Monday & Wednesday',
     time: '11:30 AM - 12:50 PM',
+    reminderTime: '11:30',
     venue: 'ICT ACM-ICPC Lab TL-C4-02',
     instructor: 'Andi Fitriah binti Abdul Kadir',
     icon: Icons.security,
@@ -49,6 +54,7 @@ const List<Course> sampleCourses = [
     creditHours: 4.0,
     day: 'Friday',
     time: '10:00 AM - 11:20 AM',
+    reminderTime: '10:00',
     venue: 'Venue not provided',
     instructor: 'Ahmad Anwar bin Zainuddin',
     icon: Icons.assignment,
@@ -59,6 +65,7 @@ const List<Course> sampleCourses = [
     creditHours: 3.0,
     day: 'Tuesday & Thursday',
     time: '8:30 AM - 9:50 AM',
+    reminderTime: '08:30',
     venue: 'ICT ACM-ICPC Lab TL-C4-02',
     instructor: 'Noor Hasrul Nizan bin Mohammad Noor',
     icon: Icons.menu_book,
@@ -69,6 +76,7 @@ const List<Course> sampleCourses = [
     creditHours: 0.5,
     day: 'Tuesday',
     time: '10:00 AM - 10:50 AM',
+    reminderTime: '10:00',
     venue: 'ADM TR 16 4.9',
     instructor: 'Mohd. Shukri bin Abdullah',
     icon: Icons.menu_book,
