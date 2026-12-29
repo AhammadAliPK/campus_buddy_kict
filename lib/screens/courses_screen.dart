@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/data/courses.dart' hide Course;
 import 'package:campus_buddy_kict/models/course.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -29,6 +29,86 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
+  DateTime? _nextOccurrence(String dayName, String timeStr) {
+    if (timeStr.isEmpty || !timeStr.contains(':')) return null;
+    final parts = timeStr.split(':');
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+
+    const weekdays = <String, int>{
+      'Monday': DateTime.monday,
+      'Tuesday': DateTime.tuesday,
+      'Wednesday': DateTime.wednesday,
+      'Thursday': DateTime.thursday,
+      'Friday': DateTime.friday,
+      'Saturday': DateTime.saturday,
+      'Sunday': DateTime.sunday,
+    };
+
+    final targetWeekday = weekdays[dayName];
+    if (targetWeekday == null) return null;
+
+    final now = DateTime.now();
+    int daysAhead = (targetWeekday - now.weekday + 7) % 7;
+    var candidate = DateTime(now.year, now.month, now.day, hour, minute)
+        .add(Duration(days: daysAhead));
+
+    if (!candidate.isAfter(now.add(const Duration(minutes: 15)))) {
+      candidate = candidate.add(const Duration(days: 7));
+    }
+    return candidate;
+  }
+
+  Future<void> _toggleReminder(int index) async {
+    final course = _courses[index];
+    final nextState = !course.reminderOn;
+
+    if (nextState) {
+      final classTime = _nextOccurrence(course.day, course.time);
+      if (classTime == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No valid class time set for ${course.code}')),
+        );
+        return;
+      }
+
+      final remindAt = classTime.subtract(const Duration(minutes: 15));
+      await ReminderService.schedule(
+        course.code.hashCode,
+        '${course.code} in 15 mins',
+        '${course.title} (${course.day} at ${course.time})',
+        remindAt,
+      );
+
+      setState(() {
+        _courses[index] = course.copyWith(reminderOn: true);
+      });
+
+      if (!mounted) return;
+      final hh = remindAt.hour.toString().padLeft(2, '0');
+      final mm = remindAt.minute.toString().padLeft(2, '0');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Reminder set for ${course.code} (${course.day} at $hh:$mm)',
+          ),
+        ),
+      );
+    } else {
+      await ReminderService.cancel(course.code.hashCode);
+      setState(() {
+        _courses[index] = course.copyWith(reminderOn: false);
+      });
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Reminder off for ${course.code}')),
+      );
+    }
+  }
+
   void _openMenu(BuildContext context, int index) {
     final course = _courses[index];
     final isFav = _favoriteCodes.contains(course.code);
@@ -39,6 +119,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ListTile(
+              leading: Icon(
+                course.reminderOn
+                    ? Icons.notifications_active
+                    : Icons.notifications_none,
+              ),
+              title: Text(
+                course.reminderOn ? 'Turn off reminder' : 'Remind 15m before',
+              ),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _toggleReminder(index);
+              },
+            ),
             ListTile(
               leading: Icon(isFav ? Icons.star : Icons.star_border),
               title: const Text('Toggle favourite'),
@@ -53,6 +147,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
               onTap: () {
                 final removed = _courses.removeAt(index);
                 _favoriteCodes.remove(removed.code);
+                if (removed.reminderOn) {
+                  ReminderService.cancel(removed.code.hashCode);
+                }
                 setState(() {});
                 Navigator.pop(sheetContext);
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -77,7 +174,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
   Widget build(BuildContext context) {
     final int enrolledCredits = _courses
         .where((c) => c.enrolled)
-        .fold<int>(0, (sum, c) => sum + c.creditHours);
+        .fold<int>(0, (sum, c) => sum + c.credits);
 
     return Scaffold(
       appBar: AppBar(
@@ -89,10 +186,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
         itemBuilder: (context, index) {
           final course = _courses[index];
           final isFav = _favoriteCodes.contains(course.code);
+          final timeLabel = course.time.isNotEmpty ? ' · ${course.time}' : '';
 
           return Dismissible(
             key: ValueKey(course.code),
-            // Dismissible is used on the list view only, not the grid view.
             direction: DismissDirection.endToStart,
             background: Container(
               color: Colors.red.shade400,
@@ -123,6 +220,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
             },
             onDismissed: (_) {
               final removed = _courses.removeAt(index);
+              if (removed.reminderOn) {
+                ReminderService.cancel(removed.code.hashCode);
+              }
               setState(() {});
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -144,11 +244,30 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   color: course.enrolled ? Colors.green.shade800 : null,
                 ),
               ),
-              title: Text(course.name), // change to match lib/models/course.dart
-              subtitle: Text('${course.code} · ${course.day}'),
-              trailing: IconButton(
-                icon: Icon(isFav ? Icons.star : Icons.star_border),
-                onPressed: () => _toggleFavorite(course.code),
+              title: Text(course.title),
+              subtitle: Text('${course.code} · ${course.day}$timeLabel'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: Icon(
+                      course.reminderOn
+                          ? Icons.notifications_active
+                          : Icons.notifications_none,
+                      color: course.reminderOn
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
+                    ),
+                    tooltip: course.reminderOn
+                        ? 'Cancel reminder'
+                        : 'Remind 15m before',
+                    onPressed: () => _toggleReminder(index),
+                  ),
+                  IconButton(
+                    icon: Icon(isFav ? Icons.star : Icons.star_border),
+                    onPressed: () => _toggleFavorite(course.code),
+                  ),
+                ],
               ),
               onLongPress: () => _openMenu(context, index),
             ),

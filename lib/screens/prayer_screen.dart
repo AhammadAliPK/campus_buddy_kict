@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
@@ -11,6 +12,7 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final _player = AudioPlayer();
   late Future<PrayerTimes> _future;
 
   @override
@@ -19,18 +21,33 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchKlTimes();
   }
 
-  void _reload() {
-    setState(() {
-      _future = _service.fetchKlTimes();
-    });
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
   }
 
-  Future<void> _onRefresh() async {
-    _reload();
+  Future<void> _playChime() async {
     try {
-      await _future;
+      await _player.stop();
+      await _player.play(AssetSource('sounds/bell.mp3'));
     } catch (_) {}
   }
+
+  Future<void> _reload({bool playSound = false}) async {
+    final nextFuture = _service.fetchKlTimes();
+    setState(() {
+      _future = nextFuture;
+    });
+    try {
+      await nextFuture;
+      if (playSound) {
+        await _playChime();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _onRefresh() => _reload(playSound: true);
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +57,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: _reload,
+            onPressed: () => _reload(playSound: true),
           ),
         ],
       ),
@@ -66,7 +83,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
-                      onPressed: _reload,
+                      onPressed: () => _reload(playSound: true),
                       icon: const Icon(Icons.refresh),
                       label: const Text('Retry'),
                     ),

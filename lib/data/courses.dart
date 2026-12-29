@@ -8,6 +8,8 @@ class Course {
   final IconData icon;
   final bool enrolled;
   final bool favorite;
+  final String time;
+  final bool reminderOn;
 
   const Course(
     this.code,
@@ -17,11 +19,15 @@ class Course {
     this.icon, {
     this.enrolled = false,
     this.favorite = false,
+    this.time = '',
+    this.reminderOn = false,
   });
 
   Course copyWith({
     bool? enrolled,
     bool? favorite,
+    String? time,
+    bool? reminderOn,
   }) {
     return Course(
       code,
@@ -31,6 +37,8 @@ class Course {
       icon,
       enrolled: enrolled ?? this.enrolled,
       favorite: favorite ?? this.favorite,
+      time: time ?? this.time,
+      reminderOn: reminderOn ?? this.reminderOn,
     );
   }
 }
@@ -43,6 +51,7 @@ const List<Course> sampleCourses = [
     'Monday',
     Icons.phone_iphone,
     enrolled: true,
+    time: '08:30',
   ),
   Course(
     'CSCI 4343',
@@ -50,6 +59,7 @@ const List<Course> sampleCourses = [
     3,
     'Tuesday',
     Icons.analytics,
+    time: '10:00',
   ),
   Course(
     'CSCI 4342',
@@ -57,5 +67,6 @@ const List<Course> sampleCourses = [
     3,
     'Wednesday',
     Icons.science,
+    time: '14:00',
   ),
 ];
