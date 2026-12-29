@@ -201,55 +201,128 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     itemCount: shown.length,
                     itemBuilder: (context, index) {
                       final course = shown[index];
-                      return ListTile(
-                        tileColor:
-                            index
-                                .isOdd // ← NEW
-                            ? Colors.black.withValues(alpha: 0.03)
-                            : null,
-                        leading: CircleAvatar(
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .primaryContainer,
-                          child: Icon(
-                            course
-                                    .enrolled // ← CHANGED: was course.icon
-                                ? Icons.check_circle
-                                : course.icon,
-                            color:
-                                course
-                                    .enrolled // ← CHANGED
-                                ? Colors.green
-                                : Theme.of(context)
-                                      .colorScheme
-                                      .onPrimaryContainer,
-                          ),
+                      return Dismissible(
+                        // <- ADD
+                        key: ValueKey(course.code),
+                        direction: DismissDirection
+                            .endToStart, // swipe right -> left only
+                        background: Container(
+                          color: Colors.red.shade400, // revealed behind the row
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 24),
+                          child: const Icon(Icons.delete, color: Colors.white),
                         ),
-                        title: Text(course.code),
-                        subtitle: Text(
-                          '${course.name} · ${course.day}', // ← CHANGED: day moved in here
-                        ),
-                        isThreeLine: true,
-                        trailing: IconButton(
-                          // ← CHANGED: was Text(course.day)
-                          icon: Icon(
-                            course.isFavorite ? Icons.star : Icons.star_border,
-                            color: course.isFavorite ? Colors.amber : null,
-                          ),
-                          onPressed: () => _toggleFavorite(course),
-                        ),
-                        onTap: () async {
-                          final removed = await Navigator.push<bool>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => CourseDetailScreen(course: _courses[index]),
-                            ),
-                          );
-                          if (removed == true) {
-                            setState(() => _courses.removeAt(index));
+                        confirmDismiss: (_) async { // <- ADD
+                          if (!course.enrolled) {
+                            return true; // not enrolled -> just remove it
                           }
-                        },
-                        onLongPress: () => _confirmRemove(course),
+                          return await showDialog<bool>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('Remove enrolled course?'),
+                              content: Text('${course.code} is enrolled — remove anyway?'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context, false),
+                                  child: const Text('Keep'),
+                               ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(context, true),
+                                child: const Text('Remove'),
+                              ),
+                            ],
+                            ),
+                          ) ??
+                          false; // dialog closed by tapping outside -> treat as "Keep"
+                          }, // <- ADD
+                        onDismissed: (_) { // <- UPDATE
+                          final removed = _courses.removeAt(index); // remember WHAT you removed
+                          setState(() {});
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text('${removed.code} removed'),
+                            action: SnackBarAction(
+                              label: 'UNDO',
+                              onPressed: () =>
+                                setState(() => _courses.insert(index, removed)),
+                            ),
+                          ));
+                        }, // <- UPDATE
+                        child: ListTile(
+                          tileColor:
+                              index
+                                  .isOdd // ← NEW
+                              ? Colors.black.withValues(alpha: 0.03)
+                              : null,
+                          leading: CircleAvatar(
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primaryContainer,
+                            child: Icon(
+                              course
+                                      .enrolled // ← CHANGED: was course.icon
+                                  ? Icons.check_circle
+                                  : course.icon,
+                              color:
+                                  course
+                                      .enrolled // ← CHANGED
+                                  ? Colors.green
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .onPrimaryContainer,
+                            ),
+                          ),
+                          title: Text(course.code),
+                          subtitle: Text(
+                            '${course.name} · ${course.day}', // ← CHANGED: day moved in here
+                          ),
+                          isThreeLine: true,
+                          trailing: IconButton(
+                            // ← CHANGED: was Text(course.day)
+                            icon: Icon(
+                              course.isFavorite
+                                  ? Icons.star
+                                  : Icons.star_border,
+                              color: course.isFavorite ? Colors.amber : null,
+                            ),
+                            onPressed: () => _toggleFavorite(course),
+                          ),
+                          onTap: () async {
+                            final removed = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    CourseDetailScreen(course: _courses[index]),
+                              ),
+                            );
+                            if (removed == true) {
+                              setState(() => _courses.removeAt(index));
+                            }
+                          },
+                          onLongPress: () => showModalBottomSheet( // <- ADD
+                            context: context,
+                            builder: (context) => SafeArea(
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                ListTile(
+                                  leading: const Icon(Icons.star),
+                                  title: const Text('Toggle favourite'),
+                                  onTap: () {
+                                    _toggleFavorite(course);
+                                    Navigator.pop(context);
+                                  },
+                                ),
+                                ListTile(
+                                  leading: const Icon(Icons.delete),
+                                  title: const Text('Remove'),
+                                  onTap: () {
+                                    _courses.removeAt(index);
+                                    setState(() {});
+                                    Navigator.pop(context); // close the menu
+                                  },
+                                ),
+                              ]),
+                            ),
+                          ), // <- ADD
+                        ),
                       );
                     },
                   ),

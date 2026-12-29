@@ -9,6 +9,7 @@ const List<Course> sampleCourses = [
     3,
     'Monday',
     Icons.phone_iphone,
+    enrolled: true,
   ),
   Course(
     'CSCI 4300',
