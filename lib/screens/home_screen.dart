@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
+import 'package:campus_buddy_kict/screens/links_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -49,7 +50,22 @@ class HomeScreen extends StatelessWidget {
     },
   ),
 ),
-
+Card(
+  child: ListTile(
+    leading: const Icon(Icons.link),
+    title: const Text('Campus Links'),
+    subtitle: const Text('Useful campus resources'),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LinksScreen(),
+        ),
+      );
+    },
+  ),
+),
           Card(
             child: ListTile(
               leading: const Icon(Icons.info_outline),

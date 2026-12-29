@@ -169,66 +169,68 @@ for (final (name, time, _) in rows) {
   }
 }
 
-          return Column(
-            children: [
-              Padding(
-  padding: const EdgeInsets.all(12),
-  child: DropdownButton<String>(
-    value: _selectedCity,
-    isExpanded: true,
-    items: const [
-      DropdownMenuItem(
-        value: 'Kuala Lumpur',
-        child: Text('Kuala Lumpur'),
+return RefreshIndicator(
+  onRefresh: () async {
+    _reload();
+    await _future;
+  },
+  child: ListView(
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: DropdownButton<String>(
+          value: _selectedCity,
+          isExpanded: true,
+          items: const [
+            DropdownMenuItem(
+              value: 'Kuala Lumpur',
+              child: Text('Kuala Lumpur'),
+            ),
+            DropdownMenuItem(
+              value: 'Shah Alam',
+              child: Text('Shah Alam'),
+            ),
+            DropdownMenuItem(
+              value: 'Kuantan',
+              child: Text('Kuantan'),
+            ),
+          ],
+          onChanged: (city) {
+            if (city != null) {
+              _changeCity(city);
+            }
+          },
+        ),
       ),
-      DropdownMenuItem(
-        value: 'Shah Alam',
-        child: Text('Shah Alam'),
+
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(
+          '${times.gregorianDate} · Malaysia method',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
       ),
-      DropdownMenuItem(
-        value: 'Kuantan',
-        child: Text('Kuantan'),
-      ),
+
+      for (final (name, time, icon) in rows)
+        Card(
+          color: name == nextPrayer
+              ? Theme.of(context).colorScheme.primaryContainer
+              : null,
+          child: ListTile(
+            leading: Icon(icon),
+            title: Text(name),
+            trailing: Text(
+              time,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
     ],
-    onChanged: (city) {
-  if (city != null) {
-    _changeCity(city);
-  }
-},
   ),
-),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  '${times.gregorianDate} · Malaysia method',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final (name, time, icon) in rows)
-  Card(
-    color: name == nextPrayer
-        ? Theme.of(context).colorScheme.primaryContainer
-        : null,
-    child: ListTile(
-      leading: Icon(icon),
-      title: Text(name),
-      trailing: Text(
-        time,
-        style: Theme.of(context)
-            .textTheme
-            .titleLarge
-            ?.copyWith(fontWeight: FontWeight.bold),
-      ),
-    ),
-  ),
-                  ],
-                ),
-              ),
-            ],
-          );
+);
         },
       ),
     );
