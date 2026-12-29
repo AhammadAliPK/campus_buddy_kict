@@ -1,15 +1,25 @@
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
+
 import 'package:campus_buddy_kict/courses_screen.dart';
 import 'package:campus_buddy_kict/profile_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
+import 'package:campus_buddy_kict/screens/notes_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
 
-
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Initialise SQLite for Chrome.
+  if (kIsWeb) {
+    databaseFactory = databaseFactoryFfiWeb;
+  }
+
+  // Initialise reminder service.
   await ReminderService.init();
 
   runApp(const CampusBuddyKictApp());
@@ -114,6 +124,7 @@ class _CampusHomeScreenState extends State<CampusHomeScreen> {
     CoursesScreen(),
     ProfileScreen(),
     LinksScreen(),
+    NotesScreen(),
   ];
 
   @override
@@ -153,6 +164,12 @@ class _CampusHomeScreenState extends State<CampusHomeScreen> {
             icon: Icon(Icons.link_outlined),
             selectedIcon: Icon(Icons.link),
             label: 'Campus Links',
+          ),
+
+          NavigationDestination(
+            icon: Icon(Icons.sticky_note_2_outlined),
+            selectedIcon: Icon(Icons.sticky_note_2),
+            label: 'Notes',
           ),
         ],
       ),
