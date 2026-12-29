@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import '../services/notes_db.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'dart:io';
 
@@ -121,6 +122,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _signOut() async {
+    await FirebaseAuth.instance.signOut();
+  }
+
   Future<void> _takeProfilePhoto() async {
     final XFile? photo = await _picker.pickImage(source: ImageSource.camera);
 
@@ -140,6 +145,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           IconButton(
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sign Out',
+            onPressed: _signOut,
           ),
         ],
       ),
@@ -231,6 +241,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _nickname,
                 style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
+              ),
+
+              const SizedBox(height: 4),
+              Text(
+                FirebaseAuth.instance.currentUser?.email ?? '',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.grey,
+                  fontSize: 14,
+                ),
               ),
 
               const SizedBox(height: 6),
