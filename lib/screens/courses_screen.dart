@@ -165,9 +165,24 @@ class _CoursesScreenState extends State<CoursesScreen> {
           ),
 
           Expanded(
-            child: shown.isEmpty
-                ? const Center(child: Text('No classes! Alhamdulillah :)'))
-                : _isGrid // ← CHANGED
+            child: _courses.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No courses — add one below'),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _addCourse,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Course'),
+                        ),
+                      ],
+                    ),
+                  )
+                : shown.isEmpty
+                ? const Center(child: Text('No favourite courses!'))
+                : _isGrid
                 ? GridView.builder(
                     padding: const EdgeInsets.all(8),
                     gridDelegate:

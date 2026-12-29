@@ -13,6 +13,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   late Future<PrayerTimes> _future;
   String _selectedCity = 'Kuala Lumpur';
+  final List<String> _pinnedPrayers = [];
+  final Map<String, int> _pinVersions = {};
 
   @override
   void initState() {
@@ -131,6 +133,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ];
 
           final nextPrayerIndex = _getNextPrayerIndex(rows);
+          final pinnedRows = rows
+              .where((row) => _pinnedPrayers.contains(row.$1))
+              .toList();
+
+          final otherRows = rows
+              .where((row) => !_pinnedPrayers.contains(row.$1))
+              .toList();
+
+          final orderedRows = [...pinnedRows, ...otherRows];
 
           return RefreshIndicator(
             onRefresh: () async {
@@ -195,18 +206,54 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   ),
                 ),
 
-                for (int i = 0; i < rows.length; i++)
-                  Card(
-                    color: i == nextPrayerIndex
-                        ? Theme.of(context).colorScheme.primaryContainer
-                        : null,
-                    child: ListTile(
-                      leading: Icon(rows[i].$3),
-                      title: Text(rows[i].$1),
-                      trailing: Text(
-                        rows[i].$2,
-                        style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                for (final row in orderedRows)
+                  Dismissible(
+                    key: ValueKey('${row.$1}_${_pinVersions[row.$1] ?? 0}'),
+                    direction: DismissDirection.startToEnd,
+                    background: Container(
+                      color: Colors.amber.shade200,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.only(left: 20),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.push_pin),
+                          SizedBox(width: 8),
+                          Text('Pin to top'),
+                        ],
+                      ),
+                    ),
+                    onDismissed: (_) {
+                      setState(() {
+                        _pinnedPrayers.remove(row.$1);
+                        _pinnedPrayers.insert(0, row.$1);
+
+                        _pinVersions[row.$1] = (_pinVersions[row.$1] ?? 0) + 1;
+                      });
+                    },
+                    child: Card(
+                      color:
+                          rows.indexWhere(
+                                (originalRow) => originalRow.$1 == row.$1,
+                              ) ==
+                              nextPrayerIndex
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : null,
+                      child: ListTile(
+                        leading: Icon(row.$3),
+                        title: Row(
+                          children: [
+                            Text(row.$1),
+                            if (_pinnedPrayers.contains(row.$1)) ...[
+                              const SizedBox(width: 6),
+                              const Icon(Icons.push_pin, size: 16),
+                            ],
+                          ],
+                        ),
+                        trailing: Text(
+                          row.$2,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                   ),
