@@ -105,16 +105,29 @@ void _toggleFavorite(int index) {
       }
     }
 
-  DateTime _nextOccurrence(String day, String time) {         // a helper that returns the next date and time this class happens. day = 'Tuesday', time = '15:30–16:50'
-    final start = time.split('–').first.trim();               // cut '15:30–16:50' at the dash and keep the first part '15:30'. Needed because your times are ranges, and int.parse would crash on '30–16'
-    final parts = start.split(':');                           // cut '15:30' at the colon → ['15', '30'], so we get the hour and the minute separately
-    final now = DateTime.now();                               // the current date and time, used to build today's date and to compare
-    var when = DateTime(now.year, now.month, now.day,         // build a time: TODAY's year, month and day…
-        int.parse(parts[0]), int.parse(parts[1]));            // …at the class hour and minute. int.parse turns the text '15' into the number 15
-    // crude: if that time already passed today -> tomorrow 
-    if (!when.isAfter(now)) when = when.add(const Duration(days: 1)); // if that time today has already passed, move it to tomorrow, so we never schedule in the past
-    return when;                                              // give back the final date and time
-  }                                                        
+  // Monday 09:00, asked Monday 08:00   -> today 09:00            (class still ahead)
+  // Monday 09:00, asked Monday 10:00   -> next Monday 09:00      (already passed, so wait a week)
+  // Thursday 14:00, asked Monday 08:00 -> this Thursday 14:00    (later in same week)
+  DateTime _nextOccurrence(String day, String time) {               // returns the next real date and time of this class, e.g. day = 'Tuesday', time = '15:30–16:50'
+    const days = {                                                  // a lookup table: day name → number, because Dart compares weekdays as numbers, not words
+      'Monday': DateTime.monday,                                    // 1
+      'Tuesday': DateTime.tuesday,                                  // 2
+      'Wednesday': DateTime.wednesday,                              // 3
+      'Thursday': DateTime.thursday,                                // 4
+      'Friday': DateTime.friday,                                    // 5
+      'Saturday': DateTime.saturday,                                // 6
+      'Sunday': DateTime.sunday,                                    // 7
+    };                                                             
+    final start = time.split('–').first.trim();                     // '15:30–16:50' → '15:30'
+    final parts = start.split(':');                                 // '15:30' → ['15', '30'], hour and minute separate
+    final now = DateTime.now();                                     // current date and time, to compare with
+    final target = days[day]!;                                      // the class's day number, e.g. 'Tuesday' → 2. ! = we're sure the day is in the table
+    final daysAhead = (target - now.weekday + 7) % 7;               // how many days until that day: 0 = today, 1 = tomorrow, up to 6
+    var when = DateTime(now.year, now.month, now.day + daysAhead,   
+        int.parse(parts[0]), int.parse(parts[1]));                  
+    if (!when.isAfter(now)) when = when.add(const Duration(days: 7)); // only true if the class is today but already passed, so move it to next week
+    return when;                                                    // give back the final date and time
+  }                                                                                                                      
 
   @override
   Widget build(BuildContext context) {       // build = "draw this screen"
