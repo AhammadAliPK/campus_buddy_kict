@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 
@@ -19,9 +20,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchKlTimes(); // in a FIELD — see tip below
   }
 
-  void _reload() => setState(() {
-        _future = _service.fetchKlTimes();
-      });
+  void _reload() {
+    setState(() {
+      _future = _service.fetchKlTimes();
+    });
+    final player = AudioPlayer();
+    player.play(AssetSource('sounds/bell.mp3'));
+  }
 
   Widget _row(BuildContext context, String name, String time, IconData icon) =>
       ListTile(
