@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -12,9 +13,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _nickname = 'Khalis';
   String _bio =
       'Kuliyyah of ICT · Year 4 · Loves nasi ayam and clean code.';
+  String _matric = '';
 
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
+  final _matricCtrl = TextEditingController();
   bool _editing = false;
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
@@ -26,6 +29,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
+    _loadProfile(); // Step 24: replace the defaults with the saved profile
     _video = VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
     ));
@@ -39,8 +43,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void dispose() {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
+    _matricCtrl.dispose();
     _video.dispose();
     super.dispose();
+  }
+
+  // Step 24: read the saved profile row (if there is one yet)
+  Future<void> _loadProfile() async {
+    final row = await NotesDb.instance.loadProfile();
+    if (row == null || !mounted) return;
+    setState(() {
+      _nickname = row['nickname'] as String;
+      _bio = row['bio'] as String;
+      _matric = row['matric'] as String;
+    });
+    _nicknameCtrl.text = _nickname;
+    _bioCtrl.text = _bio;
+    _matricCtrl.text = _matric;
   }
 
   void _toggleEdit() {
@@ -49,6 +68,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         // leaving edit mode: copy controller values into state
         _nickname = _nicknameCtrl.text.trim();
         _bio = _bioCtrl.text.trim();
+        _matric = _matricCtrl.text.trim();
+        NotesDb.instance.saveProfile(_nickname, _bio, _matric); // Step 24
       }
       _editing = !_editing;
     });
@@ -95,6 +116,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 12),
               TextField(
+                controller: _matricCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Matric number',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.badge),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
                 controller: _bioCtrl,
                 maxLines: 3,
                 keyboardType: TextInputType.multiline,
@@ -113,6 +144,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(_nickname,
                   style: Theme.of(context).textTheme.headlineSmall,
                   textAlign: TextAlign.center),
+              if (_matric.isNotEmpty)
+                Text('Matric: $_matric', textAlign: TextAlign.center),
               const SizedBox(height: 6),
               Text(_bio,
                   textAlign: TextAlign.center,
