@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:campus_buddy_kict/services/notes_db.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -85,6 +86,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
           ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () => FirebaseAuth.instance.signOut(),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -143,6 +148,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ] else ...[
               Text(_nickname,
                   style: Theme.of(context).textTheme.headlineSmall,
+                  textAlign: TextAlign.center),
+              Text(FirebaseAuth.instance.currentUser?.email ?? '',
                   textAlign: TextAlign.center),
               if (_matric.isNotEmpty)
                 Text('Matric: $_matric', textAlign: TextAlign.center),
