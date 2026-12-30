@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart'; // Week 10 HW3
 import 'package:video_player/video_player.dart'; // Week 10 Step 20
 import 'package:campus_buddy_kict/services/notes_db.dart'; // Week 11 Step 24
+import 'package:firebase_auth/firebase_auth.dart'; // Week 12 Step 14
 
 const _defaultNickname = 'Guest Student';
 const _defaultBio = 'Kuliyyah of ICT · Year 4 · Mobile App Development.';
@@ -124,6 +125,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
           ),
+          // Week 12 Step 14: sign out. The AuthGate stream flips back.
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () => FirebaseAuth.instance.signOut(),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -200,6 +206,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 _nickname,
                 style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              // Week 12 Step 15: who is signed in
+              Text(
+                FirebaseAuth.instance.currentUser?.email ?? '',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),
