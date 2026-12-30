@@ -1,21 +1,18 @@
-
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:campus_buddy_kict/screens/shell_screen.dart';
 import 'package:campus_buddy_kict/screens/about_screen.dart';
-import 'package:campus_buddy_kict/models/note.dart';          // <- ADD
-import 'package:campus_buddy_kict/services/notes_db.dart';
+import 'package:campus_buddy_kict/screens/sign_in_screen.dart';
+import 'firebase_options.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
   runApp(const CampusBuddyKictApp());
-
-  Future<void>(() async {            // <- ADD — TEMP, remove after
-    final db = NotesDb.instance;
-    await db.insert(Note(title: 'Test', body: 'DB works',
-        updatedAt: DateTime.now()));
-    print(await db.listAll());
-  });
 }
-
 
 class CampusBuddyKictApp extends StatelessWidget {
   const CampusBuddyKictApp({super.key});
@@ -28,7 +25,18 @@ class CampusBuddyKictApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
-      home: const ShellScreen(),
+      // AuthGate: signed in -> the app, signed out -> sign-in screen
+      home: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return snapshot.hasData ? const ShellScreen() : const SignInScreen();
+        },
+      ),
 
       routes: {
         '/about': (context) => const AboutScreen(),
