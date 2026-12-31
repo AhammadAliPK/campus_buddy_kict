@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart'; // <- ADD
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -13,6 +14,7 @@ class PrayerScreen extends StatefulWidget {
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
   final AudioPlayer player = AudioPlayer();
+  bool _fajrReminderOn = false;
   late Future<PrayerTimes> _future;
   String _selectedCity = 'Kuala Lumpur';
   final List<String> _pinnedPrayers = [];
@@ -113,6 +115,69 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: Text('Prayer times · $_selectedCity'),
         actions: [
+          IconButton(
+            tooltip: 'Daily Fajr reminder',
+            icon: Icon(
+              _fajrReminderOn
+                  ? Icons.notifications_active
+                  : Icons.notifications_none,
+            ),
+            onPressed: () async {
+              if (_fajrReminderOn) {
+                await ReminderService.cancel(ReminderService.fajrReminderId);
+
+                if (!mounted) return;
+
+                setState(() {
+                  _fajrReminderOn = false;
+                });
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Daily Fajr reminder turned off'),
+                  ),
+                );
+              } else {
+                try {
+                  final permissionGranted =
+                      await ReminderService.areNotificationsEnabled();
+
+                  if (!permissionGranted) {
+                    if (!mounted) return;
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Notifications are disabled. Go to Settings > Apps > Campus Buddy KICT > Notifications to enable them.',
+                        ),
+                      ),
+                    );
+
+                    return;
+                  }
+                  final times = await _future;
+
+                  await ReminderService.scheduleDailyFajr(times.fajr);
+
+                  if (!mounted) return;
+
+                  setState(() {
+                    _fajrReminderOn = true;
+                  });
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Daily Fajr reminder set for ${times.fajr}',
+                      ),
+                    ),
+                  );
+                } catch (e) {
+                  debugPrint('Could not schedule Fajr reminder: $e');
+                }
+              }
+            },
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),

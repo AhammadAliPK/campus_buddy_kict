@@ -5,6 +5,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 
 class ReminderService {
   static final _plugin = FlutterLocalNotificationsPlugin();
+  static const int fajrReminderId = 1001;
   static const _channel = AndroidNotificationDetails(
     // <- ADD
     'campus_buddy_kict_reminders',
@@ -43,6 +44,17 @@ class ReminderService {
     _ready = true;
   } // <- ADD
 
+  static Future<bool> areNotificationsEnabled() async {
+    final androidImpl = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+
+    final enabled = await androidImpl?.areNotificationsEnabled();
+
+    return enabled ?? false;
+  }
+
   static Future<void> showNow(String title, String body) => // <- ADD
   _plugin.show(
     id: 0,
@@ -66,6 +78,38 @@ class ReminderService {
       scheduledDate: tz.TZDateTime.from(when, tz.local),
       notificationDetails: _details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
+
+  static Future<void> scheduleDailyFajr(String time) async {
+    final parts = time.split(':');
+    final hour = int.parse(parts[0]);
+    final minute = int.parse(parts[1]);
+
+    final now = tz.TZDateTime.now(tz.local);
+
+    var scheduledDate = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+
+    // If today's Fajr time has passed, start tomorrow.
+    if (!scheduledDate.isAfter(now)) {
+      scheduledDate = scheduledDate.add(const Duration(days: 1));
+    }
+
+    await _plugin.zonedSchedule(
+      id: fajrReminderId,
+      title: 'Fajr Reminder',
+      body: 'Fajr at $time',
+      scheduledDate: scheduledDate,
+      notificationDetails: _details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.time,
     );
   }
 

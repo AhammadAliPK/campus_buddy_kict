@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart'; // <- ADD
 
@@ -18,10 +21,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _matricCtrl = TextEditingController();
   late final VideoPlayerController _video;
   bool _videoReady = false;
+  final ImagePicker _picker = ImagePicker();
+  File? _profilePhoto;
 
   bool _editing = false;
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+
+  Future<void> _takeProfilePhoto() async {
+    final XFile? photo = await _picker.pickImage(source: ImageSource.camera);
+
+    if (photo == null) return;
+
+    setState(() {
+      _profilePhoto = File(photo.path);
+    });
+  }
 
   @override
   void initState() {
@@ -107,11 +122,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: CircleAvatar(
                 radius: 52,
                 backgroundColor: _ringColors[_ringIndex], // the ring
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 48,
-                  backgroundImage: AssetImage('assets/profilepicture.jpg'),
+                  backgroundImage: _profilePhoto != null
+                      ? FileImage(_profilePhoto!)
+                      : const AssetImage('assets/profilepicture.jpg')
+                            as ImageProvider,
                 ),
               ),
+            ),
+
+            TextButton.icon(
+              onPressed: _takeProfilePhoto,
+              icon: const Icon(Icons.camera_alt),
+              label: const Text('Take Profile Photo'),
             ),
             const SizedBox(height: 12),
             if (_editing) ...[
