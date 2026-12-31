@@ -1,0 +1,40 @@
+{
+  "news": [
+    {
+      "id": 1,
+      "title": "Career Fair @ KICT",
+      "body": "Bring your CV — 40 companies, 10am–4pm, LT Atrium.",
+      "author": "KICT Admin",
+      "createdAt": "2026-10-12T09:00:00Z"
+    },
+    {
+      "id": 2,
+      "title": "Mid-term break bus schedule",
+      "body": "Extra buses to Gombak every 30 minutes.",
+      "author": "STADD",
+      "createdAt": "2026-10-13T08:30:00Z"
+    },
+    {
+      "id": 3,
+      "title": "KICT Programming Workshop",
+      "body": "Join a hands-on Flutter programming session.",
+      "author": "KICT Student Society",
+      "createdAt": "2026-10-14T09:00:00Z"
+    },
+    {
+      "id": 4,
+      "title": "Library Study Session",
+      "body": "Group revision and study activities.",
+      "author": "IIUM Library",
+      "createdAt": "2026-10-15T10:00:00Z"
+    }
+  ],
+  "comments": [
+    {
+      "newsId": "1",
+      "author": "Aisya",
+      "body": "Looking forward to this event!",
+      "id": 1
+    }
+  ]
+}

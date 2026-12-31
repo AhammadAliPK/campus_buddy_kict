@@ -137,3 +137,87 @@ permanent image storage has not been implemented.
 - Local data is not separated by Firebase user account.
 - Google Sign-In is optional and not implemented.
 
+
+## Week 13 - Campus News Backend
+
+### Features
+- REST API using JSON Server 0.17.4.
+- Campus News accessible from Home.
+- GET and POST news announcements.
+- Server-generated IDs and client-generated UTC timestamps.
+- Long-press deletion with confirmation.
+- Delete button and mutation error handling.
+- Pull-to-refresh and manual refresh.
+- Friendly empty state.
+- Loading indicator and API retry.
+- Configurable API_URL using dart-define.
+
+### Start the backend
+
+Install Node.js and npm if required.
+
+From the Flutter repository root:
+
+    cd campus-api
+    npx json-server@0.17.4 db.json --port 3000 --host 127.0.0.1
+
+Verify the API:
+
+    http://127.0.0.1:3000/news
+
+### Run on Chrome
+
+Open another terminal in the Flutter project:
+
+    flutter pub get
+    flutter run -d chrome --web-hostname=127.0.0.1 --web-port=5500
+
+Default Chrome API URL:
+http://127.0.0.1:3000
+
+### Android emulator
+
+Start the backend with --host 0.0.0.0 instead.
+
+Default emulator API URL:
+http://10.0.2.2:3000
+
+    flutter run --dart-define=API_URL=http://10.0.2.2:3000
+
+### Real phone
+
+Connect the phone and computer to the same trusted Wi-Fi.
+Start JSON Server with --host 0.0.0.0.
+Use ipconfig to find the computer's Wi-Fi IPv4 address.
+
+Example command (replace the example IP):
+
+    flutter run --dart-define=API_URL=http://192.168.1.5:3000
+
+Android Firebase configuration and development-only HTTP
+cleartext configuration are required before Android testing.
+
+### Comments API exercise
+
+| Method | Path | Request fields | Response | Status |
+| --- | --- | --- | --- | --- |
+| GET | /news/:id/comments | News ID | Comment list | 200 |
+| POST | /news/:id/comments | newsId, author, body | Created comment | 201 |
+
+Both nested endpoints were successfully tested using curl.
+JSON Server converted newsId into a string in the nested POST.
+The query endpoint /comments?newsId=1 also returned 200 OK.
+
+### Testing and limitations
+- GET and POST tested using Chrome and curl.
+- DELETE tested using curl.
+- Comments API tested successfully.
+- Second-client POST tested using curl on the same laptop.
+- Actual classmate Wi-Fi testing remains unverified.
+- Android execution remains unverified.
+- Optional course day filters not implemented.
+- PostgreSQL stretch exercise not implemented.
+- JSON Server is a development backend without API authentication.
+- Firebase login does not protect the JSON Server endpoints.
+- Starter announcements are demonstration data.
+
