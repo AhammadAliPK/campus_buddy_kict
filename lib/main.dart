@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/shell_screen.dart';   // so main.dart knows ShellScreen
 import 'package:campus_buddy_kict/screens/about_screen.dart';
-void main() => runApp(const CampusBuddyKictApp());
+
+void main() => runApp(const CampusBuddyKictApp());              // start the app                                                      
 
 class CampusBuddyKictApp extends StatelessWidget {
    const CampusBuddyKictApp({super.key});

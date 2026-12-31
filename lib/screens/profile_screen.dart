@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';  // import the material design package for Flutter such as widgets, themes, and other UI components
-import 'package:video_player/video_player.dart';   // so this file knows VideoPlayerController and VideoPlayer
+import 'package:flutter/material.dart';                         // import the material design package for Flutter such as widgets, themes, and other UI components
+import 'package:video_player/video_player.dart';                // so this file knows VideoPlayerController and VideoPlayer
+import 'package:campus_buddy_kict/services/notes_db.dart';      // so this screen can save and load the profile
 
 class ProfileScreen extends StatefulWidget {    // define a stateful widget called ProfileScreen since the profile information can be edited and needs to maintain state
   const ProfileScreen({super.key});   //super.key is used to pass the key to the parent class constructor, if not provided, the widget will not have a unique identity in the widget tree which can lead to unexpected behavior when rebuilding the widget tree.
@@ -36,6 +37,7 @@ class _ProfileScreenState extends State<ProfileScreen> {    // define the state 
       setState(() => _videoReady = true);                                   // mark it ready and redraw, so the "Loading video..." text is swapped for the video
       _video.play();                                                        // start playing automatically
     });
+    _loadProfile();                                             // load the saved profile when the screen starts
   }
 
   @override
@@ -47,6 +49,18 @@ class _ProfileScreenState extends State<ProfileScreen> {    // define the state 
     super.dispose();
   } 
 
+  Future<void> _loadProfile() async {                           // reads the saved profile from the database
+    final row = await NotesDb.instance.loadProfile();           // get the saved row (or null)
+    if (row == null || !mounted) return;                        // nothing saved, or the screen is closed → keep the defaults
+    setState(() {                                               // redraw with the saved values
+      _nickname = row['nickname'] as String;                    // put back the nickname
+      _bio = row['bio'] as String;                              // put back the bio
+      _matric = row['matric'] as String;                        // put back the matric number
+      _nicknameCtrl.text = _nickname;                           // fill the edit box too, or it would show the old default
+      _bioCtrl.text = _bio;                                     // same for the bio box
+      _matricCtrl.text = _matric;                               // same for the matric box
+    });
+  }
   void _toggleEdit() {    // define a method called _toggleEdit, which is called when the user taps the edit button in the app bar. This method toggles the value of _editing between true and false, and updates the UI accordingly.
     setState(() {   //set the state of the widget to trigger a rebuild of the UI, according to the new value of _editing. This is necessary because the UI needs to be updated to reflect the new state of the widget, such as showing or hiding the text fields based on whether the user is editing their profile information or not.
       if (_editing) {
@@ -56,6 +70,7 @@ class _ProfileScreenState extends State<ProfileScreen> {    // define the state 
         _nicknameCtrl.text = _nickname;   // update the text field to reflect the new value of _nickname
         _bio = _bioCtrl.text.trim();
         _matric = _matricCtrl.text.trim();
+        NotesDb.instance.saveProfile(_nickname, _bio, _matric); // also write it to the database, so it survives a restart
       }
       _editing = !_editing;   //If the user taps the edit button while they are currently editing their profile information, the value of _editing will be set to false, and the text fields will be hidden and the user's information will be displayed in read-only mode. Same can be said the other way around
     });
