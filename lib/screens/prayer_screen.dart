@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:audioplayers/audioplayers.dart'; // <- ADD
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -11,6 +12,7 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final AudioPlayer player = AudioPlayer();
   late Future<PrayerTimes> _future;
   String _selectedCity = 'Kuala Lumpur';
   final List<String> _pinnedPrayers = [];
@@ -23,9 +25,30 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _loadSavedCity();
   }
 
-  void _reload() => setState(() {
-    _future = _service.fetchKlTimes(_selectedCity);
-  });
+  Future<void> _reload() async {
+    final future = _service.fetchKlTimes(_selectedCity);
+
+    setState(() {
+      _future = future;
+    });
+
+    try {
+      await future;
+      debugPrint('Prayer times loaded successfully');
+
+      await player.play(AssetSource('sounds/bell.mp3'));
+
+      debugPrint('Chime playback started');
+    } catch (e) {
+      debugPrint('Chime or loading error: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    player.dispose();
+    super.dispose();
+  }
 
   Future<void> _loadSavedCity() async {
     final prefs = await SharedPreferences.getInstance();
@@ -144,10 +167,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
           final orderedRows = [...pinnedRows, ...otherRows];
 
           return RefreshIndicator(
-            onRefresh: () async {
-              _reload();
-              await _future;
-            },
+            onRefresh: _reload,
+
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [

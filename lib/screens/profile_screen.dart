@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart'; // <- ADD
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -15,6 +16,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _nicknameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
 
   bool _editing = false;
   int _ringIndex = 0;
@@ -26,6 +29,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        // <- ADD
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    ); // <- ADD
+    _video.initialize().then((_) {
+      if (!mounted) return;
+
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
 
   void _resetProfile() {
@@ -46,6 +62,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    _video.dispose(); // <- ADD
     super.dispose();
   }
 
@@ -152,6 +169,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black54),
               ),
             ],
+
+            const SizedBox(height: 12), // <- ADD
+            GestureDetector(
+              // <- ADD
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...'),
+            ),
           ],
         ),
       ),

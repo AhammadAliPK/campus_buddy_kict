@@ -1,12 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 
 class AddCourseDialog extends StatefulWidget {
-  const AddCourseDialog({
-    super.key,
-    required this.existingCodes,
-  });
+  const AddCourseDialog({super.key, required this.existingCodes});
 
   final List<String> existingCodes;
 
@@ -27,13 +23,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
   // Day dropdown
   String _day = 'Monday';
 
-  static const _days = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-  ];
+  static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
   // Credit hours slider
   int _creditHours = 3;
@@ -59,11 +49,9 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
       _creditHours,
       _day,
       Icons.auto_stories,
-      _timeCtrl.text.trim(),
-      _instructorCtrl.text.trim().isEmpty
-          ? null
-          : _instructorCtrl.text.trim(),
+      _instructorCtrl.text.trim().isEmpty ? null : _instructorCtrl.text.trim(),
       _venueCtrl.text.trim(),
+      time: _timeCtrl.text.trim(),
     );
 
     Navigator.pop(context, course);
@@ -108,26 +96,17 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
               // Course Name
               TextFormField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Course name',
-                ),
+                decoration: const InputDecoration(labelText: 'Course name'),
                 validator: (v) =>
-                    (v?.trim().isEmpty ?? true)
-                        ? 'Name is required'
-                        : null,
+                    (v?.trim().isEmpty ?? true) ? 'Name is required' : null,
               ),
 
               // Day dropdown
               DropdownButtonFormField<String>(
                 initialValue: _day,
-                decoration: const InputDecoration(
-                  labelText: 'Day',
-                ),
+                decoration: const InputDecoration(labelText: 'Day'),
                 items: _days.map((d) {
-                  return DropdownMenuItem(
-                    value: d,
-                    child: Text(d),
-                  );
+                  return DropdownMenuItem(value: d, child: Text(d));
                 }).toList(),
                 onChanged: (v) {
                   if (v != null) {
@@ -169,9 +148,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                   labelText: 'Time (e.g. 8.00 AM - 10.00 AM)',
                 ),
                 validator: (v) =>
-                    (v?.trim().isEmpty ?? true)
-                        ? 'Time is required'
-                        : null,
+                    (v?.trim().isEmpty ?? true) ? 'Time is required' : null,
               ),
 
               // Instructor
@@ -189,9 +166,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
                   labelText: 'Venue (e.g. KICT Lab 1)',
                 ),
                 validator: (v) =>
-                    (v?.trim().isEmpty ?? true)
-                        ? 'Venue is required'
-                        : null,
+                    (v?.trim().isEmpty ?? true) ? 'Venue is required' : null,
               ),
             ],
           ),
@@ -204,10 +179,7 @@ class _AddCourseDialogState extends State<AddCourseDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Add'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Add')),
       ],
     );
   }

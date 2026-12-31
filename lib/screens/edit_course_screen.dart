@@ -4,10 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 class EditCourseScreen extends StatefulWidget {
   final Course course;
 
-  const EditCourseScreen({
-    super.key,
-    required this.course,
-  });
+  const EditCourseScreen({super.key, required this.course});
 
   @override
   State<EditCourseScreen> createState() => _EditCourseScreenState();
@@ -33,8 +30,9 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
     _codeController = TextEditingController(text: widget.course.code);
     _nameController = TextEditingController(text: widget.course.name);
     _timeController = TextEditingController(text: widget.course.time);
-    _instructorController =
-        TextEditingController(text: widget.course.instructor ?? '');
+    _instructorController = TextEditingController(
+      text: widget.course.instructor ?? '',
+    );
     _venueController = TextEditingController(text: widget.course.venue);
     _creditController = TextEditingController(
       text: widget.course.creditHours.toString(),
@@ -63,13 +61,14 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
       int.parse(_creditController.text.trim()),
       _day,
       widget.course.icon,
-      _timeController.text.trim(),
       _instructorController.text.trim().isEmpty
           ? null
           : _instructorController.text.trim(),
       _venueController.text.trim(),
+      time: _timeController.text.trim(),
       isFavorite: widget.course.isFavorite,
       enrolled: widget.course.enrolled,
+      reminderOn: widget.course.reminderOn,
     );
 
     // Return the edited Course to the previous screen.
@@ -100,10 +99,9 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                 labelText: 'Course code',
                 border: OutlineInputBorder(),
               ),
-              validator: (value) =>
-                  value == null || value.trim().isEmpty
-                      ? 'Enter course code'
-                      : null,
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter course code'
+                  : null,
             ),
             const SizedBox(height: 12),
 
@@ -113,10 +111,9 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                 labelText: 'Course name',
                 border: OutlineInputBorder(),
               ),
-              validator: (value) =>
-                  value == null || value.trim().isEmpty
-                      ? 'Enter course name'
-                      : null,
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter course name'
+                  : null,
             ),
             const SizedBox(height: 12),
 
@@ -143,18 +140,16 @@ class _EditCourseScreenState extends State<EditCourseScreen> {
                 labelText: 'Day',
                 border: OutlineInputBorder(),
               ),
-              items: const [
-                'Monday',
-                'Tuesday',
-                'Wednesday',
-                'Thursday',
-                'Friday',
-              ].map((day) {
-                return DropdownMenuItem(
-                  value: day,
-                  child: Text(day),
-                );
-              }).toList(),
+              items:
+                  const [
+                    'Monday',
+                    'Tuesday',
+                    'Wednesday',
+                    'Thursday',
+                    'Friday',
+                  ].map((day) {
+                    return DropdownMenuItem(value: day, child: Text(day));
+                  }).toList(),
               onChanged: (value) {
                 if (value != null) {
                   setState(() => _day = value);

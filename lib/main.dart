@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'shell_screen.dart';
+import 'screens/shell_screen.dart';
 import 'package:campus_buddy_kict/screens/about_screen.dart';
 
 void main() {
