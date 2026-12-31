@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
+import 'package:campus_buddy_kict/screens/news_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart'; // <- ADD
 
 class HomeScreen extends StatelessWidget {
@@ -68,6 +69,20 @@ class HomeScreen extends StatelessWidget {
                 await Navigator.push<bool>(
                   context,
                   MaterialPageRoute(builder: (_) => const LinksScreen()),
+                );
+              },
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.newspaper),
+              title: const Text('Campus news'),
+              subtitle: const Text('Announcements, events, and posts'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => NewsScreen()),
                 );
               },
             ),
