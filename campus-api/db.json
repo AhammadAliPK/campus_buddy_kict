@@ -1,0 +1,41 @@
+{
+  "news": [
+    {
+      "id": 1,
+      "title": "Career Fair @ KICT",
+      "body": "Bring your CV — 40 companies, 10am–4pm, LT Atrium.",
+      "author": "KICT Admin",
+      "createdAt": "2026-10-12T09:00:00Z"
+    },
+    {
+      "id": 2,
+      "title": "Mid-term break bus schedule",
+      "body": "Extra buses to Gombak every 30 minutes.",
+      "author": "STADD",
+      "createdAt": "2026-10-13T08:30:00Z"
+    },
+    {
+      "id": 3,
+      "title": "Library open late for finals",
+      "body": "The library stays open until midnight during study week.",
+      "author": "IIUM Library",
+      "createdAt": "2026-12-28T02:00:00Z"
+    },
+    {
+      "id": 4,
+      "title": "Mobile app project showcase",
+      "body": "CSCI 4311 groups demo their Flutter apps at KICT. Everyone is welcome.",
+      "author": "KICT",
+      "createdAt": "2026-12-30T01:00:00Z"
+    }
+  ],
+  "comments": [
+    {
+      "id": 1,
+      "newsId": 1,
+      "text": "Is it open to first-year students?",
+      "author": "Aisyah",
+      "createdAt": "2026-10-12T10:00:00Z"
+    }
+  ]
+}

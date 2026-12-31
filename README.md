@@ -3,6 +3,80 @@
 The app we build together in class, week by week — CSCI 4311 Mobile
 Application Development (IIUM, KICT).
 
+## ▶️ Run this project from zero (app + news backend)
+
+The app needs two things running: a small **news server** on your computer,
+and the **app** on an Android emulator or phone. You need internet too, for
+sign-in and for the first download of json-server.
+
+**You need:** Git, Flutter 3.47.6, [Node.js](https://nodejs.org) (any current
+LTS), and an Android emulator or phone. The app is set up for Android only:
+Chrome, Windows and iOS stop at start-up because Firebase has no config for
+them.
+
+### 1. Get the code
+
+```
+git clone https://github.com/AhammadAliPK/campus_buddy_kict.git
+cd campus_buddy_kict
+git checkout section1_2319639
+flutter pub get
+```
+
+### 2. Start the backend (terminal 1, leave it open)
+
+```
+cd campus-api
+npx --yes json-server@0.17.4 db.json --port 3000 --host 0.0.0.0
+```
+
+✅ Open http://localhost:3000/news in a browser: you should see a JSON list.
+
+The data lives in `campus-api/db.json`. The server writes to that file when
+someone posts or deletes; `git restore campus-api/db.json` resets it.
+
+### 3. Run the app (terminal 2, in the project folder)
+
+**Android emulator:** start the emulator, then:
+
+```
+flutter run
+```
+
+No address needed. The app uses `http://10.0.2.2:3000`, which is how the
+emulator reaches your computer (`localhost` there means the emulator itself).
+
+**Real Android phone:** connect it by USB with USB debugging on, and put it on
+the same Wi-Fi as the computer. Find the computer's IPv4 address (`ipconfig`
+on Windows, `ipconfig getifaddr en0` on Mac), then:
+
+```
+flutter run --dart-define=API_URL=http://YOUR-IP:3000
+```
+
+Example: `flutter run --dart-define=API_URL=http://192.168.1.23:3000`
+
+### 4. Try it
+
+1. **Sign up** with any email (it can be made up) and a password of 6+
+   characters. No Firebase setup is needed; the config is in the repo.
+2. **Home → Campus news** shows the list from the server.
+3. Tap **Post** to add news, **long-press** an item to delete it, and **pull
+   down** to refresh.
+
+### If it does not work
+
+| You see | Fix |
+|---|---|
+| "API unreachable." in the app | Is terminal 1 still running? Does http://localhost:3000/news open on the computer? Then tap **Retry** |
+| Emulator works, phone does not | Open `http://YOUR-IP:3000/news` in the phone's browser. If it fails: allow Node.js through Windows Firewall, check both are on the same Wi-Fi, or use a phone hotspot (some campus Wi-Fi blocks devices from each other) |
+| `npx` "running scripts is disabled" (PowerShell) | Use `npx.cmd` instead of `npx`, or run it in Command Prompt |
+| Port 3000 already in use | Stop the other program, or use `--port 3001` and run the app with `--dart-define=API_URL=http://10.0.2.2:3001` |
+
+---
+
+The rest of this file is the course guide from class.
+
 Never used git before? You only need 4 commands for this whole course, and
 every one of them is written out below. Just copy, paste, press Enter.
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
+import 'package:campus_buddy_kict/screens/news_screen.dart'; // <- ADD (Week 13)
 import 'package:campus_buddy_kict/services/reminder_service.dart'; // <- ADD (Week 10)
 
 class HomeScreen extends StatelessWidget {
@@ -87,6 +88,19 @@ class HomeScreen extends StatelessWidget {
                   MaterialPageRoute(builder: (_) => const PrayerScreen()),
                 );
               },
+            ),
+          ),
+          Card(
+            // <- ADD (Week 13 Step 16)
+            child: ListTile(
+              leading: const Icon(Icons.campaign_outlined),
+              title: const Text('Campus news'),
+              subtitle: const Text('Read and post, from our own server'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(builder: (_) => const NewsScreen()),
+              ),
             ),
           ),
           Card(
