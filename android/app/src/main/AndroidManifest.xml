@@ -10,6 +10,7 @@
         </intent>
     </queries>
     <application
+        android:usesCleartextTraffic="true"     
         android:label="Campus Buddy KICT"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

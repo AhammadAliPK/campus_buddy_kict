@@ -3,6 +3,7 @@ import 'package:campus_buddy_kict/screens/prayer_screen.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';   // the real links page instead of the placeholder
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:campus_buddy_kict/screens/news_screen.dart';    // so Home can open the News screen
 
 class HomeScreen extends StatelessWidget {    // HomeScreen is a StatelessWidget because it has no changing state. It just shows a menu of cards and responds to taps.
   const HomeScreen({super.key});
@@ -52,6 +53,16 @@ class HomeScreen extends StatelessWidget {    // HomeScreen is a StatelessWidget
                 MaterialPageRoute(builder: (_) => const LinksScreen()), // MaterialPageRoute = a new page that slides in from the right. builder = what to show on that page. _ = "the argument I'm given isn't needed"
               );
             },
+          )),
+          Card(child: ListTile(                                 // the "Campus news" card
+            leading: const Icon(Icons.campaign_outlined),       // a loudspeaker icon
+            title: const Text('Campus news'),                   // the card's title
+            subtitle: const Text('Read and post announcements'), // smaller text under it
+            trailing: const Icon(Icons.chevron_right),          // the ">" arrow = "opens something"
+            onTap: () => Navigator.push(                        // tap → open a new page on top
+              context,                                          // from this screen
+              MaterialPageRoute(builder: (_) => const NewsScreen()), // the page to open
+            ),
           )),
           Card(child: ListTile(
             leading: const Icon(Icons.info_outline),
