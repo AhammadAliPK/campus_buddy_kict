@@ -1,5 +1,6 @@
 import 'dart:io'; // ← NEW (HW 8.3): File
 
+import 'package:firebase_auth/firebase_auth.dart'; // <- ADD (Week 12 Step 14)
 import 'package:flutter/foundation.dart'; // ← NEW (HW 8.3): kIsWeb
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart'; // ← NEW (HW 8.3)
@@ -156,6 +157,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
           ),
+          IconButton(
+            // <- ADD (Week 12 Step 14): the AuthGate does the rest
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sign out',
+            onPressed: () => FirebaseAuth.instance.signOut(),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -227,6 +234,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 _nickname,
                 style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              Text(
+                // <- ADD (Week 12 Step 15): the signed-in account
+                FirebaseAuth.instance.currentUser?.email ?? '',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),
