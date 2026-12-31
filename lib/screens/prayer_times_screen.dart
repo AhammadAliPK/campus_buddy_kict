@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
@@ -15,14 +16,30 @@ class PrayerTimesScreen extends StatefulWidget {
 class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   late Future<PrayerTimes> _future;
 
+  final AudioPlayer _audioPlayer = AudioPlayer();
+
   @override
   void initState() {
     super.initState();
     _reload();
   }
 
+  Future<PrayerTimes> _loadPrayerTimesWithSound() async {
+    final prayerTimes = await PrayerService.fetchPrayerTimes();
+
+    await _audioPlayer.play(AssetSource('sounds/bell.mp3'));
+
+    return prayerTimes;
+  }
+
   void _reload() {
-    _future = PrayerService.fetchPrayerTimes();
+    _future = _loadPrayerTimesWithSound();
+  }
+
+  @override
+  void dispose() {
+    _audioPlayer.dispose();
+    super.dispose();
   }
 
   @override
