@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -17,6 +22,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _matricCtrl = TextEditingController();
 
   bool _editing = false;
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
+  // The photo disappears after restarting because its file path
+  // is stored only in the widget's state and is not persisted.
+  File? _photo;
 
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
@@ -24,9 +34,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
+
+    _video.initialize().then((_) {
+      if (!mounted) return;
+
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
 
   @override
@@ -34,7 +58,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    _video.dispose();
     super.dispose();
+  }
+
+  Future<void> _takePhoto() async {
+    final photo = await ImagePicker().pickImage(source: ImageSource.camera);
+
+    if (photo == null || !mounted) return;
+
+    setState(() {
+      _photo = File(photo.path);
+    });
   }
 
   void _toggleEdit() {
@@ -83,8 +118,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     width: 96,
                     height: 96,
                     child: ClipOval(
-                      child: Image.asset(
-                        'assets/me.jpg',
+                      child: Image(
+                        image: _photo != null
+                            ? FileImage(_photo!)
+                            : const AssetImage('assets/me.jpg'),
                         width: 96,
                         height: 96,
                         fit: BoxFit.cover,
@@ -97,6 +134,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
 
             const SizedBox(height: 12),
+
+            TextButton.icon(
+              onPressed: _takePhoto,
+              icon: const Icon(Icons.camera_alt),
+              label: const Text('Take photo'),
+            ),
 
             if (_editing) ...[
               TextField(
@@ -172,6 +215,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black54),
               ),
             ],
+
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...'),
+            ),
           ],
         ),
       ),

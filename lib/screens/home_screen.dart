@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/links_screen.dart';
 import 'package:campus_buddy_kict/screens/prayer_screen.dart';
@@ -11,7 +10,6 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      
       appBar: AppBar(
         title: const Text('Campus Buddy KICT'),
         actions: [
@@ -33,7 +31,6 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
 
-      
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -46,9 +43,7 @@ class HomeScreen extends StatelessWidget {
               onTap: () async {
                 await Navigator.push<bool>(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const PrayerScreen(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const PrayerScreen()),
                 );
               },
             ),
@@ -62,9 +57,7 @@ class HomeScreen extends StatelessWidget {
               onTap: () async {
                 await Navigator.push<bool>(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const LinksScreen(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const LinksScreen()),
                 );
               },
             ),
@@ -85,23 +78,16 @@ class HomeScreen extends StatelessWidget {
             onPressed: () async {
               final confirmed = await Navigator.push<bool>(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const ClearFavoritesScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const ClearFavoritesScreen()),
               );
 
               if (!context.mounted) return;
 
-              if (confirmed == true) {
-                
-              }
-
+              if (confirmed == true) {}
             },
           ),
-
         ],
       ),
-
     );
   }
 }

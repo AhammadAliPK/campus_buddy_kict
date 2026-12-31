@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:audioplayers/audioplayers.dart';
+
+import 'dart:io';
+
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -11,10 +16,13 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   final _service = PrayerService();
+  final player = AudioPlayer();
   late Future<PrayerTimes> _future;
   String? _pinnedPrayer;
   String? _pinnedDate;
   String _city = 'Kuala Lumpur';
+  bool _fajrReminderOn = false;
+  static const int _fajrReminderId = 100;
 
   @override
   void initState() {
@@ -22,9 +30,91 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchTimes(_city);
   }
 
-  void _reload() => setState(() {
-    _future = _service.fetchTimes(_city);
-  });
+  Future<void> _reload() async {
+    setState(() {
+      _future = _service.fetchTimes(_city);
+    });
+
+    try {
+      await _future;
+
+      if (!mounted) return;
+
+      await player.play(AssetSource('sounds/bell.mp3'));
+    } catch (_) {
+      // FutureBuilder displays the error.
+    }
+  }
+
+  Future<void> _toggleFajrReminder() async {
+    if (_fajrReminderOn) {
+      await ReminderService.cancel(_fajrReminderId);
+
+      if (!mounted) return;
+
+      setState(() => _fajrReminderOn = false);
+      return;
+    }
+
+    final allowed = await ReminderService.hasPermission();
+
+    if (!mounted) return;
+
+    if (!allowed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            Platform.isIOS
+                ? 'Settings > Notifications > Campus Buddy KICT'
+                : 'Settings > Apps > Campus Buddy KICT > Notifications',
+          ),
+        ),
+      );
+      return;
+    }
+
+    PrayerTimes times;
+
+    try {
+      times = await _future;
+    } catch (_) {
+      return;
+    }
+
+    final parts = times.fajr.split(':');
+
+    if (parts.length != 2) return;
+
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+
+    if (hour == null || minute == null) return;
+
+    final now = DateTime.now();
+
+    var when = DateTime(now.year, now.month, now.day, hour, minute);
+
+    if (!when.isAfter(now)) {
+      when = when.add(const Duration(days: 1));
+    }
+
+    await ReminderService.scheduleDaily(
+      _fajrReminderId,
+      'Prayer reminder',
+      'Fajr at ${times.fajr}',
+      when,
+    );
+
+    if (!mounted) return;
+
+    setState(() => _fajrReminderOn = true);
+  }
+
+  @override
+  void dispose() {
+    player.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +122,14 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: const Text('Prayer times'),
         actions: [
+          IconButton(
+            icon: Icon(
+              _fajrReminderOn
+                  ? Icons.notifications_active
+                  : Icons.notifications_none,
+            ),
+            onPressed: _toggleFajrReminder,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
@@ -139,14 +237,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 }
 
                 return RefreshIndicator(
-                  onRefresh: () async {
-                    _reload();
-                    try {
-                      await _future;
-                    } catch (_) {
-                      // FutureBuilder displays the error.
-                    }
-                  },
+                  onRefresh: _reload,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
