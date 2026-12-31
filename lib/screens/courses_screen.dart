@@ -95,6 +95,92 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }
   }
 
+
+  Future<bool> _confirmSwipe(Course c) async {
+    if (!c.enrolled) return true;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove enrolled course?'),
+        content: Text('Remove ${c.code}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+
+    return ok == true;
+  }
+
+  void _removeWithUndo(Course c) {
+    final index = _indexOf(c);
+    if (index < 0) return;
+
+    setState(() {
+      _courses.removeAt(index);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${c.code} removed'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            if (!mounted || _indexOf(c) >= 0) return;
+
+            setState(() {
+              _courses.add(c);
+              _courses.sort(_compareCourses);
+            });
+          },
+        ),
+      ),
+    );
+  }
+
+  void _showCourseMenu(Course c) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.star),
+              title: Text(c.isFavorite
+                  ? 'Remove favourite'
+                  : 'Add to favourites'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _toggleFavorite(c);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete),
+              title: const Text('Remove course'),
+              onTap: () async {
+                Navigator.pop(ctx);
+                final ok = await _confirmSwipe(c);
+                if (ok && mounted) {
+                  _removeWithUndo(c);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+
   Future<void> _confirmRemove(Course c) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -236,8 +322,22 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         itemCount: visible.length,
                         itemBuilder: (context, index) {
-                          final course = visible[index];
-                          return ListTile(
+final course = visible[index];
+return Dismissible(
+  key: ValueKey(course.code),
+  direction: DismissDirection.endToStart,
+  background: Container(
+    color: Colors.red,
+    alignment: Alignment.centerRight,
+    padding: const EdgeInsets.only(right: 20),
+    child: const Icon(
+      Icons.delete,
+      color: Colors.white,
+    ),
+  ),
+  confirmDismiss: (_) => _confirmSwipe(course),
+  onDismissed: (_) => _removeWithUndo(course),
+  child: ListTile(
                             tileColor: index.isOdd
                                 ? Colors.black.withValues(alpha: 0.03)
                                 : null,
@@ -276,9 +376,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               ),
                               onPressed: () => _toggleFavorite(course),
                             ),
-                            onTap: () => _openDetail(course),
-                            onLongPress: () => _confirmRemove(course),
-                          );
+onTap: () => _openDetail(course),
+onLongPress: () => _showCourseMenu(course),
+  ),
+);
                         },
                       ),
           ),

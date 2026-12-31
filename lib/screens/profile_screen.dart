@@ -22,6 +22,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _bioCtrl = TextEditingController();
   final _matricCtrl = TextEditingController();
   bool _editing = false;
+  int _colorIndex = 0;
+
+final _ringColors = [
+  Colors.teal,
+  Colors.amber,
+  Colors.purple,
+];
 
   @override
   void initState() {
@@ -85,10 +92,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Homework 3: your own photo from assets/ (see pubspec.yaml)
-            const CircleAvatar(
-              radius: 48,
-              backgroundImage: AssetImage('assets/me.jpg'),
-            ),
+Center(
+  child: GestureDetector(
+    onDoubleTap: () {
+      setState(() {
+        _colorIndex = (_colorIndex + 1) % _ringColors.length;
+      });
+    },
+    child: CircleAvatar(
+      radius: 53,
+      backgroundColor: _ringColors[_colorIndex],
+      child: const CircleAvatar(
+        radius: 48,
+        backgroundImage: AssetImage('assets/me.jpg'),
+      ),
+    ),
+  ),
+),
             const SizedBox(height: 12),
             if (_editing) ...[
               TextField(

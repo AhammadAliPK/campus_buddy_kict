@@ -72,6 +72,7 @@ class LinksScreen extends StatelessWidget {
                   onTap: () => _open(context, l.uri),
                 ),
               )),
+
           const Divider(),
           ListTile(
             leading: const Icon(Icons.map),
@@ -80,11 +81,38 @@ class LinksScreen extends StatelessWidget {
             onTap: () => _openMap(context),
           ),
           ListTile(
+            leading: const Icon(Icons.zoom_in_map),
+            title: const Text('Offline campus map'),
+            subtitle: const Text('Pinch to zoom'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(
+                      title: const Text('Campus map'),
+                    ),
+                    body: Center(
+                      child: InteractiveViewer(
+                        minScale: 1,
+                        maxScale: 5,
+                        child: Image.asset(
+                          'assets/campus_map.png',
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.phone),
             title: const Text('Call university hotline'),
             subtitle: const Text('+60 3-6196 4000'),
             onTap: () => _callHotline(context),
           ),
+
           ListTile(
             leading: const Icon(Icons.mail),
             title: const Text('Email academic advisor'),

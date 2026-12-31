@@ -20,11 +20,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _future = _service.fetchKlTimes();
   }
 
-  void _reload() {
-    setState(() {
-      _future = _service.fetchKlTimes();
-    });
+Future<void> _reload() async {
+  setState(() {
+    _future = _service.fetchKlTimes();
+  });
+
+  try {
+    await _future;
+  } catch (_) {
+    // FutureBuilder displays the error.
   }
+}
 
   int _nextPrayer(List<String> times) {
     final now = DateTime.now().toUtc().add(
@@ -125,8 +131,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
                       .titleMedium,
                 ),
               ),
-              Expanded(
-                child: ListView.builder(
+Expanded(
+  child: RefreshIndicator(
+    onRefresh: _reload,
+    child: ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
                   itemCount: names.length,
                   itemBuilder: (context, index) {
                     return Card(
@@ -147,7 +156,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   },
                 ),
               ),
-            ],
+          ),],
           );
         },
       ),
