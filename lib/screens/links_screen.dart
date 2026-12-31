@@ -20,6 +20,8 @@ const _links = [
       'https://division.iium.edu.my/lib'),
   LinkItem('KICT', 'Kuliyyah of ICT', Icons.computer,
       'https://www.iium.edu.my/kict'),
+  LinkItem('CELPAD', 'Centre for Languages', Icons.translate,
+      'https://centre.iium.edu.my/celpad'),
 ];
 
 class LinksScreen extends StatelessWidget {
