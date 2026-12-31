@@ -385,7 +385,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
       );
     }
     if (_visibleCourses.isEmpty) {
-      return const Center(child: Text('No classes on this day'));
+      // Week 13 bonus Step 22: guard the empty day/filter combo.
+      return const Center(child: Text('Nothing here — try another day'));
     }
 
     return _showGrid ? _buildGrid() : _buildList();
