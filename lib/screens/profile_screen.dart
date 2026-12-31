@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';                         // import the material design package for Flutter such as widgets, themes, and other UI components
 import 'package:video_player/video_player.dart';                // so this file knows VideoPlayerController and VideoPlayer
 import 'package:campus_buddy_kict/services/notes_db.dart';      // so this screen can save and load the profile
+import 'package:firebase_auth/firebase_auth.dart';              // so this screen knows FirebaseAuth
 
 class ProfileScreen extends StatefulWidget {    // define a stateful widget called ProfileScreen since the profile information can be edited and needs to maintain state
   const ProfileScreen({super.key});   //super.key is used to pass the key to the parent class constructor, if not provided, the widget will not have a unique identity in the widget tree which can lead to unexpected behavior when rebuilding the widget tree.
@@ -86,6 +87,10 @@ class _ProfileScreenState extends State<ProfileScreen> {    // define the state 
             icon: Icon(_editing ? Icons.check : Icons.edit),    //if the user is currently editing their profile information, show a check icon to indicate that they can save their changes. If the user is not currently editing their profile information, show an edit icon to indicate that they can edit their information
             onPressed: _toggleEdit,   //when the user taps the edit button, call the _toggleEdit method to toggle the value of _editing, then the UI will be updated accordingly to show or hide the text fields based on whether the user is editing their profile information or not 
           ),
+          IconButton(                                           // the sign-out button
+            icon: const Icon(Icons.logout),                     // a door with an arrow
+            onPressed: () => FirebaseAuth.instance.signOut(),   // sign out. No navigation: the AuthGate goes back to the sign-in screen
+          ),
         ],
       ),
       body: SingleChildScrollView(    //SingleChildScrollView widget is used to make the profile screen scrollable, so that the user can view all of their profile information even if it doesn't fit on the screen. This is especially useful for users with smaller screens or for users who have a lot of profile information to display
@@ -161,6 +166,7 @@ class _ProfileScreenState extends State<ProfileScreen> {    // define the state 
               Text(_nickname,
                   style: Theme.of(context).textTheme.headlineSmall,   //Theme.of(context).textTheme.headlineSmall means that the text will be displayed using the headlineSmall text style defined in the current theme of the app, which is typically used for displaying headings or titles
                   textAlign: TextAlign.center),
+              Text(FirebaseAuth.instance.currentUser?.email ?? ''), // the signed-in email. ?. = only if there is a user. ?? '' = otherwise show nothing
               const SizedBox(height: 6),
               Text(_bio,
                   textAlign: TextAlign.center,
