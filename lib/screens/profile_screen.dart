@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-
 import 'dart:io';
-
 import 'package:image_picker/image_picker.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -39,6 +38,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
 
+    _loadProfile();
+
     _video = VideoPlayerController.networkUrl(
       Uri.parse(
         'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
@@ -72,7 +73,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
-  void _toggleEdit() {
+  Future<void> _loadProfile() async {
+    final profile = await NotesDb.instance.loadProfile();
+
+    if (profile == null || !mounted) return;
+
+    setState(() {
+      _nickname = profile['nickname'] as String;
+      _bio = profile['bio'] as String;
+      _matric = profile['matric'] as String;
+
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
+    });
+  }
+
+  Future<void> _toggleEdit() async {
+    final saving = _editing;
+
     setState(() {
       if (_editing) {
         _nickname = _nicknameCtrl.text.trim().isEmpty
@@ -86,8 +105,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _bioCtrl.text = _bio;
         _matricCtrl.text = _matric;
       }
+
       _editing = !_editing;
     });
+
+    if (saving) {
+      await NotesDb.instance.saveProfile(
+        _nickname,
+        _bio,
+        _matric,
+      );
+    }
   }
 
   @override

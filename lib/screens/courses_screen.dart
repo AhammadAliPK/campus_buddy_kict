@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_favorites_screen.dart';
 import 'package:campus_buddy_kict/services/reminder_service.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 import 'dart:io';
 
@@ -19,7 +19,8 @@ class CoursesScreen extends StatefulWidget {
 
 class _CoursesScreenState extends State<CoursesScreen> {
   bool _isGrid = false;
-  late List<Course> _courses;
+  List<Course> _courses = [];
+  bool _loading = true;
 
   bool _favoritesOnly = false;
   String _selectedDay = 'All';
@@ -38,7 +39,42 @@ class _CoursesScreenState extends State<CoursesScreen> {
   @override
   void initState() {
     super.initState();
-    _courses = List.of(sampleCourses);
+    _loadCourses();
+  }
+
+  Future<void> _loadCourses() async {
+    final courses = await NotesDb.instance.loadCourses();
+
+    setState(() {
+      _courses = courses;
+      _loading = false;
+    });
+
+    await ReminderService.init();
+
+    for (final course in courses) {
+      if (course.reminderOn && course.time.isNotEmpty) {
+        var when = _nextOccurrence(
+          course.day,
+          course.time,
+        ).subtract(const Duration(minutes: 15));
+
+        if (!when.isAfter(DateTime.now())) {
+          when = when.add(const Duration(days: 7));
+        }
+
+        await ReminderService.schedule(
+          course.code.hashCode,
+          course.code,
+          '${course.name} starts in 15 minutes',
+          when,
+        );
+      }
+    }
+  }
+
+  Future<void> _saveCourses() async {
+    await NotesDb.instance.saveCourses(List.of(_courses));
   }
 
   void _toggleFavorite(int index) {
@@ -47,6 +83,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
         isFavorite: !_courses[index].isFavorite,
       );
     });
+
+    _saveCourses();
   }
 
   Future<void> _clearFavorites() async {
@@ -63,6 +101,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
           _courses[i] = _courses[i].copyWith(isFavorite: false);
         }
       });
+      await _saveCourses();
     }
   }
 
@@ -76,12 +115,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (course == null) return;
 
     setState(() => _courses.add(course));
+    await _saveCourses();
   }
 
   Future<void> _openCourseDetail(Course course) async {
     final result = await Navigator.push<Object>(
       context,
-      MaterialPageRoute(builder: (_) => CourseDetailScreen(course: course)),
+      MaterialPageRoute(
+        builder: (_) => CourseDetailScreen(course: course),
+      ),
     );
 
     if (!mounted) return;
@@ -90,6 +132,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
       setState(() {
         _courses.remove(course);
       });
+
+      await _saveCourses();
     } else if (result is Course) {
       setState(() {
         final index = _courses.indexOf(course);
@@ -98,6 +142,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
           _courses[index] = result;
         }
       });
+
+      await _saveCourses();
     }
   }
 
@@ -135,6 +181,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     int totalCh = 0;
 
     for (final c in _courses) {
@@ -179,7 +231,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                '${_courses.length} courses Â· $totalCh credit hours\n'
+                '${_courses.length} courses \u00B7 $totalCh credit hours\n'
                 'Enrolled: $enrolledCh CH',
               ),
             ),
@@ -199,7 +251,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 },
               ),
               FilterChip(
-                label: const Text('â˜… favourites only'),
+                label: const Text('\u2605 favourites only'),
                 selected: _favoritesOnly,
                 onSelected: (selected) {
                   setState(() => _favoritesOnly = selected);
@@ -215,7 +267,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       children: [
                         Text(
                           _courses.isEmpty
-                              ? 'No courses â€” add one below'
+                              ? 'No courses \u2014 add one below'
                               : 'No matching courses',
                         ),
                         const SizedBox(height: 12),
@@ -265,6 +317,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     },
                   )
                 : ReorderableListView.builder(
+                    buildDefaultDragHandles: false, 
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: shown.length,
                     onReorderItem: (oldIndex, newIndex) {
@@ -281,6 +334,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           _courses[positions[i]] = reordered[i];
                         }
                       });
+
+                      _saveCourses();
                     },
                     itemBuilder: (context, index) {
                       final course = shown[index];
@@ -305,7 +360,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 builder: (context) => AlertDialog(
                                   title: const Text('Remove enrolled course?'),
                                   content: Text(
-                                    '${course.code} is enrolled â€” remove anyway?',
+                                    '${course.code} is enrolled \u2014 remove anyway?',
                                   ),
                                   actions: [
                                     TextButton(
@@ -328,6 +383,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           final removed = _courses.removeAt(originalIndex);
 
                           setState(() {});
+                          _saveCourses();
 
                           ScaffoldMessenger.of(context)
                             ..hideCurrentSnackBar()
@@ -337,12 +393,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 content: Text('${removed.code} removed'),
                                 action: SnackBarAction(
                                   label: 'UNDO',
-                                  onPressed: () => setState(() {
-                                    _courses.insert(
-                                      min(originalIndex, _courses.length),
-                                      removed,
-                                    );
-                                  }),
+                                  onPressed: () {
+                                    setState(() {
+                                      _courses.insert(
+                                        min(originalIndex, _courses.length),
+                                        removed,
+                                      );
+                                    });
+
+                                    _saveCourses();
+                                  },
                                 ),
                               ),
                             );
@@ -369,8 +429,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           ),
                           title: Text(course.code),
                           subtitle: Text(
-                            '${course.name} Â· ${course.day}'
-                            '${course.time.isEmpty ? '' : ' Â· ${course.time}'}',
+                            '${course.name} \u00B7 ${course.day}'
+                            '${course.time.isEmpty ? '' : ' \u00B7 ${course.time}'}',
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -457,6 +517,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                           reminderOn: !course.reminderOn,
                                         );
                                   });
+                                  await _saveCourses();
                                 },
                               ),
                               IconButton(
@@ -470,45 +531,51 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                 ),
                                 onPressed: () =>
                                     _toggleFavorite(_courses.indexOf(course)),
-                              ),
-                            ],
-                          ),
-                          onLongPress: () => showModalBottomSheet(
-                            context: context,
-                            builder: (context) => SafeArea(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  ListTile(
-                                    leading: const Icon(Icons.star),
-                                    title: const Text('Toggle favourite'),
-                                    onTap: () {
-                                      _toggleFavorite(_courses.indexOf(course));
-                                      Navigator.pop(context);
-                                    },
-                                  ),
-                                  ListTile(
-                                    leading: const Icon(Icons.delete),
-                                    title: const Text('Remove'),
-                                    onTap: () {
-                                      setState(() {
-                                        _courses.remove(course);
-                                      });
-
-                                      Navigator.pop(context);
-                                    },
-                                  ),
+                                ),
+                                ReorderableDragStartListener(
+                                  index: index,
+                                  child: const Icon(Icons.drag_handle),
+                                ),
                                 ],
+                                ),
+                                onLongPress: () => showModalBottomSheet(
+                                  context: context,
+                                  builder: (context) => SafeArea(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        ListTile(
+                                          leading: const Icon(Icons.star),
+                                          title: const Text('Toggle favourite'),
+                                          onTap: () {
+                                            _toggleFavorite(_courses.indexOf(course));
+                                            Navigator.pop(context);
+                                          },
+                                        ),
+                                        ListTile(
+                                          leading: const Icon(Icons.delete),
+                                          title: const Text('Remove'),
+                                          onTap: () {
+                                            setState(() {
+                                              _courses.remove(course);
+                                            });
+
+                                            _saveCourses();
+
+                                            Navigator.pop(context);
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+                ),
+              ],
+            ),
+          );
+        }
+      }
