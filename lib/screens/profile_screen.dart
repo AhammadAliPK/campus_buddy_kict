@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -35,6 +36,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _loadProfile();
 
     _video = VideoPlayerController.networkUrl(
       Uri.parse(
@@ -45,6 +47,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       setState(() => _videoReady = true);
       _video.play();
+    });
+  }
+
+  Future<void> _loadProfile() async {
+    final saved = await NotesDb.instance.getProfile();
+    if (saved == null || !mounted) return;
+    setState(() {
+      _nickname = saved.nickname;
+      _bio = saved.bio;
+      _matric = saved.matric;
+      _nicknameCtrl.text = _nickname;
+      _bioCtrl.text = _bio;
+      _matricCtrl.text = _matric;
     });
   }
 
@@ -63,22 +78,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _pickedPhoto = File(photo.path));
   }
 
-  void _toggleEdit() {
-    setState(() {
-      if (_editing) {
-        String enteredNickname = _nicknameCtrl.text.trim();
-        if (enteredNickname.isEmpty) {
-          _nickname = 'Guest Student';
-          _nicknameCtrl.text = 'Guest Student';
-        } else {
-          _nickname = enteredNickname;
-        }
+  Future<void> _toggleEdit() async {
+    if (_editing) {
+      final enteredNickname = _nicknameCtrl.text.trim();
+      final nextNickname =
+          enteredNickname.isEmpty ? 'Guest Student' : enteredNickname;
+      final nextBio = _bioCtrl.text.trim();
+      final nextMatric = _matricCtrl.text.trim();
 
-        _bio = _bioCtrl.text.trim();
-        _matric = _matricCtrl.text.trim();
-      }
-      _editing = !_editing;
-    });
+      setState(() {
+        _nickname = nextNickname;
+        _nicknameCtrl.text = nextNickname;
+        _bio = nextBio;
+        _matric = nextMatric;
+        _editing = false;
+      });
+
+      await NotesDb.instance.saveProfile(
+        ProfileRecord(
+          nickname: nextNickname,
+          bio: nextBio,
+          matric: nextMatric,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _editing = true);
   }
 
   @override
@@ -163,18 +189,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 8),
               TextButton.icon(
-                onPressed: () {
+                onPressed: () async {
+                  const defaultNickname = 'Guest Student';
+                  const defaultBio =
+                      'Kuliyyah of ICT Year 2. Loves nasi ayam and clean code.';
+                  const defaultMatric = 'G251000';
+
                   setState(() {
-                    _nickname = 'Guest Student';
-                    _bio =
-                        'Kuliyyah of ICT Year 2. Loves nasi ayam and clean code.';
-                    _matric = 'G251000';
+                    _nickname = defaultNickname;
+                    _bio = defaultBio;
+                    _matric = defaultMatric;
                     _pickedPhoto = null;
 
                     _nicknameCtrl.text = _nickname;
                     _bioCtrl.text = _bio;
                     _matricCtrl.text = _matric;
                   });
+
+                  await NotesDb.instance.saveProfile(
+                    ProfileRecord(
+                      nickname: defaultNickname,
+                      bio: defaultBio,
+                      matric: defaultMatric,
+                    ),
+                  );
                 },
                 icon: const Icon(Icons.refresh),
                 label: const Text('Reset to Default'),
