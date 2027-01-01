@@ -4,6 +4,7 @@ import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/add_course_dialog.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
 import 'package:campus_buddy_kict/screens/clear_fav_confirmation.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -17,6 +18,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
   bool _favoritesOnly = false;
 
   late List<Course> _courses;
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +52,52 @@ class _CoursesScreenState extends State<CoursesScreen> {
     setState(() => _courses.add(course));
   }
 
+  DateTime _nextOccurrence(String day, String time) {
+    // Test examples:
+    // 1. "Monday 09:00, asked Monday 08:00 -> today 09:00"
+    // 2. "Monday 09:00, asked Monday 10:00 -> next Monday 09:00"
+    // 3. "Friday 14:00, asked Tuesday 10:00 -> Friday 14:00 (3 days later)"
+    const weekdayMap = <String, int>{
+      'monday': DateTime.monday,
+      'tuesday': DateTime.tuesday,
+      'wednesday': DateTime.wednesday,
+      'thursday': DateTime.thursday,
+      'friday': DateTime.friday,
+      'saturday': DateTime.saturday,
+      'sunday': DateTime.sunday,
+    };
+
+    final now = DateTime.now();
+    final targetWeekday = weekdayMap[day.trim().toLowerCase()] ?? now.weekday;
+
+    final start = time.split('-').first.trim();
+    final int hour;
+    final int minute;
+    if (start.contains(':')) {
+      final parts = start.split(':');
+      hour = int.parse(parts[0]);
+      minute = int.parse(parts[1]);
+    } else {
+      final digits = start.padLeft(4, '0');
+      hour = int.parse(digits.substring(0, 2));
+      minute = int.parse(digits.substring(2, 4));
+    }
+
+    final daysAhead = (targetWeekday - now.weekday) % 7;
+    var candidate = DateTime(
+      now.year,
+      now.month,
+      now.day + daysAhead,
+      hour,
+      minute,
+    );
+
+    if (daysAhead == 0 && !candidate.isAfter(now)) {
+      candidate = candidate.add(const Duration(days: 7));
+    }
+    return candidate;
+  }
+
   @override
   Widget build(BuildContext context) {
     int totalCh = 0;
@@ -75,7 +123,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
             onPressed: () async {
               final confirm = await Navigator.push<bool>(
                 context,
-                MaterialPageRoute(builder: (context) => const ClearConfirmScreen()),
+                MaterialPageRoute(
+                  builder: (context) => const ClearConfirmScreen(),
+                ),
               );
 
               if (confirm == true) {
@@ -172,7 +222,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     Text(
                                       course.code,
                                       style: const TextStyle(
-                                          fontWeight: FontWeight.bold),
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                     Text(
                                       course.name,
@@ -215,8 +266,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               color: Colors.red.shade400,
                               alignment: Alignment.centerRight,
                               padding: const EdgeInsets.only(right: 24),
-                              child:
-                                  const Icon(Icons.delete, color: Colors.white),
+                              child: const Icon(
+                                Icons.delete,
+                                color: Colors.white,
+                              ),
                             ),
                             confirmDismiss: (_) async {
                               if (!course.enrolled) {
@@ -225,10 +278,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               return await showDialog<bool>(
                                     context: context,
                                     builder: (context) => AlertDialog(
-                                      title:
-                                          const Text('Remove enrolled course?'),
+                                      title: const Text(
+                                        'Remove enrolled course?',
+                                      ),
                                       content: Text(
-                                          '${course.code} is enrolled — remove anyway?'),
+                                        '${course.code} is enrolled — remove anyway?',
+                                      ),
                                       actions: [
                                         TextButton(
                                           onPressed: () =>
@@ -253,8 +308,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                   content: Text('${removed.code} removed'),
                                   action: SnackBarAction(
                                     label: 'UNDO',
-                                    onPressed: () => setState(() =>
-                                        _courses.insert(originalIndex, removed)),
+                                    onPressed: () => setState(
+                                      () => _courses.insert(
+                                        originalIndex,
+                                        removed,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               );
@@ -283,15 +342,77 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               ),
                               title: Text(course.code),
                               subtitle: Text(subtitleText),
-                              trailing: IconButton(
-                                icon: Icon(
-                                  course.isFavourite
-                                      ? Icons.star
-                                      : Icons.star_border,
-                                  color:
-                                      course.isFavourite ? Colors.amber : null,
-                                ),
-                                onPressed: () => _toggleFavorite(originalIndex),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: Icon(
+                                      course.reminderOn
+                                          ? Icons.notifications_active
+                                          : Icons.notifications_none,
+                                    ),
+                                    onPressed: () async {
+                                      if (course.reminderOn) {
+                                        await ReminderService.cancel(
+                                          course.code.hashCode,
+                                        );
+                                        if (!context.mounted) return;
+                                        setState(() {
+                                          _courses[originalIndex] =
+                                              _courses[originalIndex].copyWith(
+                                            reminderOn: false,
+                                          );
+                                        });
+                                        return;
+                                      }
+
+                                      final allowed = await ReminderService
+                                          .areNotificationsEnabled();
+                                      if (!allowed) {
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Notifications are off. Android: Settings -> Apps -> Campus Buddy KICT -> Notifications; iPhone: Settings -> Notifications -> Campus Buddy KICT',
+                                            ),
+                                          ),
+                                        );
+                                        return;
+                                      }
+
+                                      final when = _nextOccurrence(
+                                        course.day,
+                                        course.time,
+                                      ).subtract(const Duration(minutes: 15));
+                                      await ReminderService.schedule(
+                                        course.code.hashCode,
+                                        course.code,
+                                        '${course.name} starts in 15 minutes',
+                                        when,
+                                      );
+                                      if (!context.mounted) return;
+                                      setState(() {
+                                        _courses[originalIndex] =
+                                            _courses[originalIndex].copyWith(
+                                          reminderOn: true,
+                                        );
+                                      });
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: Icon(
+                                      course.isFavourite
+                                          ? Icons.star
+                                          : Icons.star_border,
+                                      color: course.isFavourite
+                                          ? Colors.amber
+                                          : null,
+                                    ),
+                                    onPressed: () =>
+                                        _toggleFavorite(originalIndex),
+                                  ),
+                                ],
                               ),
                               onTap: () async {
                                 final result = await Navigator.push(
@@ -304,7 +425,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
                                 if (result == true) {
                                   setState(
-                                      () => _courses.removeAt(originalIndex));
+                                    () => _courses.removeAt(originalIndex),
+                                  );
                                 } else if (result is Course) {
                                   setState(() {
                                     _courses[originalIndex] = result;

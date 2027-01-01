@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -19,12 +23,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
 
+  final ImagePicker _picker = ImagePicker();
+  File? _pickedPhoto;
+
+  late final VideoPlayerController _video;
+  bool _videoReady = false;
+
   @override
   void initState() {
     super.initState();
     _nicknameCtrl.text = _nickname;
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+
+    _video = VideoPlayerController.networkUrl(
+      Uri.parse(
+        'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      ),
+    );
+    _video.initialize().then((_) {
+      if (!mounted) return;
+      setState(() => _videoReady = true);
+      _video.play();
+    });
   }
 
   @override
@@ -32,7 +53,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.dispose();
     _bioCtrl.dispose();
     _matricCtrl.dispose();
+    _video.dispose();
     super.dispose();
+  }
+
+  Future<void> _takePhoto() async {
+    final XFile? photo = await _picker.pickImage(source: ImageSource.camera);
+    if (photo == null || !mounted) return;
+    setState(() => _pickedPhoto = File(photo.path));
   }
 
   void _toggleEdit() {
@@ -81,16 +109,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: SizedBox(
                       width: 96,
                       height: 96,
-                      child: Image.asset(
-                        'assets/me.jpeg',
-                        fit: BoxFit.cover,
-                      ),
+                      child: _pickedPhoto != null
+                          ? Image.file(_pickedPhoto!, fit: BoxFit.cover)
+                          : Image.asset('assets/me.jpeg', fit: BoxFit.cover),
                     ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton.icon(
+                onPressed: _takePhoto,
+                icon: const Icon(Icons.camera_alt),
+                label: const Text('Take photo'),
+              ),
+            ),
+            const SizedBox(height: 4),
             if (_editing) ...[
               TextField(
                 controller: _nicknameCtrl,
@@ -131,8 +166,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: () {
                   setState(() {
                     _nickname = 'Guest Student';
-                    _bio = 'Kuliyyah of ICT Year 2. Loves nasi ayam and clean code.';
+                    _bio =
+                        'Kuliyyah of ICT Year 2. Loves nasi ayam and clean code.';
                     _matric = 'G251000';
+                    _pickedPhoto = null;
 
                     _nicknameCtrl.text = _nickname;
                     _bioCtrl.text = _bio;
@@ -151,7 +188,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 4),
               Text(
                 'Matric: $_matric',
-                style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
@@ -161,6 +201,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(color: Colors.black54),
               ),
             ],
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => setState(() {
+                _video.value.isPlaying ? _video.pause() : _video.play();
+              }),
+              child: _videoReady
+                  ? AspectRatio(
+                      aspectRatio: _video.value.aspectRatio,
+                      child: VideoPlayer(_video),
+                    )
+                  : const Text('Loading video...'),
+            ),
           ],
         ),
       ),
