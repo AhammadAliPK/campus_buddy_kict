@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:campus_buddy_kict/services/notes_db.dart';
 import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -95,6 +96,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nicknameCtrl.text = _nickname; // pre-fill from current state
     _bioCtrl.text = _bio;
     _matricCtrl.text = _matric;
+    _loadProfile(); // Week 11: the saved profile replaces the defaults
     _video = VideoPlayerController.networkUrl(Uri.parse(
       'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
     ));
@@ -114,7 +116,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  /// Week 11: read the saved profile (if any) from SQLite.
+  Future<void> _loadProfile() async {
+    try {
+      final saved = await NotesDb.instance.loadProfile();
+      if (saved == null || !mounted) return; // first run: keep the defaults
+      setState(() {
+        _nickname = saved.nickname;
+        _bio = saved.bio;
+        _matric = saved.matric;
+        _nicknameCtrl.text = _nickname;
+        _bioCtrl.text = _bio;
+        _matricCtrl.text = _matric;
+      });
+    } catch (_) {
+      // No database here (e.g. widget tests): the defaults stay.
+    }
+  }
+
+  /// Week 11: write the committed profile to SQLite.
+  Future<void> _saveProfile() async {
+    try {
+      await NotesDb.instance
+          .saveProfile(nickname: _nickname, bio: _bio, matric: _matric);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save your profile: $e')));
+    }
+  }
+
   void _toggleEdit() {
+    final wasEditing = _editing;
     setState(() {
       if (_editing) {
         // leaving edit mode: copy controller values into state
@@ -127,6 +160,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
       _editing = !_editing;
     });
+    if (wasEditing) _saveProfile(); // leaving edit mode = the Week 3 commit
   }
 
   void _reset() {
@@ -138,6 +172,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _bioCtrl.text = _defaultBio;
       _matricCtrl.text = _defaultMatric;
     });
+    _saveProfile(); // the reset must survive a restart too
   }
 
   @override
