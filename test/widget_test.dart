@@ -5,7 +5,7 @@ import 'package:campus_buddy_kict/main.dart';
 
 void main() {
   testWidgets('Courses screen shows the summary card', (tester) async {
-    await tester.pumpWidget(const CampusBuddyKictApp());
+    await tester.pumpWidget(const CampusBuddyKictApp(useAuth: false));
     await tester.tap(find.text('Courses'));
     await tester.pumpAndSettle();
 
@@ -15,7 +15,7 @@ void main() {
   });
 
   testWidgets('Ticking a course updates the enrolled total', (tester) async {
-    await tester.pumpWidget(const CampusBuddyKictApp());
+    await tester.pumpWidget(const CampusBuddyKictApp(useAuth: false));
     await tester.tap(find.text('Courses'));
     await tester.pumpAndSettle();
 
@@ -26,7 +26,7 @@ void main() {
   });
 
   testWidgets('Starring a course fills the star', (tester) async {
-    await tester.pumpWidget(const CampusBuddyKictApp());
+    await tester.pumpWidget(const CampusBuddyKictApp(useAuth: false));
     await tester.tap(find.text('Courses'));
     await tester.pumpAndSettle();
 
@@ -39,7 +39,7 @@ void main() {
 
   testWidgets('Add course form rejects empty input, then saves a course',
       (tester) async {
-    await tester.pumpWidget(const CampusBuddyKictApp());
+    await tester.pumpWidget(const CampusBuddyKictApp(useAuth: false));
     await tester.tap(find.text('Courses'));
     await tester.pumpAndSettle();
 

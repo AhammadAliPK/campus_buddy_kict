@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:campus_buddy_kict/services/notes_db.dart';
@@ -175,6 +177,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _saveProfile(); // the reset must survive a restart too
   }
 
+  // Week 12 (Step 15): who is signed in. ?. and ?? — no user, empty text.
+  // (No Firebase at all, as in widget tests, also means empty text.)
+  String get _signedInEmail => Firebase.apps.isEmpty
+      ? ''
+      : FirebaseAuth.instance.currentUser?.email ?? '';
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -184,6 +192,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           IconButton(
             icon: Icon(_editing ? Icons.check : Icons.edit),
             onPressed: _toggleEdit,
+          ),
+          // Week 12 (Step 14): one line of auth — the AuthGate's stream
+          // flips the app back to sign-in. No Navigator call.
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sign out',
+            onPressed: () => FirebaseAuth.instance.signOut(),
           ),
         ],
       ),
@@ -258,6 +273,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(_nickname,
                   style: Theme.of(context).textTheme.headlineSmall,
                   textAlign: TextAlign.center),
+              Text(_signedInEmail, textAlign: TextAlign.center),
               const SizedBox(height: 6),
               Text(_bio,
                   textAlign: TextAlign.center,
