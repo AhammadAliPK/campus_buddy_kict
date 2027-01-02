@@ -74,6 +74,88 @@ git checkout section2
 ✅ The app opens on your device. 💡 The very first build takes a few
 minutes — that's normal, not broken.
 
+## Week 13 — Campus news: run the backend and the app
+
+The **Campus news** screen reads and writes a small REST API (JSON Server)
+running on your computer. Start the backend **before** opening the screen.
+You need [Node.js](https://nodejs.org) — check with `node -v`.
+
+### 1. Start the backend
+
+1. Create a folder named `campus-api` **next to** `campus_buddy_kict` (not
+   inside it). It is not part of this repo.
+2. In it, create `db.json` with this content:
+
+   ```json
+   {
+     "news": [
+       {
+         "id": 1,
+         "title": "Career Fair @ KICT",
+         "body": "Bring your CV. 40 companies, 10am-4pm, LT Atrium.",
+         "author": "KICT Admin",
+         "createdAt": "2026-10-12T09:00:00Z"
+       },
+       {
+         "id": 2,
+         "title": "Mid-term break bus schedule",
+         "body": "Extra buses to Gombak every 30 minutes.",
+         "author": "STADD",
+         "createdAt": "2026-10-13T08:30:00Z"
+       }
+     ],
+     "comments": [
+       {
+         "id": 1,
+         "newsId": 1,
+         "author": "Aisyah",
+         "body": "Is it open to first-years?",
+         "createdAt": "2026-10-12T10:00:00Z"
+       }
+     ]
+   }
+   ```
+
+3. From inside `campus-api`, start the server and leave its terminal open
+   (type `y` if npm asks to install json-server):
+
+   ```
+   npx json-server@0.17.4 db.json --port 3000 --host 0.0.0.0
+   ```
+
+✅ http://localhost:3000/news shows the news as JSON.
+
+Keep the `@0.17.4`: v1 returns string ids, which the app cannot read.
+`--host 0.0.0.0` lets anyone on your Wi-Fi read, post and delete news, so stop
+the server with Ctrl+C when you finish.
+
+### 2. Run the app
+
+In a second terminal, inside `campus_buddy_kict`, run `flutter pub get`, then:
+
+| Running on | Server URL | Command |
+|---|---|---|
+| Android emulator | `http://10.0.2.2:3000` (the emulator's name for your computer) | `flutter run` |
+| iOS simulator | `http://localhost:3000` | `flutter run` |
+| Real phone | `http://<your-computer-ip>:3000` | `flutter run --dart-define=API_URL=http://<your-computer-ip>:3000` |
+
+For a real phone, connect it to the same Wi-Fi as the computer. Find the
+computer's IP with `ipconfig` (Windows) or `ipconfig getifaddr en0` (Mac), for
+example `192.168.1.5`.
+
+### 3. Use it
+
+Sign in (or create an account), then open **Home → Campus news**.
+
+- **Read:** the list loads from the server; pull down to refresh.
+- **Post:** tap **Post** and fill in the form.
+- **Delete:** long-press an item and confirm.
+
+If you see "API unreachable", check that the server terminal is still open and
+http://localhost:3000/news works. On a real phone, also open
+`http://<your-computer-ip>:3000/news` in its browser; if that fails, allow
+Node.js through the computer's firewall.
+
 ## Every week — get the latest code we built in class
 
 ```
