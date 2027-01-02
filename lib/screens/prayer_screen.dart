@@ -3,9 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
 import 'package:campus_buddy_kict/services/prayer_service.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 /// Shared with the Home card so its subtitle shows the chosen city.
 const kPrayerCityPref = 'prayer_city';
+
+/// Week 10 homework 1: daily Fajr reminder (saved on/off + notification id).
+const _kFajrReminderPref = 'fajr_reminder';
+const _kFajrNotificationId = 1001; // fixed id: course ids are code hashes
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -25,6 +30,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
   // Screen state only, so it resets when the screen is closed.
   final List<String> _pinned = [];
 
+  bool _fajrReminderOn = false;
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +46,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
       if (saved != null && _cities.contains(saved) && mounted) {
         setState(() => _city = saved); // so title + dropdown show it too
       }
+      final fajrOn = prefs.getBool(_kFajrReminderPref) ?? false;
+      if (mounted) setState(() => _fajrReminderOn = fajrOn);
     } catch (_) {
       // Storage unavailable: fall back to the default city.
     }
@@ -52,7 +61,58 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Future<PrayerTimes> _fetch(String city) async {
     final times = await _service.fetchTimes(city);
     if (mounted) _player.play(AssetSource('sounds/bell.mp3'));
+    // Fajr drifts a minute or two over the weeks, and the city may have
+    // changed: keep the daily reminder in step with the freshest times.
+    if (_fajrReminderOn) _scheduleFajr(times);
     return times;
+  }
+
+  /// '{name} at {time}' every day — matchDateTimeComponents.time repeats it.
+  Future<bool> _scheduleFajr(PrayerTimes times) async {
+    final minutes = _minutes(times.fajr);
+    if (minutes == null) return false;
+    await ReminderService.scheduleDaily(
+      _kFajrNotificationId,
+      'Fajr at ${times.fajr}',
+      'Prayer time in $_city',
+      minutes ~/ 60,
+      minutes % 60,
+    );
+    return true;
+  }
+
+  /// AppBar toggle for the daily Fajr reminder.
+  Future<void> _toggleFajrReminder() async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+
+    if (_fajrReminderOn) {
+      await ReminderService.cancel(_kFajrNotificationId);
+      say('Daily Fajr reminder off');
+    } else {
+      // Homework 2: denied -> explain how to switch it on, never silently.
+      if (!await ReminderService.ensureAllowed(context)) return;
+      final PrayerTimes times;
+      try {
+        times = await _future;
+      } catch (_) {
+        say('Load the prayer times first, then try again');
+        return;
+      }
+      if (!await _scheduleFajr(times)) {
+        say('No Fajr time to schedule');
+        return;
+      }
+      say('Daily Fajr reminder on — every day at ${times.fajr}');
+    }
+    if (!mounted) return;
+    setState(() => _fajrReminderOn = !_fajrReminderOn);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kFajrReminderPref, _fajrReminderOn);
+    } catch (_) {}
   }
 
   @override
@@ -93,6 +153,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: Text('Prayer times · $_city'),
         actions: [
+          IconButton(
+            tooltip: _fajrReminderOn
+                ? 'Turn off daily Fajr reminder'
+                : 'Remind me at Fajr every day',
+            icon: Icon(_fajrReminderOn
+                ? Icons.alarm_on
+                : Icons.alarm_add_outlined),
+            onPressed: _toggleFajrReminder,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),

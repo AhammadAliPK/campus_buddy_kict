@@ -174,6 +174,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
     if (course.reminderOn) {
       await ReminderService.cancel(id);
     } else {
+      // Homework 2: notifications denied -> say how to fix it, don't fail silently.
+      if (!await ReminderService.ensureAllowed(context)) return;
+      if (!mounted) return;
       final start = _nextOccurrence(course.day, course.time);
       if (start == null) {
         ScaffoldMessenger.of(context)

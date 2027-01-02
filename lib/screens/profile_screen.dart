@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -26,6 +29,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Week 9: double-tap the avatar to cycle the ring colour.
   int _ringIndex = 0;
   final _ringColors = [Colors.teal, Colors.amber, Colors.purple];
+
+  // Week 10 homework 3: photo from the camera / gallery. Only its file path is
+  // kept, in this State, so it's lost on restart: nothing is written to
+  // permanent storage, and the picked file sits in the app's temporary cache
+  // (Week 11's persistence fixes that).
+  String? _photoPath;
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final photo =
+          await ImagePicker().pickImage(source: source, maxWidth: 800);
+      if (photo == null || !mounted) return; // cancelled
+      setState(() => _photoPath = photo.path);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not get a photo: $e')));
+    }
+  }
+
+  void _choosePhotoSource() => showModalBottomSheet<void>(
+        context: context,
+        builder: (sheetContext) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera),
+                title: const Text('Take a photo'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _pickPhoto(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library),
+                title: const Text('Choose from gallery'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _pickPhoto(ImageSource.gallery);
+                },
+              ),
+              if (_photoPath != null)
+                ListTile(
+                  leading: const Icon(Icons.restore),
+                  title: const Text('Use the default photo'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    setState(() => _photoPath = null);
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
 
   // Week 10: a controller we own from initState to dispose.
   late final VideoPlayerController _video;
@@ -106,14 +164,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: CircleAvatar(
                   radius: 52,
                   backgroundColor: _ringColors[_ringIndex], // the ring
-                  child: const CircleAvatar(
+                  child: CircleAvatar(
                     radius: 48,
-                    backgroundImage: AssetImage('assets/me.png'),
+                    backgroundImage: _photoPath == null
+                        ? const AssetImage('assets/me.png')
+                        : FileImage(File(_photoPath!)),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            Center(
+              child: TextButton.icon(
+                onPressed: _choosePhotoSource,
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('Change photo'),
+              ),
+            ),
             if (_editing) ...[
               TextField(
                 controller: _nicknameCtrl,
