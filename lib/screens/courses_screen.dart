@@ -5,6 +5,8 @@ import 'package:campus_buddy_kict/data/courses.dart';
 import 'package:campus_buddy_kict/models/course.dart';
 import 'package:campus_buddy_kict/screens/confirm_screen.dart';
 import 'package:campus_buddy_kict/screens/course_detail_screen.dart';
+import 'package:campus_buddy_kict/services/class_schedule.dart';
+import 'package:campus_buddy_kict/services/reminder_service.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -157,6 +159,39 @@ class _CoursesScreenState extends State<CoursesScreen> {
         _courses.insert(at + 1, moved);
       }
     });
+  }
+
+  // Week 10 (Step 13 + in-class exercise): the next real class start that is
+  // still more than 15 minutes away, so its reminder lands in the future.
+  // Weekday-correct; the day/time parsing and test examples live in
+  // services/class_schedule.dart. Null = no usable day/time (e.g. 'TBA').
+  DateTime? _nextOccurrence(String day, String time) => nextOccurrence(
+      day, time, now: DateTime.now().add(const Duration(minutes: 15)));
+
+  // Week 10 (Step 15): bell on -> cancel; bell off -> schedule 15 min before.
+  Future<void> _toggleReminder(Course course) async {
+    final id = course.code.hashCode; // stable id per course
+    if (course.reminderOn) {
+      await ReminderService.cancel(id);
+    } else {
+      final start = _nextOccurrence(course.day, course.time);
+      if (start == null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+              content: Text('${course.code} has no class time yet — '
+                  'edit it to add one')));
+        return;
+      }
+      await ReminderService.schedule(
+        id,
+        course.code,
+        '${course.name} starts in 15 minutes',
+        start.subtract(const Duration(minutes: 15)),
+      );
+    }
+    if (!mounted) return;
+    _replace(course, course.copyWith(reminderOn: !course.reminderOn));
   }
 
   // Exercise: confirmation is a whole screen that pops true / false.
@@ -396,6 +431,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                             ? Colors.amber.shade700
                                             : null,
                                       ),
+                                    ),
+                                    // Week 10: class reminder bell.
+                                    IconButton(
+                                      tooltip: course.reminderOn
+                                          ? 'Cancel reminder'
+                                          : 'Remind me 15 min before',
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(course.reminderOn
+                                          ? Icons.notifications_active
+                                          : Icons.notifications_none),
+                                      color: course.reminderOn
+                                          ? Theme.of(context).colorScheme.primary
+                                          : null,
+                                      onPressed: () => _toggleReminder(course),
                                     ),
                                     Checkbox(
                                       value: course.enrolled,

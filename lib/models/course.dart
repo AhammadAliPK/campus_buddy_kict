@@ -11,6 +11,7 @@ class Course {
   final String? instructor; // may be missing
   final bool starred;
   final bool enrolled;
+  final bool reminderOn; // Week 10: bell on = "class in 15 min" scheduled
 
   const Course(
     this.code,
@@ -23,6 +24,7 @@ class Course {
     this.instructor,
     this.starred = false,
     this.enrolled = false,
+    this.reminderOn = false,
   });
 
   // Fields are final, so a "change" is a copy with some differences.
@@ -34,6 +36,7 @@ class Course {
     String? venue,
     bool? starred,
     bool? enrolled,
+    bool? reminderOn,
   }) =>
       Course(
         code,
@@ -46,5 +49,6 @@ class Course {
         instructor: instructor,
         starred: starred ?? this.starred,
         enrolled: enrolled ?? this.enrolled,
+        reminderOn: reminderOn ?? this.reminderOn,
       );
 }

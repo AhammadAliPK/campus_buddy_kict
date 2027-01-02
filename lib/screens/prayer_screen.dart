@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campus_buddy_kict/models/prayer_times.dart';
@@ -41,18 +42,34 @@ class _PrayerScreenState extends State<PrayerScreen> {
     } catch (_) {
       // Storage unavailable: fall back to the default city.
     }
-    return _service.fetchTimes(_city);
+    return _fetch(_city);
+  }
+
+  // Week 10: one player kept in the State, chimes only when data just arrived
+  // (never in build(), which would replay on every rebuild).
+  final _player = AudioPlayer();
+
+  Future<PrayerTimes> _fetch(String city) async {
+    final times = await _service.fetchTimes(city);
+    if (mounted) _player.play(AssetSource('sounds/bell.mp3'));
+    return times;
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
   }
 
   void _reload() => setState(() {
-        _future = _service.fetchTimes(_city);
+        _future = _fetch(_city);
       });
 
   Future<void> _selectCity(String? city) async {
     if (city == null || city == _city) return;
     setState(() {
       _city = city;
-      _future = _service.fetchTimes(city);
+      _future = _fetch(city);
     });
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -246,7 +263,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
   /// The spinner shows until this Future completes. A failure is swallowed
   /// here on purpose: the FutureBuilder above already draws the error screen.
   Future<void> _pullRefresh() async {
-    final next = _service.fetchTimes(_city);
+    final next = _fetch(_city);
     setState(() => _future = next);
     try {
       await next;
