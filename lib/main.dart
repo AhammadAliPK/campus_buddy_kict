@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/screens/about_screen.dart';
+import 'package:campus_buddy_kict/screens/debug_notes_screen.dart';
+import 'package:campus_buddy_kict/services/course_reminders.dart';
 import 'package:campus_buddy_kict/shell_screen.dart';
 
-void main() => runApp(const CampusBuddyKictApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const CampusBuddyKictApp());
+  // Week 11 homework 2: bring back class bells after a restart. Not awaited,
+  // so the first screen never waits for it.
+  CourseReminders.restoreAll();
+}
 
 class CampusBuddyKictApp extends StatelessWidget {
   const CampusBuddyKictApp({super.key});
@@ -17,6 +25,7 @@ class CampusBuddyKictApp extends StatelessWidget {
       home: const ShellScreen(),
       routes: {
         '/about': (context) => const AboutScreen(),
+        '/debug/notes': (context) => const DebugNotesScreen(),
       },
     );
   }

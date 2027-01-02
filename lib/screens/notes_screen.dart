@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:campus_buddy_kict/models/note.dart';
 import 'package:campus_buddy_kict/screens/note_editor_screen.dart';
@@ -102,6 +103,13 @@ class _NotesScreenState extends State<NotesScreen> {
               )
             : const Text('My notes'),
         actions: [
+          // Homework 3: raw table view, debug builds only.
+          if (kDebugMode)
+            IconButton(
+              icon: const Icon(Icons.bug_report_outlined),
+              tooltip: 'Raw notes table',
+              onPressed: () => Navigator.pushNamed(context, '/debug/notes'),
+            ),
           IconButton(
             icon: Icon(_searching ? Icons.close : Icons.search),
             tooltip: _searching ? 'Close search' : 'Search',
